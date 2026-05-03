@@ -2,6 +2,12 @@
 
 Mix and trim clips
 
+## Expectations
+
+1. The user uses shadowplay
+2. All clips are saved under a certain root folder, divided into a subfolder for each game
+3. The clips have two audio tracks
+
 ## Features
 
 ### Workflow
