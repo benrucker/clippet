@@ -11,10 +11,21 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "skipLibCheck": true,
-    "lib": ["DOM", "DOM.Iterable", "ES2022"],
-    "types": ["vite/client"],
+    "lib": [
+      "DOM",
+      "DOM.Iterable",
+      "ES2022"
+    ],
+    "types": [
+      "vite/client"
+    ],
     "outDir": "out/types-web",
-    "tsBuildInfoFile": "out/types-web/.tsbuildinfo"
+    "tsBuildInfoFile": "out/types-web/.tsbuildinfo",
+    "paths": {
+      "@shared/*": [
+        "./src/shared/*"
+      ]
+    }
   },
   "include": [
     "src/renderer/**/*",

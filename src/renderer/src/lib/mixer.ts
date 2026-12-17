@@ -1,0 +1,210 @@
+import { dbToGain, SAMPLE_RATE } from '@shared/mix';
+import type { TrackSetting } from '@shared/types';
+import { workletSource, type FromWorklet, type ToWorklet } from './mixerWorklet';
+
+/** Waveform resolution: peak buckets across the whole clip, per track. */
+export const PEAK_BUCKETS = 2400;
+const BLOCK_BYTES = 1 << 19;
+/** Decoded audio is held in memory; past this the preview is refused rather than risking the tab. */
+const MAX_PCM_BYTES = 1.6e9;
+
+export class ClipTooLongError extends Error {}
+
+/**
+ * Main-thread side of the preview mixer: one AudioContext for the app's
+ * lifetime, feeding decoded PCM to the worklet and mirroring its clock.
+ */
+export class Mixer {
+  private static instance: Promise<Mixer> | null = null;
+
+  static get(): Promise<Mixer> {
+    Mixer.instance ??= (async () => {
+      const ctx = new AudioContext({ sampleRate: SAMPLE_RATE, latencyHint: 'interactive' });
+      const url = URL.createObjectURL(new Blob([workletSource], { type: 'text/javascript' }));
+      await ctx.audioWorklet.addModule(url);
+      URL.revokeObjectURL(url);
+      const node = new AudioWorkletNode(ctx, 'clap-mixer', {
+        numberOfInputs: 0,
+        numberOfOutputs: 1,
+        outputChannelCount: [2],
+      });
+      node.connect(ctx.destination);
+      return new Mixer(ctx, node);
+    })();
+    return Mixer.instance;
+  }
+
+  playing = false;
+  /** Raw |sample| maxima, interleaved [L, R] per bucket, per track. */
+  peaks: Int16Array[] = [];
+  /** Fraction of each track decoded so far. */
+  loaded: number[] = [];
+  /** Set whenever `peaks` gained data; the timeline clears it after drawing. */
+  peaksDirty = false;
+  /** Loudest post-fader sample since last read: [L, R] per track, then the mix bus. */
+  levels = new Float32Array(2);
+
+  private gen = 0;
+  private seq = 0;
+  private pos = 0;
+  private posTime = 0;
+  private totalFrames = 0;
+  private abort: AbortController | null = null;
+
+  private constructor(
+    private ctx: AudioContext,
+    private node: AudioWorkletNode,
+  ) {
+    node.port.onmessage = (e: MessageEvent<FromWorklet>) => {
+      const d = e.data;
+      if (d.gen !== this.gen || d.seq !== this.seq) return;
+      this.pos = d.pos;
+      this.posTime = d.time;
+      this.playing = d.playing;
+      const n = Math.min(d.peaks.length, this.levels.length);
+      for (let i = 0; i < n; i++) if (d.peaks[i] > this.levels[i]) this.levels[i] = d.peaks[i];
+    };
+  }
+
+  private post(msg: ToWorklet, transfer?: Transferable[]): void {
+    this.node.port.postMessage(msg, transfer ?? []);
+  }
+
+  /** Start streaming a clip's tracks in. Playback can begin before this finishes. */
+  load(urls: string[], duration: number, settings: TrackSetting[]): void {
+    this.unload();
+    const frames = Math.ceil(duration * SAMPLE_RATE) + SAMPLE_RATE / 2;
+    if (frames * 4 * urls.length > MAX_PCM_BYTES) throw new ClipTooLongError();
+
+    void this.ctx.resume();
+    this.gen++;
+    this.totalFrames = frames;
+    this.peaks = urls.map(() => new Int16Array(PEAK_BUCKETS * 2));
+    this.loaded = urls.map(() => 0);
+    this.levels = new Float32Array(urls.length * 2 + 2);
+    this.pos = 0;
+    this.playing = false;
+    this.post({
+      type: 'init',
+      gen: this.gen,
+      count: urls.length,
+      frames,
+      gains: settings.map((s) => dbToGain(s.db)),
+      monos: settings.map((s) => (s.mono ? 1 : 0)),
+    });
+
+    const abort = (this.abort = new AbortController());
+    const gen = this.gen;
+    urls.forEach((url, track) => {
+      this.pump(url, track, gen, abort.signal).catch(() => {
+        /* aborted, or the track could not be decoded: it simply stays silent */
+      });
+    });
+  }
+
+  unload(): void {
+    this.abort?.abort();
+    this.abort = null;
+    this.gen++;
+    this.playing = false;
+    this.peaks = [];
+    this.loaded = [];
+    this.post({ type: 'reset' });
+    void this.ctx.suspend();
+  }
+
+  private async pump(url: string, track: number, gen: number, signal: AbortSignal): Promise<void> {
+    const res = await fetch(url, { signal });
+    if (!res.ok || !res.body) throw new Error(`decode failed (${res.status})`);
+    const reader = res.body.getReader();
+    const peaks = this.peaks[track];
+    // Buckets span the clip itself, not the half second of slack after it.
+    const scale = PEAK_BUCKETS / (this.totalFrames - SAMPLE_RATE / 2);
+    let block = new Uint8Array(BLOCK_BYTES);
+    let fill = 0;
+    let frame = 0;
+
+    const flush = (): void => {
+      const frames = fill >> 2;
+      if (!frames) return;
+      const pcm = new Int16Array(block.buffer, 0, frames * 2);
+      for (let f = 0; f < frames; f++) {
+        const b = ((frame + f) * scale) | 0;
+        if (b >= PEAK_BUCKETS) break;
+        let l = pcm[2 * f];
+        let r = pcm[2 * f + 1];
+        if (l < 0) l = l === -32768 ? 32767 : -l;
+        if (r < 0) r = r === -32768 ? 32767 : -r;
+        if (l > peaks[2 * b]) peaks[2 * b] = l;
+        if (r > peaks[2 * b + 1]) peaks[2 * b + 1] = r;
+      }
+      // Bytes of a frame split across network chunks carry over to the next block.
+      const rest = block.subarray(frames * 4, fill);
+      const next = new Uint8Array(BLOCK_BYTES);
+      next.set(rest);
+      this.post(
+        { type: 'chunk', gen, track, frame, length: frames * 2, buffer: block.buffer },
+        [block.buffer],
+      );
+      frame += frames;
+      fill = rest.length;
+      block = next;
+      this.loaded[track] = Math.min(1, frame / (this.totalFrames - SAMPLE_RATE / 2));
+      this.peaksDirty = true;
+    };
+
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (gen !== this.gen) {
+        void reader.cancel();
+        return;
+      }
+      if (done) break;
+      let off = 0;
+      while (off < value.length) {
+        const n = Math.min(value.length - off, BLOCK_BYTES - fill);
+        block.set(value.subarray(off, off + n), fill);
+        fill += n;
+        off += n;
+        if (fill === BLOCK_BYTES) flush();
+      }
+    }
+    flush();
+    this.loaded[track] = 1;
+    this.peaksDirty = true;
+  }
+
+  setTrack(track: number, s: TrackSetting): void {
+    this.post({ type: 'params', track, gain: dbToGain(s.db), mono: s.mono ? 1 : 0 });
+  }
+
+  /** How far ahead of the speakers the worklet's clock runs. */
+  get latency(): number {
+    return (this.ctx.outputLatency || 0) + this.ctx.baseLatency;
+  }
+
+  play(time: number): void {
+    void this.ctx.resume();
+    this.playing = true;
+    this.pos = Math.round(time * SAMPLE_RATE);
+    this.posTime = this.ctx.currentTime;
+    this.post({ type: 'play', seq: ++this.seq, frame: this.pos });
+  }
+
+  seek(time: number): void {
+    this.pos = Math.round(time * SAMPLE_RATE);
+    this.posTime = this.ctx.currentTime;
+    this.post({ type: 'seek', seq: ++this.seq, frame: this.pos });
+  }
+
+  pause(): void {
+    this.playing = false;
+    this.post({ type: 'pause', seq: ++this.seq });
+  }
+
+  /** Clip time, in seconds, that is coming out of the speakers right now. */
+  heardTime(): number {
+    const rendered = this.pos / SAMPLE_RATE + (this.playing ? this.ctx.currentTime - this.posTime : 0);
+    return rendered - this.latency;
+  }
+}

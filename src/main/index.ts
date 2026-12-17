@@ -1,89 +1,176 @@
-import { app, BrowserWindow, ipcMain, dialog, protocol, net } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, screen, shell } from 'electron';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { getConfig, setConfig } from './config';
-import { listClips, renameClip } from './clips';
-import { getThumbnail } from './thumbnails';
+import type { Config, ExportRequest, Library } from '@shared/types';
+import { flushConfig, getConfig, loadConfig, updateConfig } from './config';
+import { bestEncoder, cancelExport, detectEncoders, exportClip } from './exporter';
+import { isInside, scanLibrary } from './library';
+import { probe } from './probe';
+import { installProtocol, registerScheme } from './protocol';
+import { ensureThumb } from './thumbs';
 
-protocol.registerSchemesAsPrivileged([
-  {
-    scheme: 'clap-file',
-    privileges: {
-      standard: true,
-      secure: true,
-      supportFetchAPI: true,
-      stream: true,
-      bypassCSP: true,
-    },
-  },
-]);
+const PAPER = '#e9e2d0';
+const INK = '#1c1915';
+
+registerScheme();
+// The mixer's AudioContext should run without waiting for a click.
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+
+let win: BrowserWindow | null = null;
+/** A scan kicked off before the window exists, so the first paint has data sooner. */
+let warmScan: Promise<Library | null> | null = null;
+
+function scan(): Promise<Library | null> {
+  const root = getConfig().clipsDir;
+  if (!root) return Promise.resolve(null);
+  return scanLibrary(root).catch(() => null);
+}
+
+function restoredBounds(): Electron.BrowserWindowConstructorOptions {
+  const saved = getConfig().window;
+  if (!saved) return { width: 1320, height: 860 };
+  const { width, height, x, y } = saved;
+  if (x === undefined || y === undefined) return { width, height };
+  // Only reuse the position if that spot is still on a connected display.
+  const area = screen.getDisplayMatching({ x, y, width, height }).workArea;
+  const visible =
+    x + width > area.x + 80 && x < area.x + area.width - 80 && y >= area.y - 10 && y < area.y + area.height - 80;
+  return visible ? { width, height, x, y } : { width, height };
+}
+
+function saveBounds(): void {
+  if (!win || win.isDestroyed() || win.isMinimized()) return;
+  const maximized = win.isMaximized();
+  const b = maximized ? win.getNormalBounds() : win.getBounds();
+  updateConfig({ window: { width: b.width, height: b.height, x: b.x, y: b.y, maximized } });
+}
 
 function createWindow(): void {
-  const win = new BrowserWindow({
-    width: 1280,
-    height: 800,
-    backgroundColor: '#1a1a1a',
+  win = new BrowserWindow({
+    ...restoredBounds(),
+    minWidth: 980,
+    minHeight: 640,
+    show: false,
+    backgroundColor: PAPER,
+    title: 'clap',
+    titleBarStyle: 'hidden',
+    titleBarOverlay: { color: PAPER, symbolColor: INK, height: 40 },
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.js'),
       sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+      spellcheck: false,
     },
   });
+  if (getConfig().window?.maximized) win.maximize();
 
-  if (process.env.ELECTRON_RENDERER_URL) {
-    win.loadURL(process.env.ELECTRON_RENDERER_URL);
-    win.webContents.openDevTools({ mode: 'detach' });
-  } else {
-    win.loadFile(path.join(__dirname, '../renderer/index.html'));
+  win.once('ready-to-show', () => win?.show());
+  win.on('close', saveBounds);
+  win.on('closed', () => {
+    win = null;
+  });
+
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', (e) => e.preventDefault());
+  if (!app.isPackaged) {
+    win.webContents.on('before-input-event', (_e, input) => {
+      if (input.type === 'keyDown' && input.key === 'F12') win?.webContents.toggleDevTools();
+    });
   }
+
+  const devUrl = process.env.ELECTRON_RENDERER_URL;
+  if (devUrl) void win.loadURL(devUrl);
+  else void win.loadFile(path.join(__dirname, '../renderer/index.html'));
 }
 
-app.whenReady().then(() => {
-  protocol.handle('clap-file', (request) => {
-    const url = new URL(request.url);
-    let filePath = decodeURIComponent(url.pathname);
-    if (process.platform === 'win32' && /^\/[A-Za-z]:/.test(filePath)) {
-      filePath = filePath.slice(1);
-    }
-    return net.fetch(pathToFileURL(filePath).toString());
+function registerIpc(): void {
+  ipcMain.on('config:get', (e) => {
+    e.returnValue = getConfig();
   });
 
-  ipcMain.handle('config:get-clips-folder', async () => {
-    const config = await getConfig();
-    return config.clipsFolder ?? null;
+  ipcMain.on('config:set', (_e, patch: Partial<Config>) => {
+    // The clips folder only ever changes through the native folder picker.
+    const safe: Partial<Config> = {};
+    if (patch.route) safe.route = patch.route;
+    if (Array.isArray(patch.tracks)) safe.tracks = patch.tracks;
+    updateConfig(safe);
   });
 
-  ipcMain.handle('config:select-clips-folder', async () => {
-    const result = await dialog.showOpenDialog({
-      title: 'Select your clips folder',
+  ipcMain.handle('dir:choose', async () => {
+    if (!win) return null;
+    const r = await dialog.showOpenDialog(win, {
+      title: 'Choose your clips folder',
+      defaultPath: getConfig().clipsDir ?? app.getPath('videos'),
       properties: ['openDirectory'],
     });
-    if (result.canceled || result.filePaths.length === 0) return null;
-    const folder = result.filePaths[0];
-    await setConfig({ clipsFolder: folder });
-    return folder;
+    if (r.canceled || !r.filePaths[0]) return null;
+    updateConfig({ clipsDir: r.filePaths[0], route: { name: 'games' } });
+    warmScan = null;
+    return r.filePaths[0];
   });
 
-  ipcMain.handle('clips:list', async () => {
-    const config = await getConfig();
-    if (!config.clipsFolder) return [];
-    return listClips(config.clipsFolder);
+  ipcMain.handle('library:scan', () => {
+    const p = warmScan ?? scan();
+    warmScan = null;
+    return p;
   });
 
-  ipcMain.handle('clips:thumbnail', async (_e, filePath: string) =>
-    getThumbnail(filePath),
-  );
+  const guard = (file: string): void => {
+    if (typeof file !== 'string' || !isInside(getConfig().clipsDir, file)) {
+      throw new Error('That file is outside the clips folder');
+    }
+  };
 
-  ipcMain.handle('clips:rename', async (_e, filePath: string, newTitle: string) =>
-    renameClip(filePath, newTitle),
-  );
-
-  createWindow();
-
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  ipcMain.handle('thumb', (_e, file: string) => {
+    guard(file);
+    return ensureThumb(file);
   });
-});
 
-app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit();
-});
+  ipcMain.handle('probe', (_e, file: string) => {
+    guard(file);
+    return probe(file);
+  });
+
+  ipcMain.handle('encoder', () => bestEncoder());
+
+  ipcMain.handle('export:start', (e, req: ExportRequest) => {
+    guard(req.path);
+    return exportClip(req, (p) => {
+      if (!e.sender.isDestroyed()) e.sender.send('export:progress', p);
+    });
+  });
+
+  ipcMain.on('export:cancel', () => cancelExport());
+
+  ipcMain.on('show-in-folder', (_e, file: string) => {
+    if (typeof file === 'string' && isInside(getConfig().clipsDir, file)) shell.showItemInFolder(file);
+  });
+}
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (!win) return;
+    if (win.isMinimized()) win.restore();
+    win.focus();
+  });
+
+  loadConfig();
+  warmScan = scan();
+
+  void app.whenReady().then(() => {
+    Menu.setApplicationMenu(null);
+    installProtocol();
+    registerIpc();
+    createWindow();
+    // Find the GPU encoder while the user is still browsing, not when they hit export.
+    setTimeout(() => void detectEncoders(), 2500);
+  });
+
+  app.on('before-quit', () => {
+    cancelExport();
+    flushConfig();
+  });
+  app.on('window-all-closed', () => app.quit());
+}

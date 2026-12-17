@@ -1,106 +1,170 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Tabs, type TabValue } from './components/Tabs';
-import { ClipsGrid } from './components/ClipsGrid';
-import { ClipPreview } from './components/ClipPreview';
-import { GamesView } from './components/GamesView';
-import { Splitter } from './components/Splitter';
-import type { Clip } from '../../shared/types';
+import { useCallback, useEffect, useRef, useState, type JSX } from 'react';
+import type { Library, Route } from '@shared/types';
+import { Toast, type ToastData } from './components/Toast';
+import { api, config, saveConfig } from './lib/api';
+import { baseName } from './lib/format';
+import { withTransition, type NavKind } from './lib/nav';
+import { Clips } from './views/Clips';
+import { Editor } from './views/Editor';
+import { Games } from './views/Games';
+import { Setup } from './views/Setup';
 
-export function App() {
-  const [folder, setFolder] = useState<string | null | undefined>(undefined);
-  const [tab, setTab] = useState<TabValue>('all');
-  const [clips, setClips] = useState<Clip[] | null>(null);
-  const [selected, setSelected] = useState<Clip | null>(null);
+const DEPTH: Record<Route['name'], number> = { games: 0, clips: 1, editor: 2 };
 
-  useEffect(() => {
-    window.clap.getClipsFolder().then(setFolder);
+export function App(): JSX.Element {
+  const [clipsDir, setClipsDir] = useState(config.clipsDir);
+  const [route, setRoute] = useState<Route>(config.route);
+  const [lib, setLib] = useState<Library | null>(null);
+  const [scanned, setScanned] = useState(false);
+  const [toast, setToast] = useState<ToastData | null>(null);
+  const libJson = useRef('');
+  const routeRef = useRef(route);
+  routeRef.current = route;
+  // Where the user just was, so the page they return to can land its card under the picture.
+  const lastGame = useRef<string | null>(null);
+  const lastClip = useRef<string | null>(null);
+  if (route.name !== 'games') lastGame.current = route.game;
+  if (route.name === 'editor') lastClip.current = route.clip;
+
+  const go = useCallback((next: Route, kind?: NavKind) => {
+    const from = routeRef.current;
+    const k = kind ?? (DEPTH[next.name] >= DEPTH[from.name] ? 'forward' : 'back');
+    saveConfig({ route: next });
+    withTransition(k, () => setRoute(next));
   }, []);
 
-  const refreshClips = useCallback(async () => {
-    const list = await window.clap.listClips();
-    setClips(list);
-    return list;
-  }, []);
-
-  useEffect(() => {
-    if (!folder) return;
-    refreshClips();
-  }, [folder, refreshClips]);
-
-  const handleChooseFolder = async () => {
-    const f = await window.clap.selectClipsFolder();
-    if (f) setFolder(f);
-  };
-
-  const handleRename = async (clip: Clip, newTitle: string) => {
-    const result = await window.clap.renameClip(clip.filePath, newTitle);
-    if (result.ok) {
-      const updated = await refreshClips();
-      const next = updated.find((c) => c.filePath === result.newPath) ?? null;
-      setSelected(next);
-    } else {
-      // Surface the error inline; for now alert is fine.
-      window.alert(result.error);
+  const rescan = useCallback(async (): Promise<Library | null> => {
+    const next = await api.scan();
+    // Re-rendering a few thousand cards for an identical scan would be wasted work.
+    const json = JSON.stringify(next);
+    if (json !== libJson.current) {
+      libJson.current = json;
+      setLib(next);
     }
-  };
+    setScanned(true);
+    return next;
+  }, []);
 
-  if (folder === undefined) return null;
+  useEffect(() => {
+    if (!clipsDir) return;
+    void rescan();
+    let last = Date.now();
+    const onFocus = (): void => {
+      if (Date.now() - last < 1500) return;
+      last = Date.now();
+      void rescan();
+    };
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [clipsDir, rescan]);
 
-  if (folder === null) {
-    return (
-      <div className="setup">
-        <h1>clap</h1>
-        <p>Pick the folder where your clips are saved to get started.</p>
-        <button className="primary" onClick={handleChooseFolder}>
-          Choose folder…
-        </button>
-      </div>
+  // A restored route can point at something that has since been moved or deleted.
+  useEffect(() => {
+    if (!scanned || route.name === 'games') return;
+    const game = lib?.games.find((g) => g.name === route.game);
+    if (!game) go({ name: 'games' }, 'fade');
+    else if (route.name === 'editor' && !game.clips.some((c) => c.path === route.clip)) {
+      go({ name: 'clips', game: game.name }, 'fade');
+    }
+  }, [scanned, lib, route, go]);
+
+  const chooseFolder = useCallback(async () => {
+    const dir = await api.chooseClipsDir();
+    if (!dir) return;
+    config.clipsDir = dir;
+    config.route = { name: 'games' };
+    libJson.current = '';
+    withTransition('fade', () => {
+      setScanned(false);
+      setLib(null);
+      setClipsDir(dir);
+      setRoute({ name: 'games' });
+    });
+  }, []);
+
+  const dismissToast = useCallback(() => setToast(null), []);
+
+  const game = route.name !== 'games' ? lib?.games.find((g) => g.name === route.game) : undefined;
+
+  let view: JSX.Element | null = null;
+  if (!clipsDir) {
+    view = <Setup onChoose={chooseFolder} />;
+  } else if (route.name === 'editor') {
+    view = (
+      <Editor
+        key={route.clip}
+        clipPath={route.clip}
+        onBack={() => go({ name: 'clips', game: route.game })}
+        onExported={async (result) => {
+          await rescan();
+          go({ name: 'clips', game: route.game });
+          setToast({
+            id: Date.now(),
+            message: `Saved ${baseName(result.outputPath)}.mp4 · original moved to archived`,
+            action: { label: 'Show in folder', run: () => api.showInFolder(result.outputPath) },
+          });
+        }}
+      />
+    );
+  } else if (!scanned) {
+    view = <div className="view" />;
+  } else if (route.name === 'clips' && game) {
+    view = (
+      <Clips
+        key={game.name}
+        game={game}
+        heroClip={lastClip.current}
+        onBack={() => go({ name: 'games' })}
+        onOpen={(clip) => go({ name: 'editor', game: game.name, clip: clip.path })}
+      />
+    );
+  } else {
+    view = (
+      <Games
+        lib={lib}
+        root={clipsDir}
+        heroGame={lastGame.current}
+        onOpen={(g) => go({ name: 'clips', game: g.name })}
+        onChooseFolder={chooseFolder}
+      />
     );
   }
 
-  const handleTabChange = (next: TabValue) => {
-    setTab(next);
-    setSelected(null);
-  };
-
   return (
     <div className="app">
-      <header className="header">
-        <Tabs value={tab} onChange={handleTabChange} />
+      <header className="bar">
+        <button
+          type="button"
+          className="bar-logo"
+          onClick={() => clipsDir && route.name !== 'games' && go({ name: 'games' })}
+          tabIndex={-1}
+        >
+          clap
+        </button>
+        <nav className="crumbs" aria-label="Location">
+          {clipsDir && route.name !== 'games' && (
+            <>
+              <button type="button" onClick={() => go({ name: 'games' })}>
+                Games
+              </button>
+              <i>/</i>
+              {route.name === 'clips' ? (
+                <span>{route.game}</span>
+              ) : (
+                <>
+                  <button type="button" onClick={() => go({ name: 'clips', game: route.game })}>
+                    {route.game}
+                  </button>
+                  <i>/</i>
+                  <span>{baseName(route.clip)}</span>
+                </>
+              )}
+            </>
+          )}
+        </nav>
       </header>
-      <main className="main">
-        {tab === 'all' ? (
-          selected ? (
-            <Splitter
-              storageKey="clap-split"
-              defaultPercent={50}
-              minPercent={25}
-              left={
-                <div className="panel-scroll">
-                  <ClipsGrid
-                    clips={clips}
-                    selectedId={selected.id}
-                    onSelect={setSelected}
-                  />
-                </div>
-              }
-              right={
-                <ClipPreview
-                  clip={selected}
-                  onRename={(title) => handleRename(selected, title)}
-                  onClose={() => setSelected(null)}
-                />
-              }
-            />
-          ) : (
-            <div className="panel-scroll">
-              <ClipsGrid clips={clips} selectedId={null} onSelect={setSelected} />
-            </div>
-          )
-        ) : (
-          <GamesView clips={clips} />
-        )}
-      </main>
+      {view}
+      <Toast toast={toast} onDone={dismissToast} />
     </div>
   );
 }

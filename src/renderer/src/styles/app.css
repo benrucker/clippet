@@ -1,0 +1,799 @@
+:root {
+  --paper: #e9e2d0;
+  --paper-hi: #f5f0e3;
+  --paper-lo: #dcd3bc;
+  --fiber: #fffdf6;
+  --ink: #1c1915;
+  --ink-2: #5d5547;
+  --ink-3: #8d8472;
+  --red: #e4412b;
+  --tape: #e9cb62;
+  --display: 'Anton', 'Impact', sans-serif;
+  --mono: 'DM Mono', ui-monospace, 'Cascadia Mono', monospace;
+  --body: 'Archivo Variable', 'Segoe UI', system-ui, sans-serif;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  overflow: hidden;
+  background: var(--paper) var(--grain);
+  color: var(--ink);
+  font: 14px/1.45 var(--body);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  cursor: default;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+:focus {
+  outline: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--red);
+  outline-offset: 3px;
+}
+
+::selection {
+  background: var(--red);
+  color: var(--fiber);
+}
+
+::-webkit-scrollbar {
+  width: 14px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--ink);
+  border: 5px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  border-width: 4px;
+}
+
+/* ---- shell ------------------------------------------------------------- */
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  height: 40px;
+  padding: 0 150px 0 16px;
+  -webkit-app-region: drag;
+}
+
+.bar button {
+  -webkit-app-region: no-drag;
+}
+
+.bar-logo {
+  font: 21px/1 var(--display);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  padding: 2px 9px 3px;
+  background: var(--ink);
+  color: var(--paper-hi);
+  transform: rotate(-2deg);
+  transition: transform 0.25s var(--ease), background-color 0.15s;
+}
+.bar-logo:hover {
+  transform: rotate(1deg);
+  background: var(--red);
+}
+
+.crumbs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font: 500 11px/1 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.crumbs i {
+  font-style: normal;
+  color: var(--ink-3);
+}
+.crumbs span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ink);
+}
+.crumbs button {
+  flex: none;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  padding: 4px 0;
+  border-bottom: 1.5px solid transparent;
+}
+.crumbs button:hover {
+  color: var(--red);
+  border-color: currentColor;
+}
+
+.view {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  /* Its own paper, so a page snapshot is opaque when it is torn away. */
+  background: var(--paper) var(--grain);
+  view-transition-name: page;
+}
+
+.scroll {
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.page {
+  max-width: 1500px;
+  margin: 0 auto;
+  padding: 8px 36px 72px;
+}
+
+/* ---- type & small parts ------------------------------------------------ */
+
+.kicker {
+  font: 500 11px/1.3 var(--mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 14px;
+  font: 500 11px/1 var(--mono);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  background: var(--paper-hi);
+  border: 1.5px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+  transition: transform 0.12s var(--ease), box-shadow 0.12s var(--ease), background-color 0.12s;
+}
+.btn:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 var(--ink);
+  background: var(--fiber);
+}
+.btn:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--ink);
+}
+.btn:disabled {
+  opacity: 0.45;
+}
+
+.btn-primary {
+  background: var(--red);
+  color: var(--fiber);
+}
+.btn-primary:hover:not(:disabled) {
+  background: #ef4c35;
+}
+
+.btn-quiet {
+  height: 26px;
+  padding: 0 8px 0 4px;
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+}
+.btn-quiet:hover:not(:disabled) {
+  transform: none;
+  box-shadow: none;
+  background: none;
+  border-color: currentColor;
+}
+.btn-quiet:active:not(:disabled) {
+  transform: none;
+  box-shadow: none;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 420px;
+  height: 28px;
+  padding: 0 10px;
+  font: 11px/1 var(--mono);
+  color: var(--ink-2);
+  border: 1.5px dashed var(--ink-3);
+  transition: color 0.12s, border-color 0.12s;
+}
+.chip svg {
+  flex: none;
+}
+.chip:hover {
+  color: var(--ink);
+  border-color: var(--ink);
+  border-style: solid;
+}
+.chip-path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+}
+
+/* A torn sheet: a bright fibrous core showing around a slightly smaller face. */
+.sheet {
+  position: relative;
+  filter: drop-shadow(5px 6px 0 rgba(28, 25, 21, 0.88));
+}
+.sheet-core {
+  position: absolute;
+  inset: 0;
+  background: var(--fiber);
+}
+.sheet-face {
+  position: relative;
+  background: var(--paper-hi) var(--grain);
+}
+
+.tape {
+  position: absolute;
+  top: -4px;
+  left: 50%;
+  width: 118px;
+  height: 30px;
+  margin-left: -59px;
+  background: var(--tape);
+  opacity: 0.86;
+  transform: rotate(-3deg);
+  clip-path: polygon(0 8%, 3% 0, 6% 10%, 9% 0, 12% 9%, 100% 0, 97% 12%, 100% 26%, 97% 40%, 100% 55%, 97% 70%, 100% 86%, 97% 100%, 4% 100%, 0 88%, 3% 72%, 0 58%, 3% 42%, 0 26%);
+}
+
+.empty {
+  max-width: 460px;
+  margin: 12vh auto 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+}
+.empty h2 {
+  font: 44px/1 var(--display);
+  text-transform: uppercase;
+}
+.empty p {
+  color: var(--ink-2);
+  user-select: text;
+}
+
+/* ---- setup ------------------------------------------------------------- */
+
+.setup {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.setup-burst {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 720px;
+  height: 720px;
+  margin: -400px 0 0 -160px;
+  background: var(--ht-burst-red) center / contain no-repeat;
+  opacity: 0.9;
+}
+.setup-sheet {
+  width: min(520px, 86vw);
+  transform: rotate(-1.2deg);
+  animation: settle 0.7s var(--ease) both;
+}
+.setup-sheet .sheet-face {
+  padding: 52px 44px 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+}
+.setup-title {
+  font: 132px/0.84 var(--display);
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+  margin: 2px 0 6px -4px;
+}
+.setup-copy {
+  max-width: 38ch;
+  color: var(--ink-2);
+  font-size: 15px;
+  margin-bottom: 8px;
+}
+
+@keyframes settle {
+  from {
+    opacity: 0;
+    transform: rotate(-4deg) translateY(26px);
+  }
+}
+
+/* ---- games ------------------------------------------------------------- */
+
+.page-head {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 18px 0 30px;
+  margin-bottom: 34px;
+}
+.page-head::after {
+  content: '';
+  position: absolute;
+  left: -36px;
+  right: -36px;
+  bottom: 0;
+  height: 3px;
+  background: var(--ink);
+}
+.page-head::before {
+  content: '';
+  position: absolute;
+  left: -36px;
+  right: -36px;
+  bottom: -40px;
+  height: 40px;
+  background: var(--ht-fade-ink) 0 0 / auto 100% repeat-x;
+  opacity: 0.2;
+  pointer-events: none;
+}
+
+.headline {
+  position: relative;
+}
+.headline h1 {
+  position: relative;
+  font: 112px/0.86 var(--display);
+  text-transform: uppercase;
+  letter-spacing: -0.005em;
+}
+.headline-burst {
+  position: absolute;
+  left: 150px;
+  top: -70px;
+  width: 290px;
+  height: 290px;
+  background: var(--ht-burst-red) center / contain no-repeat;
+}
+
+.page-head-side {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  min-width: 0;
+  padding-bottom: 4px;
+}
+
+.grid {
+  display: grid;
+  gap: 34px 26px;
+}
+.grid-games {
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+}
+.grid-clips {
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 30px 22px;
+}
+
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  background: var(--paper-hi);
+  border: 1.5px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+  transition: transform 0.18s var(--ease), box-shadow 0.18s var(--ease);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 250px auto 230px;
+}
+.card:hover,
+.card:focus-visible {
+  transform: translate(-3px, -3px) rotate(-0.35deg);
+  box-shadow: 8px 8px 0 var(--ink);
+}
+.card:nth-child(even):hover,
+.card:nth-child(even):focus-visible {
+  transform: translate(-3px, -3px) rotate(0.35deg);
+}
+.card:active {
+  transform: translate(1px, 1px);
+  box-shadow: 2px 2px 0 var(--ink);
+  transition-duration: 0.06s;
+}
+
+.thumb {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background-color: var(--ink);
+  background-image: radial-gradient(circle, rgba(233, 226, 208, 0.2) 1.1px, transparent 1.5px);
+  background-size: 7px 7px;
+}
+.thumb img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.3s ease-out;
+}
+.thumb img.is-loaded {
+  opacity: 1;
+}
+
+/* Game art is printed: one ink, a dot screen. Hovering brings the colour back. */
+.thumb-print img {
+  filter: grayscale(1) contrast(1.12) brightness(1.04);
+  transition: opacity 0.3s ease-out, filter 0.35s ease-out;
+}
+.thumb-print::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(circle, rgba(28, 25, 21, 0.5) 0.9px, transparent 1.25px);
+  background-size: 4px 4px;
+  transition: opacity 0.35s ease-out;
+}
+.card:hover .thumb-print img,
+.card:focus-visible .thumb-print img {
+  filter: none;
+}
+.card:hover .thumb-print::after,
+.card:focus-visible .thumb-print::after {
+  opacity: 0;
+}
+
+.game-card .thumb {
+  margin-bottom: -6px;
+}
+
+.card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 12px 13px 12px;
+  min-width: 0;
+}
+.card-title {
+  font: 25px/1.02 var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.005em;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.card-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font: 10.5px/1.2 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.game-card .card-meta span:first-child {
+  color: var(--red);
+  font-weight: 500;
+}
+
+/* ---- clips ------------------------------------------------------------- */
+
+.banner {
+  position: relative;
+  height: 216px;
+  margin: 6px -36px 38px;
+  color: var(--paper-hi);
+}
+.banner-art {
+  position: absolute;
+  inset: 0;
+  aspect-ratio: auto;
+}
+.banner-art::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(90deg, rgba(28, 25, 21, 0.9) 0%, rgba(28, 25, 21, 0.55) 45%, rgba(28, 25, 21, 0.15) 100%);
+}
+.banner-art::after {
+  z-index: 1;
+}
+.banner-text {
+  position: absolute;
+  left: 36px;
+  right: 36px;
+  bottom: 30px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.banner-text h1 {
+  font: 76px/0.92 var(--display);
+  text-transform: uppercase;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.banner-text .kicker {
+  color: var(--paper);
+  opacity: 0.85;
+}
+
+.clip-name {
+  font: 600 13px/1.25 var(--body);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.badge {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  padding: 3px 6px;
+  font: 500 10.5px/1 var(--mono);
+  background: var(--ink);
+  color: var(--paper-hi);
+}
+
+.stamp {
+  position: absolute;
+  top: 9px;
+  left: -7px;
+  padding: 4px 8px 3px;
+  font: 500 10px/1 var(--mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  background: var(--red);
+  color: var(--fiber);
+  transform: rotate(-4deg);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+/* A slip pinned above the games: something about recent clips needs attention. */
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 0 26px;
+  padding: 12px 14px 12px 12px;
+  background: var(--paper-hi);
+  border: 1.5px solid var(--ink);
+  border-left: 8px solid var(--red);
+  box-shadow: 4px 4px 0 var(--ink);
+  animation: vt-fade 0.25s ease-out both;
+}
+.notice p {
+  flex: 1;
+  font: 400 13.5px/1.4 var(--body);
+}
+.notice b {
+  font-weight: 700;
+}
+.notice-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--red);
+  color: var(--fiber);
+  font: 700 15px/1 var(--mono);
+}
+
+/* Something is wrong with the clip itself, e.g. the microphone recorded nothing. */
+.tag-error {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 6px;
+  font: 500 10.5px/1 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: var(--red);
+  color: var(--fiber);
+}
+.tag-error::before {
+  content: '!';
+  display: inline-grid;
+  place-items: center;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--fiber);
+  color: var(--red);
+  font-weight: 700;
+  font-size: 9px;
+}
+
+/* ---- toast ------------------------------------------------------------- */
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 26px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  max-width: min(720px, 90vw);
+  padding: 13px 26px;
+  background: var(--ink);
+  color: var(--paper-hi);
+  font-size: 13px;
+  translate: -50% 0;
+  animation: toast-in 0.45s var(--ease) both;
+}
+.toast span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.toast button {
+  flex: none;
+  font: 500 11px/1 var(--mono);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--tape);
+  padding: 4px 0;
+  border-bottom: 1.5px solid currentColor;
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) rotate(1.5deg);
+  }
+}
+
+/* ---- page turns -------------------------------------------------------- */
+/* The window chrome stays put; only the page beneath it is torn away. */
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+
+::view-transition-group(page) {
+  /* Seen only in the sliver between the two pages: the paper's white core. */
+  background: var(--fiber);
+}
+
+::view-transition-old(page),
+::view-transition-new(page) {
+  mix-blend-mode: normal;
+  animation-duration: 0.3s;
+  animation-timing-function: cubic-bezier(0.3, 0.2, 0.15, 1);
+  animation-fill-mode: both;
+}
+
+html[data-nav='forward']::view-transition-old(page) {
+  animation-name: tear-left-out;
+}
+html[data-nav='forward']::view-transition-new(page) {
+  animation-name: tear-right-in;
+}
+html[data-nav='back']::view-transition-old(page) {
+  animation-name: tear-right-out;
+  z-index: 1;
+}
+html[data-nav='back']::view-transition-new(page) {
+  animation-name: tear-left-in;
+}
+
+html[data-nav='fade']::view-transition-group(page) {
+  background: none;
+}
+html[data-nav='fade']::view-transition-old(page) {
+  animation: vt-fade 0.1s ease-in both reverse;
+}
+html[data-nav='fade']::view-transition-new(page) {
+  animation: vt-fade 0.16s 0.05s ease-out both;
+}
+@keyframes vt-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The picture you clicked travels to its place on the next page. */
+::view-transition-group(hero-game),
+::view-transition-group(hero-clip) {
+  animation-duration: 0.3s;
+  animation-timing-function: cubic-bezier(0.3, 0.2, 0.15, 1);
+}
+::view-transition-old(hero-game),
+::view-transition-new(hero-game),
+::view-transition-old(hero-clip),
+::view-transition-new(hero-clip) {
+  height: 100%;
+  object-fit: cover;
+  animation-duration: 0.18s;
+}
+/* A picture with nowhere to go leaves with its page instead of hanging in the air. */
+::view-transition-old(hero-game):only-child,
+::view-transition-old(hero-clip):only-child {
+  animation: vt-fade 0.08s ease-in both reverse;
+}
+::view-transition-new(hero-game):only-child,
+::view-transition-new(hero-clip):only-child {
+  animation: vt-fade 0.14s 0.16s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

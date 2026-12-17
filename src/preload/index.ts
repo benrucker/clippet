@@ -1,18 +1,23 @@
-import { contextBridge, ipcRenderer } from 'electron';
-import type { Clip, RenameResult } from '../shared/types';
+import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
+import type { ClapApi, Config, ExportProgress } from '@shared/types';
 
-const api = {
-  getClipsFolder: (): Promise<string | null> =>
-    ipcRenderer.invoke('config:get-clips-folder'),
-  selectClipsFolder: (): Promise<string | null> =>
-    ipcRenderer.invoke('config:select-clips-folder'),
-  listClips: (): Promise<Clip[]> => ipcRenderer.invoke('clips:list'),
-  getThumbnail: (filePath: string): Promise<string | null> =>
-    ipcRenderer.invoke('clips:thumbnail', filePath),
-  renameClip: (filePath: string, newTitle: string): Promise<RenameResult> =>
-    ipcRenderer.invoke('clips:rename', filePath, newTitle),
+const api: ClapApi = {
+  // Read synchronously so the very first render already knows where to go.
+  initialConfig: ipcRenderer.sendSync('config:get') as Config,
+  setConfig: (patch) => ipcRenderer.send('config:set', patch),
+  chooseClipsDir: () => ipcRenderer.invoke('dir:choose'),
+  scan: () => ipcRenderer.invoke('library:scan'),
+  thumb: (file) => ipcRenderer.invoke('thumb', file),
+  probe: (file) => ipcRenderer.invoke('probe', file),
+  encoder: () => ipcRenderer.invoke('encoder'),
+  exportClip: (req) => ipcRenderer.invoke('export:start', req),
+  cancelExport: () => ipcRenderer.send('export:cancel'),
+  onExportProgress: (cb) => {
+    const listener = (_e: IpcRendererEvent, p: ExportProgress): void => cb(p);
+    ipcRenderer.on('export:progress', listener);
+    return () => ipcRenderer.removeListener('export:progress', listener);
+  },
+  showInFolder: (file) => ipcRenderer.send('show-in-folder', file),
 };
 
 contextBridge.exposeInMainWorld('clap', api);
-
-export type ClapApi = typeof api;

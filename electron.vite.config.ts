@@ -1,36 +1,44 @@
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite';
 import react from '@vitejs/plugin-react';
 import { resolve } from 'node:path';
+import type { Plugin } from 'vite';
+
+const alias = { '@shared': resolve(__dirname, 'src/shared') };
+
+// Production only: the dev server needs inline scripts and websockets for HMR.
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self' blob:",
+  "worker-src 'self' blob:",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' clap: data:",
+  "media-src clap:",
+  "connect-src clap:",
+  "font-src 'self'",
+].join('; ');
+
+const csp = (): Plugin => ({
+  name: 'clap-csp',
+  apply: 'build',
+  transformIndexHtml: (html) =>
+    html.replace('<head>', `<head>\n    <meta http-equiv="Content-Security-Policy" content="${CSP}" />`),
+});
 
 export default defineConfig({
   main: {
     plugins: [externalizeDepsPlugin()],
-    build: {
-      rollupOptions: {
-        input: { index: resolve(__dirname, 'src/main/index.ts') },
-      },
-    },
+    resolve: { alias },
+    build: { rollupOptions: { input: { index: resolve(__dirname, 'src/main/index.ts') } } },
   },
   preload: {
     plugins: [externalizeDepsPlugin()],
-    build: {
-      rollupOptions: {
-        input: { index: resolve(__dirname, 'src/preload/index.ts') },
-      },
-    },
+    resolve: { alias },
+    build: { rollupOptions: { input: { index: resolve(__dirname, 'src/preload/index.ts') } } },
   },
   renderer: {
     root: resolve(__dirname, 'src/renderer'),
-    build: {
-      rollupOptions: {
-        input: { index: resolve(__dirname, 'src/renderer/index.html') },
-      },
-    },
-    plugins: [react()],
-    resolve: {
-      alias: {
-        '@shared': resolve(__dirname, 'src/shared'),
-      },
-    },
+    plugins: [react(), csp()],
+    resolve: { alias },
+    build: { rollupOptions: { input: { index: resolve(__dirname, 'src/renderer/index.html') } } },
   },
 });

@@ -1,0 +1,219 @@
+import {
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type JSX,
+  type PointerEvent as ReactPointerEvent,
+  type RefObject,
+} from 'react';
+import { dbToGain } from '@shared/mix';
+import type { TrackSetting } from '@shared/types';
+import { shortTime } from '../lib/format';
+import { PEAK_BUCKETS, type Mixer } from '../lib/mixer';
+
+export interface TimelineHandle {
+  setPlayhead(t: number): void;
+  redraw(): void;
+}
+
+interface Props {
+  duration: number;
+  start: number;
+  end: number;
+  trackNames: string[];
+  settings: TrackSetting[];
+  mixer: RefObject<Mixer | null>;
+  disabled: boolean;
+  onScrubStart(): void;
+  onScrub(t: number): void;
+  onScrubEnd(): void;
+  onTrim(start: number, end: number, moved: 'in' | 'out'): void;
+}
+
+/** Shortest selection the handles will allow, in seconds. */
+export const MIN_SELECTION = 0.1;
+const STEPS = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800, 3600];
+const BAR = 3;
+
+type Drag = { kind: 'scrub' } | { kind: 'in' | 'out'; offset: number };
+
+export const Timeline = forwardRef<TimelineHandle, Props>(function Timeline(props, ref): JSX.Element {
+  const { duration, start, end, trackNames, disabled } = props;
+  const body = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const playhead = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  const latest = useRef(props);
+  latest.current = props;
+  const geometry = useRef({ width: 0, playhead: 0 });
+  const drag = useRef<Drag | null>(null);
+
+  const placePlayhead = (): void => {
+    const g = geometry.current;
+    const d = latest.current.duration;
+    const x = d > 0 ? (g.playhead / d) * g.width : 0;
+    if (playhead.current) playhead.current.style.transform = `translate3d(${x.toFixed(2)}px,0,0)`;
+  };
+
+  const draw = (): void => {
+    const c = canvas.current;
+    if (!c) return;
+    const { settings, mixer, trackNames: names } = latest.current;
+    const dpr = window.devicePixelRatio || 1;
+    const w = c.clientWidth;
+    const h = c.clientHeight;
+    if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) {
+      c.width = Math.round(w * dpr);
+      c.height = Math.round(h * dpr);
+    }
+    const g = c.getContext('2d');
+    if (!g || !w) return;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+    const lanes = Math.max(1, names.length);
+    const laneH = h / lanes;
+    g.fillStyle = '#1c1915';
+    for (let t = 0; t < names.length; t++) {
+      const mid = laneH * (t + 0.5);
+      const peaks = mixer.current?.peaks[t];
+      const s = settings[t];
+      const gain = s ? dbToGain(s.db) / 32768 : 1 / 32768;
+      const mono = s?.mono ?? false;
+      const loadedTo = (mixer.current?.loaded[t] ?? 0) * w;
+      for (let x = 0; x < w; x += BAR) {
+        let hh = 0.5;
+        if (peaks && x <= loadedTo) {
+          const b0 = Math.floor((x / w) * PEAK_BUCKETS);
+          const b1 = Math.max(b0 + 1, Math.floor(((x + BAR) / w) * PEAK_BUCKETS));
+          let v = 0;
+          for (let b = b0; b < b1 && b < PEAK_BUCKETS; b++) {
+            const l = peaks[2 * b];
+            const r = peaks[2 * b + 1];
+            const a = mono ? (l + r) / 2 : l > r ? l : r;
+            if (a > v) v = a;
+          }
+          // A gentle curve keeps quiet passages visible without flattening loud ones.
+          hh = Math.max(0.5, Math.pow(Math.min(1, v * gain), 0.6) * laneH * 0.44);
+        }
+        g.fillRect(x, mid - hh, BAR - 1, hh * 2);
+      }
+    }
+  };
+
+  useImperativeHandle(ref, () => ({
+    setPlayhead(t: number) {
+      geometry.current.playhead = t;
+      placePlayhead();
+    },
+    redraw: draw,
+  }));
+
+  useLayoutEffect(() => {
+    const el = body.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => {
+      geometry.current.width = el.clientWidth;
+      setWidth(el.clientWidth);
+      placePlayhead();
+      draw();
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+    // Mount-only: draw and placePlayhead read everything through refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(draw);
+
+  const timeAt = (clientX: number): number => {
+    const rect = body.current!.getBoundingClientRect();
+    const f = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+    return f * latest.current.duration;
+  };
+
+  const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>): void => {
+    if (disabled || e.button !== 0 || !(duration > 0)) return;
+    const handle = (e.target as HTMLElement).closest<HTMLElement>('[data-handle]')?.dataset.handle;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    e.preventDefault();
+    if (handle === 'in' || handle === 'out') {
+      const at = handle === 'in' ? latest.current.start : latest.current.end;
+      drag.current = { kind: handle, offset: timeAt(e.clientX) - at };
+    } else {
+      drag.current = { kind: 'scrub' };
+      latest.current.onScrubStart();
+      latest.current.onScrub(timeAt(e.clientX));
+    }
+  };
+
+  const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>): void => {
+    const d = drag.current;
+    if (!d) return;
+    const p = latest.current;
+    if (d.kind === 'scrub') {
+      p.onScrub(timeAt(e.clientX));
+    } else if (d.kind === 'in') {
+      const s = Math.min(Math.max(0, timeAt(e.clientX) - d.offset), p.end - MIN_SELECTION);
+      p.onTrim(Math.max(0, s), p.end, 'in');
+    } else {
+      const t = Math.max(Math.min(p.duration, timeAt(e.clientX) - d.offset), p.start + MIN_SELECTION);
+      p.onTrim(p.start, Math.min(p.duration, t), 'out');
+    }
+  };
+
+  const onPointerUp = (e: ReactPointerEvent<HTMLDivElement>): void => {
+    const d = drag.current;
+    if (!d) return;
+    drag.current = null;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+    if (d.kind === 'scrub') latest.current.onScrubEnd();
+  };
+
+  const ticks: number[] = [];
+  if (duration > 0 && width > 0) {
+    const step = STEPS.find((s) => (s / duration) * width >= 68) ?? 3600;
+    for (let t = 0; t <= duration - step * 0.35; t += step) ticks.push(t);
+  }
+  const pct = (t: number): string => `${duration > 0 ? (t / duration) * 100 : 0}%`;
+
+  return (
+    <div className={`tl${disabled ? ' is-disabled' : ''}`}>
+      <div className="tl-ruler" aria-hidden>
+        {ticks.map((t) => (
+          <span key={t} style={{ left: pct(t) }}>
+            {shortTime(t)}
+          </span>
+        ))}
+      </div>
+      <div
+        className="tl-body"
+        ref={body}
+        style={{ height: Math.max(1, trackNames.length) * 46 }}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+      >
+        <canvas ref={canvas} />
+        <div className="tl-lanes" aria-hidden>
+          {trackNames.map((n, i) => (
+            <span key={i}>{n}</span>
+          ))}
+        </div>
+        <div className="tl-shade" style={{ left: 0, width: pct(start) }} />
+        <div className="tl-shade" style={{ left: pct(end), right: 0 }} />
+        <div className="tl-sel" style={{ left: pct(start), width: pct(end - start) }} />
+        <div className="tl-handle tl-in" data-handle="in" style={{ left: pct(start) }} title="Drag to set the start">
+          <span>In</span>
+        </div>
+        <div className="tl-handle tl-out" data-handle="out" style={{ left: pct(end) }} title="Drag to set the end">
+          <span>Out</span>
+        </div>
+        <div className="tl-playhead" ref={playhead} />
+      </div>
+    </div>
+  );
+});

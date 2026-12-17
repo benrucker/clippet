@@ -11,9 +11,16 @@
     "noUnusedParameters": true,
     "skipLibCheck": true,
     "resolveJsonModule": true,
-    "types": ["node"],
+    "types": [
+      "node"
+    ],
     "outDir": "out/types-node",
-    "tsBuildInfoFile": "out/types-node/.tsbuildinfo"
+    "tsBuildInfoFile": "out/types-node/.tsbuildinfo",
+    "paths": {
+      "@shared/*": [
+        "./src/shared/*"
+      ]
+    }
   },
   "include": [
     "src/main/**/*",

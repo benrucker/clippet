@@ -1,0 +1,217 @@
+import {
+  forwardRef,
+  useImperativeHandle,
+  useRef,
+  type JSX,
+  type KeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
+import { MAX_DB, MIN_DB } from '@shared/mix';
+import type { AudioTrackInfo, TrackSetting } from '@shared/types';
+import { ampToPos, dbToPos, FADER_TICKS, formatDb, posToDb } from '../lib/fader';
+
+export interface MixerPanelHandle {
+  /** Feed the latest post-fader peaks; called once per animation frame. */
+  tick(levels: Float32Array, dt: number): void;
+}
+
+interface Props {
+  tracks: AudioTrackInfo[];
+  settings: TrackSetting[];
+  note?: string;
+  onChange(track: number, patch: Partial<TrackSetting>): void;
+}
+
+const clampDb = (db: number): number => Math.min(MAX_DB, Math.max(MIN_DB, Math.round(db * 10) / 10));
+
+function Fader({ db, label, onChange }: { db: number; label: string; onChange(db: number): void }): JSX.Element {
+  const slot = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ y: number; pos: number; height: number } | null>(null);
+  const pos = dbToPos(db);
+
+  const commit = (p: number): void => {
+    if (p <= 0.004) return onChange(MIN_DB);
+    const d = clampDb(posToDb(p));
+    // A soft detent at unity: the one level people aim for.
+    onChange(Math.abs(d) < 0.6 ? 0 : d);
+  };
+
+  const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>): void => {
+    if (e.button !== 0) return;
+    const rect = slot.current!.getBoundingClientRect();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    e.currentTarget.focus();
+    let p = pos;
+    // Grabbing the cap drags it from where it is; clicking the slot jumps there.
+    if (!(e.target as HTMLElement).closest('.fader-cap')) {
+      p = Math.min(1, Math.max(0, 1 - (e.clientY - rect.top) / rect.height));
+      commit(p);
+    }
+    drag.current = { y: e.clientY, pos: p, height: rect.height };
+  };
+
+  const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>): void => {
+    const d = drag.current;
+    if (!d) return;
+    commit(Math.min(1, Math.max(0, d.pos + (d.y - e.clientY) / d.height)));
+  };
+
+  const onPointerUp = (): void => {
+    drag.current = null;
+  };
+
+  const onKeyDown = (e: KeyboardEvent): void => {
+    const step = e.shiftKey ? 0.1 : 0.5;
+    let next: number | null = null;
+    if (e.key === 'ArrowUp') next = db + step;
+    else if (e.key === 'ArrowDown') next = db - step;
+    else if (e.key === 'PageUp') next = db + 3;
+    else if (e.key === 'PageDown') next = db - 3;
+    else if (e.key === 'Home') next = 0;
+    if (next === null) return;
+    e.preventDefault();
+    e.stopPropagation();
+    onChange(clampDb(next));
+  };
+
+  return (
+    <div
+      className="fader"
+      role="slider"
+      tabIndex={0}
+      aria-label={`${label} volume`}
+      aria-orientation="vertical"
+      aria-valuemin={MIN_DB}
+      aria-valuemax={MAX_DB}
+      aria-valuenow={db}
+      aria-valuetext={`${formatDb(db)} dB`}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
+      onKeyDown={onKeyDown}
+      onDoubleClick={() => onChange(0)}
+      onWheel={(e) => onChange(clampDb(db + (e.deltaY < 0 ? 0.5 : -0.5)))}
+    >
+      <div className="fader-slot" ref={slot}>
+        <div className="fader-cap" style={{ top: `${(1 - pos) * 100}%` }} />
+      </div>
+    </div>
+  );
+}
+
+const Scale = (): JSX.Element => (
+  <div className="scale" aria-hidden>
+    {FADER_TICKS.map((d) => (
+      <span key={d} className={d === 0 ? 'is-unity' : ''} style={{ top: `${(1 - dbToPos(d)) * 100}%` }}>
+        {d > 0 ? `+${d}` : d === 0 ? '0' : `−${-d}`}
+      </span>
+    ))}
+    <span style={{ top: '100%' }}>−∞</span>
+  </div>
+);
+
+export const MixerPanel = forwardRef<MixerPanelHandle, Props>(function MixerPanel(
+  { tracks, settings, note, onChange },
+  ref,
+): JSX.Element {
+  const covers = useRef<(HTMLElement | null)[]>([]);
+  const shown = useRef<number[]>([]);
+  const lamp = useRef<HTMLSpanElement>(null);
+  const over = useRef(0);
+
+  useImperativeHandle(ref, () => ({
+    tick(levels, dt) {
+      const fall = Math.exp(-dt / 0.28);
+      for (let i = 0; i < levels.length; i++) {
+        const el = covers.current[i];
+        if (!el) continue;
+        const prev = shown.current[i] ?? 0;
+        const next = Math.max(ampToPos(levels[i]), prev * fall);
+        if (Math.abs(next - prev) > 0.002 || (next === 0 && prev !== 0)) {
+          shown.current[i] = next < 0.003 ? 0 : next;
+          el.style.transform = `scaleY(${(1 - shown.current[i]).toFixed(4)})`;
+        }
+      }
+      // Anything past full scale will clip, in the preview and in the export alike.
+      const bus = levels.length - 2;
+      if (bus >= 0 && Math.max(levels[bus], levels[bus + 1]) > 1) over.current = 1.5;
+      else if (over.current > 0) over.current -= dt;
+      lamp.current?.classList.toggle('is-lit', over.current > 0);
+      levels.fill(0);
+    },
+  }));
+
+  const meter = (i: number): JSX.Element => (
+    <div className="meter" aria-hidden>
+      {[0, 1].map((ch) => (
+        <span key={ch}>
+          <i
+            ref={(el) => {
+              covers.current[i * 2 + ch] = el;
+            }}
+          />
+        </span>
+      ))}
+    </div>
+  );
+
+  return (
+    <aside className="mixer">
+      <header className="mixer-head">
+        <h2>Mix</h2>
+        <span className="mixer-sub">{tracks.length === 1 ? '1 track' : `${tracks.length} tracks`}</span>
+      </header>
+      {tracks.length === 0 ? (
+        <p className="mixer-empty">{note ?? 'This clip has no audio tracks.'}</p>
+      ) : (
+        <div className="strips">
+          {tracks.map((t, i) => {
+            const s = settings[i] ?? { db: 0, mono: false };
+            return (
+              <div className="strip" key={t.index}>
+                <div className="strip-label" title={`${t.name} — ${t.hint}`}>
+                  <b>{t.name}</b>
+                  <small>{t.hint}</small>
+                </div>
+                <div className="strip-body">
+                  <Scale />
+                  <Fader db={s.db} label={t.name} onChange={(db) => onChange(i, { db })} />
+                  {meter(i)}
+                </div>
+                <button
+                  type="button"
+                  className="readout"
+                  onClick={() => onChange(i, { db: 0 })}
+                  title="Click to reset to 0 dB"
+                >
+                  {formatDb(s.db)} <small>dB</small>
+                </button>
+                <button
+                  type="button"
+                  className="mono"
+                  aria-pressed={s.mono}
+                  onClick={() => onChange(i, { mono: !s.mono })}
+                  title="Play the average of left and right in both ears"
+                >
+                  Mono
+                </button>
+              </div>
+            );
+          })}
+          <div className="strip strip-out">
+            <div className="strip-label">
+              <b>Out</b>
+              <small>Mix</small>
+            </div>
+            <div className="strip-body">{meter(tracks.length)}</div>
+            <span className="lamp" ref={lamp} title="The mix is exceeding full scale and will clip">
+              Over
+            </span>
+          </div>
+        </div>
+      )}
+      {note && tracks.length > 0 && <p className="mixer-note">{note}</p>}
+    </aside>
+  );
+});

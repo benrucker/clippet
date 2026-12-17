@@ -1,0 +1,37 @@
+import type { JSX, SVGProps } from 'react';
+
+const base = (p: SVGProps<SVGSVGElement>): SVGProps<SVGSVGElement> => ({
+  width: 16,
+  height: 16,
+  viewBox: '0 0 16 16',
+  fill: 'none',
+  stroke: 'currentColor',
+  strokeWidth: 1.8,
+  strokeLinecap: 'square',
+  'aria-hidden': true,
+  ...p,
+});
+
+export const BackIcon = (p: SVGProps<SVGSVGElement>): JSX.Element => (
+  <svg {...base(p)}>
+    <path d="M9.5 3 4.5 8l5 5M5 8h8" />
+  </svg>
+);
+
+export const FolderIcon = (p: SVGProps<SVGSVGElement>): JSX.Element => (
+  <svg {...base(p)}>
+    <path d="M1.8 3.5h4.4l1.5 1.8h6.5v7.2H1.8z" />
+  </svg>
+);
+
+export const PlayIcon = (p: SVGProps<SVGSVGElement>): JSX.Element => (
+  <svg {...base(p)} fill="currentColor" stroke="none">
+    <path d="M4 2.2v11.6L13.6 8z" />
+  </svg>
+);
+
+export const PauseIcon = (p: SVGProps<SVGSVGElement>): JSX.Element => (
+  <svg {...base(p)} fill="currentColor" stroke="none">
+    <path d="M3.5 2.5h3.2v11H3.5zM9.3 2.5h3.2v11H9.3z" />
+  </svg>
+);

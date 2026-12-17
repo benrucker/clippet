@@ -1,0 +1,96 @@
+// ffmpeg argument builders. Pure (no imports) so the validation script can run
+// the exact graph the app exports with.
+
+export type EncoderId = 'nvenc-cuda' | 'nvenc' | 'qsv' | 'amf' | 'x264';
+
+export interface GraphTrack {
+  channels: number;
+  /** Linear gain. */
+  gain: number;
+  mono: boolean;
+}
+
+/** Bring any channel layout to stereo, identically for preview and export. */
+function toStereo(channels: number): string[] {
+  if (channels === 1) return ['pan=stereo|c0=c0|c1=c0'];
+  if (channels === 2) return [];
+  return ['aformat=channel_layouts=stereo'];
+}
+
+const MONO = 'pan=stereo|c0=0.5*c0+0.5*c1|c1=0.5*c0+0.5*c1';
+
+/** Decode one audio track to raw interleaved stereo s16le @ 48 kHz on stdout. */
+export function pcmArgs(input: string, track: number, channels: number): string[] {
+  const chain = [...toStereo(channels), 'aresample=48000:async=1:first_pts=0'].join(',');
+  return [
+    '-v', 'error', '-nostdin',
+    '-i', input,
+    '-map', `0:a:${track}`,
+    '-af', chain,
+    '-f', 's16le', '-acodec', 'pcm_s16le', '-ac', '2', '-ar', '48000',
+    'pipe:1',
+  ];
+}
+
+/** The export mix: per track stereo -> (mono) -> gain, then an unnormalised sum. */
+export function mixGraph(tracks: GraphTrack[]): { graph: string; out: string } {
+  const parts: string[] = [];
+  const labels: string[] = [];
+  tracks.forEach((t, i) => {
+    const chain = [...toStereo(t.channels), 'aresample=48000'];
+    if (t.mono) chain.push(MONO);
+    chain.push(`volume=${t.gain.toFixed(8)}`);
+    parts.push(`[0:a:${i}]${chain.join(',')}[t${i}]`);
+    labels.push(`[t${i}]`);
+  });
+  if (tracks.length === 1) return { graph: parts[0].replace(/\[t0\]$/, '[mix]'), out: '[mix]' };
+  parts.push(
+    `${labels.join('')}amix=inputs=${tracks.length}:normalize=0:dropout_transition=0:duration=longest[mix]`,
+  );
+  return { graph: parts.join(';'), out: '[mix]' };
+}
+
+export function videoArgs(enc: EncoderId): string[] {
+  switch (enc) {
+    case 'nvenc-cuda':
+      return ['-c:v', 'h264_nvenc', '-preset', 'p5', '-tune', 'hq', '-rc', 'vbr', '-cq', '21', '-b:v', '0'];
+    case 'nvenc':
+      return ['-pix_fmt', 'yuv420p', '-c:v', 'h264_nvenc', '-preset', 'p5', '-tune', 'hq', '-rc', 'vbr', '-cq', '21', '-b:v', '0'];
+    case 'qsv':
+      return ['-pix_fmt', 'nv12', '-c:v', 'h264_qsv', '-preset', 'medium', '-global_quality', '22'];
+    case 'amf':
+      return ['-pix_fmt', 'yuv420p', '-c:v', 'h264_amf', '-quality', 'quality', '-rc', 'cqp', '-qp_i', '20', '-qp_p', '22'];
+    case 'x264':
+      return ['-pix_fmt', 'yuv420p', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '19'];
+  }
+}
+
+export interface ExportArgs {
+  input: string;
+  output: string;
+  start: number;
+  duration: number;
+  tracks: GraphTrack[];
+  encoder: EncoderId;
+}
+
+export function exportArgs(o: ExportArgs): string[] {
+  const args = ['-hide_banner', '-nostdin', '-y'];
+  if (o.encoder === 'nvenc-cuda') args.push('-hwaccel', 'cuda', '-hwaccel_output_format', 'cuda');
+  args.push('-ss', o.start.toFixed(6), '-t', o.duration.toFixed(6), '-i', o.input);
+  if (o.tracks.length) {
+    const { graph, out } = mixGraph(o.tracks);
+    args.push('-filter_complex', graph, '-map', '0:v:0', '-map', out);
+  } else {
+    args.push('-map', '0:v:0', '-an');
+  }
+  args.push(...videoArgs(o.encoder));
+  if (o.tracks.length) args.push('-c:a', 'aac', '-aac_coder', 'twoloop', '-q:a', '8', '-ar', '48000', '-ac', '2');
+  args.push(
+    '-map_metadata', '0',
+    '-movflags', '+faststart',
+    '-progress', 'pipe:1', '-stats_period', '0.25', '-nostats',
+    '-f', 'mp4', o.output,
+  );
+  return args;
+}
