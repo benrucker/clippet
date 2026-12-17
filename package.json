@@ -1,6 +1,6 @@
 {
   "name": "clap",
-  "version": "0.0.1",
+  "version": "1.0.0",
   "private": true,
   "description": "Mix and trim clips",
   "main": "out/main/index.js",
@@ -11,7 +11,10 @@
     "typecheck:node": "tsc --noEmit -p tsconfig.node.json",
     "typecheck:web": "tsc --noEmit -p tsconfig.web.json",
     "typecheck": "pnpm typecheck:node && pnpm typecheck:web",
-    "validate:levels": "node --no-warnings scripts/validate-levels.ts"
+    "validate:levels": "node --no-warnings scripts/validate-levels.ts",
+    "icon": "electron scripts/make-icon.mjs --force-device-scale-factor=1",
+    "dist": "electron-vite build && electron-builder --win nsis",
+    "install-app": "node scripts/install-app.mjs"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.1",
@@ -28,8 +31,48 @@
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^5.2.0",
     "electron": "^41.5.0",
+    "electron-builder": "^26.18.0",
     "electron-vite": "^5.0.0",
     "typescript": "^6.0.3",
     "vite": "^7.3.2"
+  },
+  "author": "Ben Rucker",
+  "build": {
+    "appId": "com.benrucker.clap",
+    "productName": "clap",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "out/**",
+      "package.json",
+      "!node_modules/ffprobe-static/bin/darwin/**",
+      "!node_modules/ffprobe-static/bin/linux/**",
+      "!node_modules/ffprobe-static/bin/win32/ia32/**"
+    ],
+    "asarUnpack": [
+      "node_modules/ffmpeg-static/**",
+      "node_modules/ffprobe-static/**"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": false,
+      "createStartMenuShortcut": true,
+      "shortcutName": "clap"
+    },
+    "compression": "store"
   }
 }
