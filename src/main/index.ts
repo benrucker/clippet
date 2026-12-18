@@ -51,7 +51,7 @@ function createWindow(): void {
     minHeight: 640,
     show: false,
     backgroundColor: PAPER,
-    title: 'clap',
+    title: 'clippet',
     titleBarStyle: 'hidden',
     titleBarOverlay: { color: PAPER, symbolColor: INK, height: 40 },
     webPreferences: {

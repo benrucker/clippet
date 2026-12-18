@@ -1,4 +1,4 @@
-# clap
+# clippet
 
 Mix and trim clips
 

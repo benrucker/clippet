@@ -1,5 +1,5 @@
 {
-  "name": "clap",
+  "name": "clippet",
   "version": "1.0.0",
   "private": true,
   "description": "Mix and trim clips",
@@ -38,8 +38,8 @@
   },
   "author": "Ben Rucker",
   "build": {
-    "appId": "com.benrucker.clap",
-    "productName": "clap",
+    "appId": "com.benrucker.clippet",
+    "productName": "clippet",
     "directories": {
       "output": "dist",
       "buildResources": "build"
@@ -71,7 +71,7 @@
       "perMachine": false,
       "createDesktopShortcut": false,
       "createStartMenuShortcut": true,
-      "shortcutName": "clap"
+      "shortcutName": "clippet"
     },
     "compression": "store"
   }

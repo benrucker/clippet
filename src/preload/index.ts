@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
-import type { ClapApi, Config, ExportProgress } from '@shared/types';
+import type { ClippetApi, Config, ExportProgress } from '@shared/types';
 
-const api: ClapApi = {
+const api: ClippetApi = {
   // Read synchronously so the very first render already knows where to go.
   initialConfig: ipcRenderer.sendSync('config:get') as Config,
   setConfig: (patch) => ipcRenderer.send('config:set', patch),
@@ -20,4 +20,4 @@ const api: ClapApi = {
   showInFolder: (file) => ipcRenderer.send('show-in-folder', file),
 };
 
-contextBridge.exposeInMainWorld('clap', api);
+contextBridge.exposeInMainWorld('clippet', api);

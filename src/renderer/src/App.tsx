@@ -139,7 +139,7 @@ export function App(): JSX.Element {
           onClick={() => clipsDir && route.name !== 'games' && go({ name: 'games' })}
           tabIndex={-1}
         >
-          clap
+          clippet
         </button>
         <nav className="crumbs" aria-label="Location">
           {clipsDir && route.name !== 'games' && (

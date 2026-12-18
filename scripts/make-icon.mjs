@@ -84,7 +84,7 @@ let frame = null;
 win.webContents.on('paint', (_e, _dirty, image) => {
   frame = image;
 });
-const tmp = path.join(app.getPath('temp'), 'clap-icon.html');
+const tmp = path.join(app.getPath('temp'), 'clippet-icon.html');
 fs.writeFileSync(tmp, html);
 await win.loadFile(tmp);
 // Give the web font time to arrive and the letter to repaint.

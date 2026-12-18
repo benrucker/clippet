@@ -11,14 +11,14 @@ const CSP = [
   "script-src 'self' blob:",
   "worker-src 'self' blob:",
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' clap: data:",
-  "media-src clap:",
-  "connect-src clap:",
+  "img-src 'self' clippet: data:",
+  "media-src clippet:",
+  "connect-src clippet:",
   "font-src 'self'",
 ].join('; ');
 
 const csp = (): Plugin => ({
-  name: 'clap-csp',
+  name: 'clippet-csp',
   apply: 'build',
   transformIndexHtml: (html) =>
     html.replace('<head>', `<head>\n    <meta http-equiv="Content-Security-Policy" content="${CSP}" />`),

@@ -124,7 +124,7 @@ export async function exportClip(
   if (current) return { ok: false, cancelled: false, error: 'An export is already running' };
   const job = (current = { child: null as ChildProcess | null, cancelled: false });
   const dir = path.dirname(req.path);
-  const tmp = path.join(dir, `.clap-${process.pid}-${Date.now()}.tmp`);
+  const tmp = path.join(dir, `.clippet-${process.pid}-${Date.now()}.tmp`);
   const cleanup = (): Promise<void> => fs.rm(tmp, { force: true }).catch(() => {});
 
   try {

@@ -118,7 +118,7 @@ export function ensureThumb(clip: string): Promise<ThumbResult> {
     const st = await fs.stat(clip);
     const key = createHash('sha1').update(`${clip}|${st.mtimeMs}|${st.size}`).digest('hex').slice(0, 24);
     const out = path.join(thumbsDir(), `${key}.jpg`);
-    const url = `clap://thumb/${key}.jpg`;
+    const url = `clippet://thumb/${key}.jpg`;
     const known = idx[key];
     const hasImage = known !== undefined && (await exists(out));
     if (hasImage && typeof known === 'object') return { url, duration: known.d, mic: known.mic };

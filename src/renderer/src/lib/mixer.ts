@@ -23,7 +23,7 @@ export class Mixer {
       const url = URL.createObjectURL(new Blob([workletSource], { type: 'text/javascript' }));
       await ctx.audioWorklet.addModule(url);
       URL.revokeObjectURL(url);
-      const node = new AudioWorkletNode(ctx, 'clap-mixer', {
+      const node = new AudioWorkletNode(ctx, 'clippet-mixer', {
         numberOfInputs: 0,
         numberOfOutputs: 1,
         outputChannelCount: [2],

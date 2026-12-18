@@ -1,4 +1,4 @@
-# Working on clap
+# Working on clippet
 
 `README.md` is the spec. Keep it accurate when behaviour changes.
 

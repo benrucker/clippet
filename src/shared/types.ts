@@ -114,7 +114,7 @@ export interface EncoderInfo {
   gpu: boolean;
 }
 
-export interface ClapApi {
+export interface ClippetApi {
   initialConfig: Config;
   setConfig(patch: Partial<Config>): void;
   chooseClipsDir(): Promise<string | null>;

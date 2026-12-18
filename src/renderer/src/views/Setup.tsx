@@ -12,9 +12,9 @@ export function Setup({ onChoose }: { onChoose: () => void }): JSX.Element {
         <div className="sheet-face" style={{ clipPath: tear.inner }}>
           <span className="tape" aria-hidden />
           <p className="kicker">Mix &amp; trim your ShadowPlay clips</p>
-          <h1 className="setup-title">clap</h1>
+          <h1 className="setup-title">clippet</h1>
           <p className="setup-copy">
-            Point clap at the folder where your clips are saved. It expects one subfolder per game, the way
+            Point clippet at the folder where your clips are saved. It expects one subfolder per game, the way
             ShadowPlay lays them out.
           </p>
           <button type="button" className="btn btn-primary" onClick={onChoose}>

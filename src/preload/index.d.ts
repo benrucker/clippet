@@ -1,8 +1,8 @@
-import type { ClapApi } from '@shared/types';
+import type { ClippetApi } from '@shared/types';
 
 declare global {
   interface Window {
-    clap: ClapApi;
+    clippet: ClippetApi;
   }
 }
 

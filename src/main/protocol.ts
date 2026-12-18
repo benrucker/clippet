@@ -10,9 +10,9 @@ import { FFMPEG } from './ffmpeg';
 import { isInside } from './library';
 import { thumbsDir } from './thumbs';
 
-// clap://media/?p=<path>          the clip itself, with Range support for seeking
-// clap://pcm/?p=<path>&t=N&c=N    one audio track decoded to s16le stereo 48 kHz
-// clap://thumb/<key>.jpg          a cached thumbnail
+// clippet://media/?p=<path>          the clip itself, with Range support for seeking
+// clippet://pcm/?p=<path>&t=N&c=N    one audio track decoded to s16le stereo 48 kHz
+// clippet://thumb/<key>.jpg          a cached thumbnail
 
 const MIME: Record<string, string> = {
   '.mp4': 'video/mp4',
@@ -146,14 +146,14 @@ async function serveThumb(name: string): Promise<Response> {
 export function registerScheme(): void {
   protocol.registerSchemesAsPrivileged([
     {
-      scheme: 'clap',
+      scheme: 'clippet',
       privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true },
     },
   ]);
 }
 
 export function installProtocol(): void {
-  protocol.handle('clap', async (req) => {
+  protocol.handle('clippet', async (req) => {
     try {
       const url = new URL(req.url);
       if (url.hostname === 'thumb') return await serveThumb(url.pathname.slice(1));

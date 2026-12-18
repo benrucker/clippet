@@ -47,7 +47,7 @@ if (!fs.existsSync(installed)) {
 }
 
 if (wasRunning) {
-  step('Reopening clap');
+  step(`Reopening ${product}`);
   spawn(installed, [], { detached: true, stdio: 'ignore' }).unref();
 }
 console.log(`\nInstalled ${product} ${pkg.version} to ${installed}`);

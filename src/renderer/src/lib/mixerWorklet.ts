@@ -39,7 +39,7 @@ function processor(mix: typeof mixTrack): void {
     mTarget: number;
   }
 
-  class ClapMixer extends AudioWorkletProcessor {
+  class ClippetMixer extends AudioWorkletProcessor {
     tracks: Track[] = [];
     gen = 0;
     seq = 0;
@@ -188,7 +188,7 @@ function processor(mix: typeof mixTrack): void {
     }
   }
 
-  registerProcessor('clap-mixer', ClapMixer);
+  registerProcessor('clippet-mixer', ClippetMixer);
 }
 
 export const workletSource = `(${processor.toString()})(${mixTrack.toString()});`;

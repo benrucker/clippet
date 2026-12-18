@@ -40,7 +40,7 @@ function rmsDb(x: Float32Array): number {
 interface Setting { db: number; mono: boolean }
 interface Source { name: string; channels: number }
 
-const dir = mkdtempSync(join(tmpdir(), 'clap-validate-'));
+const dir = mkdtempSync(join(tmpdir(), 'clippet-validate-'));
 const DUR = 14;
 const SOURCES: Source[] = [
   { name: 'system (stereo)', channels: 2 },
