@@ -100,6 +100,7 @@ function registerIpc(): void {
     const safe: Partial<Config> = {};
     if (patch.route) safe.route = patch.route;
     if (Array.isArray(patch.tracks)) safe.tracks = patch.tracks;
+    if (Array.isArray(patch.monoChoice)) safe.monoChoice = patch.monoChoice;
     updateConfig(safe);
   });
 
