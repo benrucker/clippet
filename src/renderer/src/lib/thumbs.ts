@@ -14,16 +14,15 @@ const keyOf = (c: Clip): string => `${c.path}|${c.mtimeMs}|${c.size}`;
 
 export const posterFor = (path: string): string | undefined => byPath.get(path);
 
-function load(clip: Clip): Promise<ThumbResult> {
-  const key = keyOf(clip);
+function load(path: string, key: string): Promise<ThumbResult> {
   let p = inflight.get(key);
   if (!p) {
     p = api
-      .thumb(clip.path)
+      .thumb(path)
       .catch((): ThumbResult => NO_THUMB)
       .then((r) => {
         cache.set(key, r);
-        if (r.url) byPath.set(clip.path, r.url);
+        if (r.url) byPath.set(path, r.url);
         inflight.delete(key);
         return r;
       });
@@ -51,6 +50,9 @@ const observer = new IntersectionObserver(
  */
 function useThumbResult(clip: Clip | undefined, target: RefObject<Element | null> | null): ThumbResult | undefined {
   const key = clip ? keyOf(clip) : "";
+  // The effect below goes by the path and the key, not the clip object: a rescan
+  // hands every card a new object for the same file.
+  const path = clip?.path;
   const [state, setState] = useState<{ key: string; thumb: ThumbResult | undefined }>(() => ({
     key,
     thumb: cache.get(key),
@@ -59,7 +61,7 @@ function useThumbResult(clip: Clip | undefined, target: RefObject<Element | null
   const thumb = state.key === key && state.thumb ? state.thumb : cache.get(key);
 
   useEffect(() => {
-    if (!clip) return;
+    if (!path) return;
     const cached = cache.get(key);
     if (cached) {
       // It arrived between the render above and this effect: nothing else would show it.
@@ -68,7 +70,7 @@ function useThumbResult(clip: Clip | undefined, target: RefObject<Element | null
     }
     let live = true;
     const request = (): void => {
-      void load(clip).then((loaded) => {
+      void load(path, key).then((loaded) => {
         if (live) setState({ key, thumb: loaded });
       });
     };
@@ -87,9 +89,7 @@ function useThumbResult(clip: Clip | undefined, target: RefObject<Element | null
       watchers.delete(el);
       observer.unobserve(el);
     };
-    // `key` captures everything about the clip that matters here, and `target` is a ref.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [key, path, target, thumb]);
 
   return thumb;
 }

@@ -1,5 +1,6 @@
 import {
   forwardRef,
+  useCallback,
   useEffect,
   useImperativeHandle,
   useLayoutEffect,
@@ -52,14 +53,15 @@ export const Timeline = forwardRef<TimelineHandle, Props>(function Timeline(prop
   const geometry = useRef({ width: 0, playhead: 0 });
   const drag = useRef<Drag | null>(null);
 
-  const placePlayhead = (): void => {
+  // Both read everything through refs, so they keep one identity for the component's life.
+  const placePlayhead = useCallback((): void => {
     const g = geometry.current;
     const d = latest.current.duration;
     const x = d > 0 ? (g.playhead / d) * g.width : 0;
     if (playhead.current) playhead.current.style.transform = `translate3d(${x.toFixed(2)}px,0,0)`;
-  };
+  }, []);
 
-  const draw = (): void => {
+  const draw = useCallback((): void => {
     const c = canvas.current;
     if (!c) return;
     const { settings: trackSettings, mixer, trackNames: names } = latest.current;
@@ -102,7 +104,7 @@ export const Timeline = forwardRef<TimelineHandle, Props>(function Timeline(prop
         g.fillRect(x, mid - hh, BAR - 1, hh * 2);
       }
     }
-  };
+  }, []);
 
   useImperativeHandle(ref, () => ({
     setPlayhead(t: number) {
@@ -123,12 +125,11 @@ export const Timeline = forwardRef<TimelineHandle, Props>(function Timeline(prop
     });
     ro.observe(el);
     return () => ro.disconnect();
-    // Mount-only: draw and placePlayhead read everything through refs.
-  }, []);
+  }, [draw, placePlayhead]);
 
   // The canvas shows the tracks at their fader settings and nothing else, so
   // only those repaint it. Waveform data arriving is announced through `redraw`.
-  useEffect(draw, [trackNames, settings]);
+  useEffect(draw, [draw, trackNames, settings]);
 
   const timeAt = (clientX: number): number => {
     const rect = body.current!.getBoundingClientRect();
