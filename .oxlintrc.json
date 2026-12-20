@@ -45,7 +45,6 @@
     "react/refs": "off",
     "react/set-state-in-effect": "off",
     "react/exhaustive-effect-dependencies": "off",
-    "react/memo-dependencies": "off",
     "unicorn/require-post-message-target-origin": "off"
   },
   "overrides": [
