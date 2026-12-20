@@ -124,6 +124,8 @@ export interface EncoderInfo {
 
 export interface ClippetApi {
   initialConfig: Config;
+  /** Physical memory installed in this machine. */
+  memoryBytes: number;
   setConfig: (patch: Partial<RendererConfig>) => void;
   chooseClipsDir: () => Promise<string | null>;
   scan: () => Promise<Library | null>;

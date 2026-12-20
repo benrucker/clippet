@@ -1,5 +1,6 @@
 import { dbToGain, SAMPLE_RATE } from "@shared/mix";
 import type { TrackSetting } from "@shared/types";
+import { api } from "./api";
 import { workletSource, type FromWorklet, type ToWorklet } from "./mixerWorklet";
 
 /** Waveform resolution: peak buckets across the whole clip, per track. */
@@ -8,8 +9,13 @@ export const PEAK_BUCKETS = 2400;
 const BYTES_PER_FRAME = 8;
 /** PCM is handed to the worklet in blocks of this size; a whole number of frames. */
 const BLOCK_BYTES = 1 << 19;
-/** Decoded audio is held in memory; past this the preview is refused rather than risking the tab. */
-const MAX_PCM_BYTES = 1.6e9;
+/**
+ * Decoded audio is held in memory, one buffer per track. Chromium refuses any
+ * single buffer of 2 GiB or more, so a longer track cannot be previewed.
+ */
+const MAX_TRACK_BYTES = 2e9;
+/** The share of the machine's memory all the tracks together may take, so a preview never pushes it into paging. */
+const MEMORY_SHARE = 0.5;
 /** Room kept after the clip's length, for audio that runs a little past the picture. */
 const TAIL_FRAMES = SAMPLE_RATE / 2;
 
@@ -93,7 +99,10 @@ export class Mixer {
     this.unload();
     const clipFrames = Math.ceil(duration * SAMPLE_RATE);
     const frames = clipFrames + TAIL_FRAMES;
-    if (frames * BYTES_PER_FRAME * urls.length > MAX_PCM_BYTES) throw new ClipTooLongError();
+    const trackBytes = frames * BYTES_PER_FRAME;
+    if (trackBytes > MAX_TRACK_BYTES || trackBytes * urls.length > api.memoryBytes * MEMORY_SHARE) {
+      throw new ClipTooLongError();
+    }
 
     void this.ctx.resume();
     this.gen++;
