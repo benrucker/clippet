@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import type { Clip, ThumbResult } from '@shared/types';
+import { NO_THUMB, type Clip, type ThumbResult } from '@shared/types';
 import { api } from './api';
 
 // Thumbnails are requested only once a card nears the viewport, then remembered
@@ -20,7 +20,7 @@ function load(clip: Clip): Promise<ThumbResult> {
   if (!p) {
     p = api
       .thumb(clip.path)
-      .catch((): ThumbResult => ({ url: null, duration: 0, mic: 'none' }))
+      .catch((): ThumbResult => NO_THUMB)
       .then((r) => {
         cache.set(key, r);
         if (r.url) byPath.set(clip.path, r.url);
@@ -45,61 +45,61 @@ const observer = new IntersectionObserver(
   { rootMargin: '500px 0px' },
 );
 
-export function useThumb<T extends Element>(clip: Clip | undefined): [RefObject<T | null>, ThumbResult | undefined] {
-  const ref = useRef<T>(null);
+/**
+ * The thumbnail record for a clip, once known. With `target` the request waits
+ * until that element nears the viewport; without one it goes out straight away.
+ */
+function useThumbResult(clip: Clip | undefined, target: RefObject<Element | null> | null): ThumbResult | undefined {
   const key = clip ? keyOf(clip) : '';
   const [state, setState] = useState<{ key: string; thumb: ThumbResult | undefined }>(() => ({
     key,
     thumb: cache.get(key),
   }));
 
+  const thumb = state.key === key && state.thumb ? state.thumb : cache.get(key);
+
   useEffect(() => {
     if (!clip) return;
     const cached = cache.get(key);
     if (cached) {
-      setState({ key, thumb: cached });
+      // It arrived between the render above and this effect: nothing else would show it.
+      if (cached !== thumb) setState({ key, thumb: cached });
       return;
     }
-    const el = ref.current;
-    if (!el) return;
     let live = true;
-    watchers.set(el, () => {
+    const request = (): void => {
       void load(clip).then((thumb) => {
         if (live) setState({ key, thumb });
       });
-    });
+    };
+    if (!target) {
+      request();
+      return () => {
+        live = false;
+      };
+    }
+    const el = target.current;
+    if (!el) return;
+    watchers.set(el, request);
     observer.observe(el);
     return () => {
       live = false;
       watchers.delete(el);
       observer.unobserve(el);
     };
-    // `key` captures everything about the clip that matters here.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // `key` captures everything about the clip that matters here, and `target` is a ref.
   }, [key]);
 
-  return [ref, state.key === key ? state.thumb : cache.get(key)];
+  return thumb;
+}
+
+/** A clip's thumbnail, requested once the element holding the returned ref nears the viewport. */
+export function useThumb<T extends Element>(clip: Clip | undefined): [RefObject<T | null>, ThumbResult | undefined] {
+  const ref = useRef<T>(null);
+  return [ref, useThumbResult(clip, ref)];
 }
 
 /** The same record, fetched straight away rather than when a card scrolls into view. */
 export function useClipCheck(clip: Clip | undefined): ThumbResult | undefined {
-  const key = clip ? keyOf(clip) : '';
-  const [state, setState] = useState<{ key: string; thumb: ThumbResult | undefined }>(() => ({
-    key,
-    thumb: cache.get(key),
-  }));
-
-  useEffect(() => {
-    if (!clip || cache.has(key)) return;
-    let live = true;
-    void load(clip).then((thumb) => {
-      if (live) setState({ key, thumb });
-    });
-    return () => {
-      live = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
-
-  return state.key === key && state.thumb ? state.thumb : cache.get(key);
+  return useThumbResult(clip, null);
 }

@@ -1,0 +1,165 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject, type SyntheticEvent } from 'react';
+import type { Trim } from '@shared/types';
+import type { Mixer } from '../../lib/mixer';
+
+interface Options {
+  video: RefObject<HTMLVideoElement | null>;
+  mixer: RefObject<Mixer | null>;
+  /** The selection and the clip's length, read as playback runs. */
+  selection: RefObject<Trim & { duration: number }>;
+  /** Playback cannot start while this is true. */
+  busy: RefObject<boolean>;
+  /** The playhead moved. Called from the animation loop, so it must not go through React state. */
+  onTime(time: number): void;
+  /** Called once per animation frame, after the transport has been brought up to date. */
+  onFrame(dt: number, now: number): void;
+}
+
+type VideoEvent = SyntheticEvent<HTMLVideoElement>;
+
+export interface Transport {
+  playing: boolean;
+  /** Where the playhead is, in seconds. */
+  time: RefObject<number>;
+  seekTo(time: number): void;
+  pause(): void;
+  toggle(): void;
+  /** Hold playback while the playhead is dragged, and pick it up again afterwards. */
+  scrubStart(): void;
+  scrubEnd(): void;
+  /** Spread onto the <video>: keeps the transport and the mixer in step with the element. */
+  videoEvents: {
+    onPlay(): void;
+    onPause(): void;
+    onEnded(): void;
+    onWaiting(): void;
+    onPlaying(e: VideoEvent): void;
+    onSeeked(e: VideoEvent): void;
+  };
+}
+
+/**
+ * Playback of the picture and the mixer as one transport.
+ *
+ * Everything that changes per frame lives in refs and is pushed out through
+ * `onTime` and `onFrame`: it must never wait on React. `onTime` and `onFrame`
+ * have to keep their identity between renders, because the one animation loop
+ * is built around them.
+ */
+export function useTransport({ video, mixer, selection, busy, onTime, onFrame }: Options): Transport {
+  const [playing, setPlaying] = useState(false);
+  const time = useRef(0);
+  const pendingSeek = useRef<number | null>(null);
+  const resumeAfterScrub = useRef(false);
+
+  const seekTo = useCallback(
+    (target: number) => {
+      const v = video.current;
+      const d = selection.current.duration;
+      if (!v || !(d > 0)) return;
+      const t = Math.min(d, Math.max(0, target));
+      time.current = t;
+      // Never queue seeks: while one is in flight only the newest target is kept.
+      if (v.seeking) pendingSeek.current = t;
+      else v.currentTime = t;
+      const m = mixer.current;
+      if (m?.playing) m.seek(t);
+      onTime(t);
+    },
+    [video, mixer, selection, onTime],
+  );
+
+  const pause = useCallback(() => {
+    video.current?.pause();
+    mixer.current?.pause();
+  }, [video, mixer]);
+
+  const play = useCallback(() => {
+    const v = video.current;
+    const { start, end, duration } = selection.current;
+    if (!v || !(duration > 0) || busy.current) return;
+    // Sitting on the out point (or the very end) means "play the selection again".
+    if (Math.abs(time.current - end) < 0.05 || time.current >= duration - 0.05) seekTo(start);
+    void v.play().catch(() => undefined);
+  }, [video, selection, busy, seekTo]);
+
+  const toggle = useCallback(() => {
+    if (video.current?.paused === false) pause();
+    else play();
+  }, [video, pause, play]);
+
+  const scrubStart = useCallback(() => {
+    resumeAfterScrub.current = video.current?.paused === false;
+    pause();
+  }, [video, pause]);
+
+  const scrubEnd = useCallback(() => {
+    if (resumeAfterScrub.current) play();
+  }, [play]);
+
+  const videoEvents = useMemo(() => {
+    const stopped = (): void => {
+      setPlaying(false);
+      mixer.current?.pause();
+    };
+    return {
+      onPlay: () => setPlaying(true),
+      onPause: stopped,
+      onEnded: stopped,
+      onWaiting: () => mixer.current?.pause(),
+      onPlaying: (e: VideoEvent) => mixer.current?.play(e.currentTarget.currentTime),
+      onSeeked: (e: VideoEvent) => {
+        const t = pendingSeek.current;
+        if (t === null) return;
+        pendingSeek.current = null;
+        e.currentTarget.currentTime = t;
+      },
+    };
+  }, [mixer]);
+
+  // One loop drives the playhead and A/V sync, then hands the frame on.
+  useEffect(() => {
+    let raf = 0;
+    let prev = performance.now();
+    let steer = 0;
+    const frame = (now: number): void => {
+      raf = requestAnimationFrame(frame);
+      const dt = Math.min(0.1, (now - prev) / 1000);
+      prev = now;
+      const v = video.current;
+      const m = mixer.current;
+      if (v && !v.paused && !v.seeking && pendingSeek.current === null) {
+        const t = v.currentTime;
+        const end = selection.current.end;
+        if (time.current < end - 0.001 && t >= end) {
+          pause();
+          seekTo(end);
+        } else {
+          time.current = t;
+          onTime(t);
+          if (m?.playing && v.readyState >= 3) {
+            // The audio clock is the reference. The (muted) picture is steered onto it
+            // with a small rate change, engaged only when it has wandered and released
+            // once it is back: rate changes are not free, so they must be rare.
+            const drift = t - m.heardTime();
+            if (Math.abs(drift) > 0.2) {
+              m.seek(t + m.latency);
+              steer = 0;
+            } else if (steer === 0) {
+              if (Math.abs(drift) > 0.03) steer = drift > 0 ? -1 : 1;
+            } else if (drift * steer > -0.006) {
+              steer = 0;
+            }
+            const rate = 1 + steer * 0.03;
+            if (v.playbackRate !== rate) v.playbackRate = rate;
+          }
+        }
+      }
+      onFrame(dt, now);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+  }, [video, mixer, selection, pause, seekTo, onTime, onFrame]);
+
+  return { playing, time, seekTo, pause, toggle, scrubStart, scrubEnd, videoEvents };
+}

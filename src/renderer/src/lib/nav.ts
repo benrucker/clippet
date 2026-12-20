@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 import { tearKeyframes } from './torn';
 
@@ -25,5 +26,18 @@ export function withTransition(kind: NavKind, update: () => void): void {
   });
 }
 
-/** Scroll offsets per view, so going back lands where you left. */
-export const scrollMemory = new Map<string, number>();
+const scrollMemory = new Map<string, number>();
+
+/** A ref for a scrolling view that reopens at the offset it was left at. */
+export function useScrollMemory<T extends HTMLElement>(key: string): RefObject<T | null> {
+  const scroller = useRef<T>(null);
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    el.scrollTop = scrollMemory.get(key) ?? 0;
+    return () => {
+      scrollMemory.set(key, el.scrollTop);
+    };
+  }, [key]);
+  return scroller;
+}

@@ -2,6 +2,7 @@ import { defineConfig, externalizeDepsPlugin } from 'electron-vite';
 import react from '@vitejs/plugin-react';
 import { resolve } from 'node:path';
 import type { Plugin } from 'vite';
+import { SCHEME } from './src/shared/urls';
 
 const alias = { '@shared': resolve(__dirname, 'src/shared') };
 
@@ -11,9 +12,9 @@ const CSP = [
   "script-src 'self' blob:",
   "worker-src 'self' blob:",
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' clippet: data:",
-  "media-src clippet:",
-  "connect-src clippet:",
+  `img-src 'self' ${SCHEME}: data:`,
+  `media-src ${SCHEME}:`,
+  `connect-src ${SCHEME}:`,
   "font-src 'self'",
 ].join('; ');
 

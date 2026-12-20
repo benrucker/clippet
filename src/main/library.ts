@@ -2,10 +2,19 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { Clip, Game, Library } from '@shared/types';
 
-const VIDEO_EXT = new Set(['.mp4', '.mkv', '.mov', '.webm', '.m4v']);
+/** The containers clippet opens, and the type each is served to the player as. */
+export const VIDEO_MIME: Record<string, string> = {
+  '.mp4': 'video/mp4',
+  '.m4v': 'video/mp4',
+  '.mov': 'video/mp4',
+  '.mkv': 'video/x-matroska',
+  '.webm': 'video/webm',
+};
 export const ARCHIVE_DIR = 'archived';
 
-/** True when `p` is strictly inside `root`. Guards every path the renderer hands us. */
+const isVideo = (name: string): boolean => Object.hasOwn(VIDEO_MIME, path.extname(name).toLowerCase());
+
+/** True when `p` is strictly inside `root`. */
 export function isInside(root: string | null, p: string): boolean {
   if (!root) return false;
   const rel = path.relative(root, p);
@@ -20,9 +29,7 @@ async function scanGame(root: string, name: string): Promise<Game | null> {
   } catch {
     return null;
   }
-  const files = entries.filter(
-    (e) => e.isFile() && !e.name.startsWith('.') && VIDEO_EXT.has(path.extname(e.name).toLowerCase()),
-  );
+  const files = entries.filter((e) => e.isFile() && !e.name.startsWith('.') && isVideo(e.name));
   if (!files.length) return null;
 
   const archived = new Set<string>();
@@ -40,11 +47,9 @@ async function scanGame(root: string, name: string): Promise<Game | null> {
         const p = path.join(dir, f.name);
         try {
           const st = await fs.stat(p);
-          const ext = path.extname(f.name);
           return {
             path: p,
-            name: f.name.slice(0, f.name.length - ext.length),
-            ext,
+            name: path.basename(f.name, path.extname(f.name)),
             mtimeMs: st.mtimeMs,
             size: st.size,
             edited: archived.has(f.name.toLowerCase()),
@@ -58,7 +63,7 @@ async function scanGame(root: string, name: string): Promise<Game | null> {
   if (!clips.length) return null;
 
   clips.sort((a, b) => b.mtimeMs - a.mtimeMs);
-  return { name, dir, clips, latestMs: clips[0].mtimeMs };
+  return { name, clips, latestMs: clips[0].mtimeMs };
 }
 
 export async function scanLibrary(root: string): Promise<Library> {

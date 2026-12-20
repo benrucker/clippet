@@ -75,30 +75,30 @@ setTimeout(() => {
 void app.whenReady().then(render);
 
 async function render() {
-const win = new BrowserWindow({
-  width: SIZE, height: SIZE, show: false, frame: false, transparent: true, useContentSize: true,
-  webPreferences: { offscreen: true },
-});
-// Offscreen windows hand over every painted frame; keep the latest one.
-let frame = null;
-win.webContents.on('paint', (_e, _dirty, image) => {
-  frame = image;
-});
-const tmp = path.join(app.getPath('temp'), 'clippet-icon.html');
-fs.writeFileSync(tmp, html);
-await win.loadFile(tmp);
-// Give the web font time to arrive and the letter to repaint.
-await new Promise((r) => setTimeout(r, 1500));
-win.webContents.invalidate();
-await new Promise((r) => setTimeout(r, 500));
-if (!frame) {
-  console.error('nothing was painted');
-  app.exit(1);
-}
-const image = frame.resize({ width: SIZE, height: SIZE, quality: 'best' });
-fs.mkdirSync(path.join(root, 'build'), { recursive: true });
-fs.writeFileSync(path.join(root, 'build/icon.png'), image.toPNG());
-fs.rmSync(tmp, { force: true });
-console.log('wrote build/icon.png');
-app.exit(0);
+  const win = new BrowserWindow({
+    width: SIZE, height: SIZE, show: false, frame: false, transparent: true, useContentSize: true,
+    webPreferences: { offscreen: true },
+  });
+  // Offscreen windows hand over every painted frame; keep the latest one.
+  let frame = null;
+  win.webContents.on('paint', (_e, _dirty, image) => {
+    frame = image;
+  });
+  const tmp = path.join(app.getPath('temp'), 'clippet-icon.html');
+  fs.writeFileSync(tmp, html);
+  await win.loadFile(tmp);
+  // Give the web font time to arrive and the letter to repaint.
+  await new Promise((r) => setTimeout(r, 1500));
+  win.webContents.invalidate();
+  await new Promise((r) => setTimeout(r, 500));
+  if (!frame) {
+    console.error('nothing was painted');
+    app.exit(1);
+  }
+  const image = frame.resize({ width: SIZE, height: SIZE, quality: 'best' });
+  fs.mkdirSync(path.join(root, 'build'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'build/icon.png'), image.toPNG());
+  fs.rmSync(tmp, { force: true });
+  console.log('wrote build/icon.png');
+  app.exit(0);
 }

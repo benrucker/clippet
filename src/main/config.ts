@@ -1,19 +1,18 @@
-import { app } from 'electron';
 import fs from 'node:fs';
-import path from 'node:path';
 import type { Config } from '@shared/types';
+import { jsonWriter, userFile } from './jsonFile';
+import { isInside } from './library';
 
+const FILE = 'config.json';
 const DEFAULTS: Config = { clipsDir: null, route: { name: 'games' }, tracks: [] };
 
 let config: Config = DEFAULTS;
-let timer: NodeJS.Timeout | null = null;
-
-const file = (): string => path.join(app.getPath('userData'), 'config.json');
+const writer = jsonWriter(FILE, () => JSON.stringify(config, null, 2));
 
 /** Synchronous on purpose: it is one tiny file and the first paint depends on it. */
 export function loadConfig(): Config {
   try {
-    const raw = JSON.parse(fs.readFileSync(file(), 'utf-8')) as Partial<Config> & {
+    const raw = JSON.parse(fs.readFileSync(userFile(FILE), 'utf-8')) as Partial<Config> & {
       clipsFolder?: string;
     };
     config = {
@@ -34,21 +33,14 @@ export function getConfig(): Config {
   return config;
 }
 
-export function flushConfig(): void {
-  if (!timer) return;
-  clearTimeout(timer);
-  timer = null;
-  try {
-    const tmp = file() + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify(config, null, 2));
-    fs.renameSync(tmp, file());
-  } catch (e) {
-    console.error('could not save config', e);
-  }
+/** True for a path inside the clips folder. Every path the renderer hands over is checked with this. */
+export function isClipPath(file: unknown): file is string {
+  return typeof file === 'string' && isInside(config.clipsDir, file);
 }
 
 export function updateConfig(patch: Partial<Config>): void {
   config = { ...config, ...patch };
-  if (timer) clearTimeout(timer);
-  timer = setTimeout(flushConfig, 400);
+  writer.schedule();
 }
+
+export const flushConfig = writer.flush;

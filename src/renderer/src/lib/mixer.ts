@@ -4,9 +4,14 @@ import { workletSource, type FromWorklet, type ToWorklet } from './mixerWorklet'
 
 /** Waveform resolution: peak buckets across the whole clip, per track. */
 export const PEAK_BUCKETS = 2400;
+/** Interleaved stereo s16. */
+const BYTES_PER_FRAME = 4;
+/** PCM is handed to the worklet in blocks of this size; a whole number of frames. */
 const BLOCK_BYTES = 1 << 19;
 /** Decoded audio is held in memory; past this the preview is refused rather than risking the tab. */
 const MAX_PCM_BYTES = 1.6e9;
+/** Room kept after the clip's length, for audio that runs a little past the picture. */
+const TAIL_FRAMES = SAMPLE_RATE / 2;
 
 export class ClipTooLongError extends Error {}
 
@@ -48,7 +53,8 @@ export class Mixer {
   private seq = 0;
   private pos = 0;
   private posTime = 0;
-  private totalFrames = 0;
+  /** The clip's length in frames, not counting the tail. */
+  private clipFrames = 0;
   private abort: AbortController | null = null;
 
   private constructor(
@@ -73,12 +79,13 @@ export class Mixer {
   /** Start streaming a clip's tracks in. Playback can begin before this finishes. */
   load(urls: string[], duration: number, settings: TrackSetting[]): void {
     this.unload();
-    const frames = Math.ceil(duration * SAMPLE_RATE) + SAMPLE_RATE / 2;
-    if (frames * 4 * urls.length > MAX_PCM_BYTES) throw new ClipTooLongError();
+    const clipFrames = Math.ceil(duration * SAMPLE_RATE);
+    const frames = clipFrames + TAIL_FRAMES;
+    if (frames * BYTES_PER_FRAME * urls.length > MAX_PCM_BYTES) throw new ClipTooLongError();
 
     void this.ctx.resume();
     this.gen++;
-    this.totalFrames = frames;
+    this.clipFrames = clipFrames;
     this.peaks = urls.map(() => new Int16Array(PEAK_BUCKETS * 2));
     this.loaded = urls.map(() => 0);
     this.levels = new Float32Array(urls.length * 2 + 2);
@@ -87,7 +94,6 @@ export class Mixer {
     this.post({
       type: 'init',
       gen: this.gen,
-      count: urls.length,
       frames,
       gains: settings.map((s) => dbToGain(s.db)),
       monos: settings.map((s) => (s.mono ? 1 : 0)),
@@ -118,14 +124,16 @@ export class Mixer {
     if (!res.ok || !res.body) throw new Error(`decode failed (${res.status})`);
     const reader = res.body.getReader();
     const peaks = this.peaks[track];
-    // Buckets span the clip itself, not the half second of slack after it.
-    const scale = PEAK_BUCKETS / (this.totalFrames - SAMPLE_RATE / 2);
+    const clipFrames = this.clipFrames;
+    const scale = PEAK_BUCKETS / clipFrames;
     let block = new Uint8Array(BLOCK_BYTES);
     let fill = 0;
     let frame = 0;
 
+    // Sends the whole frames gathered so far. Called on a full block, which
+    // holds no partial frame, and once more for whatever is left at the end.
     const flush = (): void => {
-      const frames = fill >> 2;
+      const frames = Math.floor(fill / BYTES_PER_FRAME);
       if (!frames) return;
       const pcm = new Int16Array(block.buffer, 0, frames * 2);
       for (let f = 0; f < frames; f++) {
@@ -138,18 +146,11 @@ export class Mixer {
         if (l > peaks[2 * b]) peaks[2 * b] = l;
         if (r > peaks[2 * b + 1]) peaks[2 * b + 1] = r;
       }
-      // Bytes of a frame split across network chunks carry over to the next block.
-      const rest = block.subarray(frames * 4, fill);
-      const next = new Uint8Array(BLOCK_BYTES);
-      next.set(rest);
-      this.post(
-        { type: 'chunk', gen, track, frame, length: frames * 2, buffer: block.buffer },
-        [block.buffer],
-      );
+      this.post({ type: 'chunk', gen, track, frame, length: frames * 2, buffer: block.buffer }, [block.buffer]);
       frame += frames;
-      fill = rest.length;
-      block = next;
-      this.loaded[track] = Math.min(1, frame / (this.totalFrames - SAMPLE_RATE / 2));
+      fill = 0;
+      block = new Uint8Array(BLOCK_BYTES);
+      this.loaded[track] = Math.min(1, frame / clipFrames);
       this.peaksDirty = true;
     };
 

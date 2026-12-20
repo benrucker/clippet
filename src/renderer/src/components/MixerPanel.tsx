@@ -2,12 +2,13 @@ import {
   forwardRef,
   useImperativeHandle,
   useRef,
+  type CSSProperties,
   type JSX,
   type KeyboardEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { MAX_DB, MIN_DB } from '@shared/mix';
-import type { AudioTrackInfo, TrackSetting } from '@shared/types';
+import { DEFAULT_TRACK, type AudioTrackInfo, type TrackSetting } from '@shared/types';
 import { ampToPos, dbToPos, FADER_TICKS, formatDb, posToDb } from '../lib/fader';
 
 export interface MixerPanelHandle {
@@ -16,11 +17,16 @@ export interface MixerPanelHandle {
 }
 
 interface Props {
-  tracks: AudioTrackInfo[];
+  /** `null` while the clip is still being read. */
+  tracks: AudioTrackInfo[] | null;
   settings: TrackSetting[];
+  /** Shown under the strips when the preview cannot play this clip's audio. */
   note?: string;
   onChange(track: number, patch: Partial<TrackSetting>): void;
 }
+
+/** Where unity sits on the fader's travel, for the stylesheet's unity mark and meter colours. */
+const UNITY = { '--unity': `${(dbToPos(0) * 100).toFixed(2)}%` } as CSSProperties;
 
 const clampDb = (db: number): number => Math.min(MAX_DB, Math.max(MIN_DB, Math.round(db * 10) / 10));
 
@@ -112,13 +118,14 @@ const Scale = (): JSX.Element => (
 );
 
 export const MixerPanel = forwardRef<MixerPanelHandle, Props>(function MixerPanel(
-  { tracks, settings, note, onChange },
+  { tracks: loaded, settings, note, onChange },
   ref,
 ): JSX.Element {
   const covers = useRef<(HTMLElement | null)[]>([]);
   const shown = useRef<number[]>([]);
   const lamp = useRef<HTMLSpanElement>(null);
   const over = useRef(0);
+  const tracks = loaded ?? [];
 
   useImperativeHandle(ref, () => ({
     tick(levels, dt) {
@@ -157,17 +164,17 @@ export const MixerPanel = forwardRef<MixerPanelHandle, Props>(function MixerPane
   );
 
   return (
-    <aside className="mixer">
+    <aside className="mixer" style={UNITY}>
       <header className="mixer-head">
         <h2>Mix</h2>
         <span className="mixer-sub">{tracks.length === 1 ? '1 track' : `${tracks.length} tracks`}</span>
       </header>
       {tracks.length === 0 ? (
-        <p className="mixer-empty">{note ?? 'This clip has no audio tracks.'}</p>
+        <p className="mixer-empty">{loaded && (note ?? 'This clip has no audio tracks.')}</p>
       ) : (
         <div className="strips">
           {tracks.map((t, i) => {
-            const s = settings[i] ?? { db: 0, mono: false };
+            const s = settings[i] ?? DEFAULT_TRACK;
             return (
               <div className="strip" key={t.index}>
                 <div className="strip-label" title={`${t.name} — ${t.hint}`}>

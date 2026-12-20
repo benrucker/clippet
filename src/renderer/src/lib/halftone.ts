@@ -1,3 +1,5 @@
+import { INK, RED } from '@shared/palette';
+
 // Halftone screens generated once at startup as SVG data URIs. They are plain
 // background images afterwards: no blend modes or filters at paint time.
 
@@ -52,10 +54,7 @@ const GRAIN = svg(
 
 export function installHalftones(): void {
   const s = document.documentElement.style;
-  s.setProperty('--ht-fade-ink', fade('#1c1915', 7, 9, 12));
-  s.setProperty('--ht-fade-red', fade('#e4412b', 7, 9, 12));
-  s.setProperty('--ht-fade-paper', fade('#e9e2d0', 6, 8, 12));
-  s.setProperty('--ht-burst-red', burst('#e4412b', 360, 9));
-  s.setProperty('--ht-burst-ink', burst('#1c1915', 360, 9));
+  s.setProperty('--ht-fade-ink', fade(INK, 7, 9, 12));
+  s.setProperty('--ht-burst-red', burst(RED, 360, 9));
   s.setProperty('--grain', GRAIN);
 }

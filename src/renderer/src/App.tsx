@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react';
-import type { Library, Route } from '@shared/types';
+import type { Clip, Game, Library, Route } from '@shared/types';
 import { Toast, type ToastData } from './components/Toast';
-import { api, config, saveConfig } from './lib/api';
+import { api } from './lib/api';
 import { baseName } from './lib/format';
 import { withTransition, type NavKind } from './lib/nav';
 import { Clips } from './views/Clips';
@@ -12,8 +12,8 @@ import { Setup } from './views/Setup';
 const DEPTH: Record<Route['name'], number> = { games: 0, clips: 1, editor: 2 };
 
 export function App(): JSX.Element {
-  const [clipsDir, setClipsDir] = useState(config.clipsDir);
-  const [route, setRoute] = useState<Route>(config.route);
+  const [clipsDir, setClipsDir] = useState(api.initialConfig.clipsDir);
+  const [route, setRoute] = useState<Route>(api.initialConfig.route);
   const [lib, setLib] = useState<Library | null>(null);
   const [scanned, setScanned] = useState(false);
   const [toast, setToast] = useState<ToastData | null>(null);
@@ -29,7 +29,7 @@ export function App(): JSX.Element {
   const go = useCallback((next: Route, kind?: NavKind) => {
     const from = routeRef.current;
     const k = kind ?? (DEPTH[next.name] >= DEPTH[from.name] ? 'forward' : 'back');
-    saveConfig({ route: next });
+    api.setConfig({ route: next });
     withTransition(k, () => setRoute(next));
   }, []);
 
@@ -71,8 +71,6 @@ export function App(): JSX.Element {
   const chooseFolder = useCallback(async () => {
     const dir = await api.chooseClipsDir();
     if (!dir) return;
-    config.clipsDir = dir;
-    config.route = { name: 'games' };
     libJson.current = '';
     withTransition('fade', () => {
       setScanned(false);
@@ -83,6 +81,10 @@ export function App(): JSX.Element {
   }, []);
 
   const dismissToast = useCallback(() => setToast(null), []);
+
+  // Stable, so a page of memoised cards does not re-render when the app does.
+  const openGame = useCallback((g: Game) => go({ name: 'clips', game: g.name }), [go]);
+  const openClip = useCallback((g: Game, clip: Clip) => go({ name: 'editor', game: g.name, clip: clip.path }), [go]);
 
   const game = route.name !== 'games' ? lib?.games.find((g) => g.name === route.game) : undefined;
 
@@ -115,7 +117,7 @@ export function App(): JSX.Element {
         game={game}
         heroClip={lastClip.current}
         onBack={() => go({ name: 'games' })}
-        onOpen={(clip) => go({ name: 'editor', game: game.name, clip: clip.path })}
+        onOpen={openClip}
       />
     );
   } else {
@@ -124,7 +126,7 @@ export function App(): JSX.Element {
         lib={lib}
         root={clipsDir}
         heroGame={lastGame.current}
-        onOpen={(g) => go({ name: 'clips', game: g.name })}
+        onOpen={openGame}
         onChooseFolder={chooseFolder}
       />
     );

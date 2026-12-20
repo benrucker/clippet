@@ -1,9 +1,9 @@
-import { memo, useLayoutEffect, useRef, useState, type JSX } from 'react';
+import { memo, useCallback, useState, type JSX } from 'react';
 import type { Game, Library } from '@shared/types';
 import { FolderIcon } from '../components/Icons';
 import { Thumb } from '../components/Thumb';
 import { plural, relativeDate } from '../lib/format';
-import { scrollMemory } from '../lib/nav';
+import { useScrollMemory } from '../lib/nav';
 import { useClipCheck } from '../lib/thumbs';
 import { torn } from '../lib/torn';
 
@@ -44,18 +44,9 @@ const GameCard = memo(function GameCard({
 });
 
 export function Games({ lib, root, heroGame, onOpen, onChooseFolder }: Props): JSX.Element {
-  const scroller = useRef<HTMLElement>(null);
+  const scroller = useScrollMemory<HTMLElement>('games');
   const games = lib?.games ?? [];
   const total = games.reduce((n, g) => n + g.clips.length, 0);
-
-  useLayoutEffect(() => {
-    const el = scroller.current;
-    if (!el) return;
-    el.scrollTop = scrollMemory.get('games') ?? 0;
-    return () => {
-      scrollMemory.set('games', el.scrollTop);
-    };
-  }, []);
 
   // The newest clip of all says whether the microphone is being recorded right now.
   const latestGame = games[0];
@@ -63,10 +54,13 @@ export function Games({ lib, root, heroGame, onOpen, onChooseFolder }: Props): J
 
   // Committed before the transition snapshots the page, so the clicked card is the one that morphs.
   const [hero, setHero] = useState(heroGame);
-  const open = (game: Game): void => {
-    setHero(game.name);
-    onOpen(game);
-  };
+  const open = useCallback(
+    (game: Game): void => {
+      setHero(game.name);
+      onOpen(game);
+    },
+    [onOpen],
+  );
 
   return (
     <main className="view scroll" ref={scroller}>

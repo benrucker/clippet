@@ -6,7 +6,7 @@
 }
 
 .editor-failed {
-  padding: 0 36px;
+  padding: 0 var(--gutter);
 }
 
 .stage {
@@ -421,7 +421,7 @@
 .fader-slot::before {
   content: '';
   position: absolute;
-  top: 20%;
+  top: calc(100% - var(--unity));
   left: -9px;
   right: -9px;
   height: 1.5px;
@@ -467,8 +467,8 @@
   position: relative;
   width: 6px;
   overflow: hidden;
-  /* Red above 0 dBFS-equivalent travel (unity sits at 80%). */
-  background: linear-gradient(to top, var(--ink) 0 80%, var(--red) 80% 100%);
+  /* Red above unity. */
+  background: linear-gradient(to top, var(--ink) 0 var(--unity), var(--red) var(--unity) 100%);
 }
 .meter i {
   position: absolute;

@@ -3,6 +3,9 @@
 
 export type EncoderId = 'nvenc-cuda' | 'nvenc' | 'qsv' | 'amf' | 'x264';
 
+/** The rate everything is mixed at. Must equal SAMPLE_RATE in mix.ts, which this file cannot import. */
+const RATE = 48000;
+
 export interface GraphTrack {
   channels: number;
   /** Linear gain. */
@@ -21,13 +24,13 @@ const MONO = 'pan=stereo|c0=0.5*c0+0.5*c1|c1=0.5*c0+0.5*c1';
 
 /** Decode one audio track to raw interleaved stereo s16le @ 48 kHz on stdout. */
 export function pcmArgs(input: string, track: number, channels: number): string[] {
-  const chain = [...toStereo(channels), 'aresample=48000:async=1:first_pts=0'].join(',');
+  const chain = [...toStereo(channels), `aresample=${RATE}:async=1:first_pts=0`].join(',');
   return [
     '-v', 'error', '-nostdin',
     '-i', input,
     '-map', `0:a:${track}`,
     '-af', chain,
-    '-f', 's16le', '-acodec', 'pcm_s16le', '-ac', '2', '-ar', '48000',
+    '-f', 's16le', '-acodec', 'pcm_s16le', '-ac', '2', '-ar', String(RATE),
     'pipe:1',
   ];
 }
@@ -37,7 +40,7 @@ export function mixGraph(tracks: GraphTrack[]): { graph: string; out: string } {
   const parts: string[] = [];
   const labels: string[] = [];
   tracks.forEach((t, i) => {
-    const chain = [...toStereo(t.channels), 'aresample=48000'];
+    const chain = [...toStereo(t.channels), `aresample=${RATE}`];
     if (t.mono) chain.push(MONO);
     chain.push(`volume=${t.gain.toFixed(8)}`);
     parts.push(`[0:a:${i}]${chain.join(',')}[t${i}]`);
@@ -85,7 +88,7 @@ export function exportArgs(o: ExportArgs): string[] {
     args.push('-map', '0:v:0', '-an');
   }
   args.push(...videoArgs(o.encoder));
-  if (o.tracks.length) args.push('-c:a', 'aac', '-aac_coder', 'twoloop', '-q:a', '8', '-ar', '48000', '-ac', '2');
+  if (o.tracks.length) args.push('-c:a', 'aac', '-aac_coder', 'twoloop', '-q:a', '8', '-ar', String(RATE), '-ac', '2');
   args.push(
     '-map_metadata', '0',
     '-movflags', '+faststart',

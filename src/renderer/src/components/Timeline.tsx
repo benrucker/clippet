@@ -10,9 +10,11 @@ import {
   type RefObject,
 } from 'react';
 import { dbToGain } from '@shared/mix';
-import type { TrackSetting } from '@shared/types';
+import { INK } from '@shared/palette';
+import type { TrackSetting, Trim } from '@shared/types';
 import { shortTime } from '../lib/format';
 import { PEAK_BUCKETS, type Mixer } from '../lib/mixer';
+import { MIN_SELECTION } from '../lib/selection';
 
 export interface TimelineHandle {
   setPlayhead(t: number): void;
@@ -21,8 +23,7 @@ export interface TimelineHandle {
 
 interface Props {
   duration: number;
-  start: number;
-  end: number;
+  trim: Trim;
   trackNames: string[];
   settings: TrackSetting[];
   mixer: RefObject<Mixer | null>;
@@ -30,18 +31,17 @@ interface Props {
   onScrubStart(): void;
   onScrub(t: number): void;
   onScrubEnd(): void;
-  onTrim(start: number, end: number, moved: 'in' | 'out'): void;
+  onTrim(trim: Trim, moved: 'in' | 'out'): void;
 }
 
-/** Shortest selection the handles will allow, in seconds. */
-export const MIN_SELECTION = 0.1;
 const STEPS = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800, 3600];
 const BAR = 3;
 
 type Drag = { kind: 'scrub' } | { kind: 'in' | 'out'; offset: number };
 
 export const Timeline = forwardRef<TimelineHandle, Props>(function Timeline(props, ref): JSX.Element {
-  const { duration, start, end, trackNames, disabled } = props;
+  const { duration, trim, trackNames, settings, disabled } = props;
+  const { start, end } = trim;
   const body = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const playhead = useRef<HTMLDivElement>(null);
@@ -75,7 +75,7 @@ export const Timeline = forwardRef<TimelineHandle, Props>(function Timeline(prop
     g.clearRect(0, 0, w, h);
     const lanes = Math.max(1, names.length);
     const laneH = h / lanes;
-    g.fillStyle = '#1c1915';
+    g.fillStyle = INK;
     for (let t = 0; t < names.length; t++) {
       const mid = laneH * (t + 0.5);
       const peaks = mixer.current?.peaks[t];
@@ -123,10 +123,11 @@ export const Timeline = forwardRef<TimelineHandle, Props>(function Timeline(prop
     ro.observe(el);
     return () => ro.disconnect();
     // Mount-only: draw and placePlayhead read everything through refs.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(draw);
+  // The canvas shows the tracks at their fader settings and nothing else, so
+  // only those repaint it. Waveform data arriving is announced through `redraw`.
+  useEffect(draw, [trackNames, settings]);
 
   const timeAt = (clientX: number): number => {
     const rect = body.current!.getBoundingClientRect();
@@ -140,7 +141,7 @@ export const Timeline = forwardRef<TimelineHandle, Props>(function Timeline(prop
     e.currentTarget.setPointerCapture(e.pointerId);
     e.preventDefault();
     if (handle === 'in' || handle === 'out') {
-      const at = handle === 'in' ? latest.current.start : latest.current.end;
+      const at = handle === 'in' ? latest.current.trim.start : latest.current.trim.end;
       drag.current = { kind: handle, offset: timeAt(e.clientX) - at };
     } else {
       drag.current = { kind: 'scrub' };
@@ -156,11 +157,11 @@ export const Timeline = forwardRef<TimelineHandle, Props>(function Timeline(prop
     if (d.kind === 'scrub') {
       p.onScrub(timeAt(e.clientX));
     } else if (d.kind === 'in') {
-      const s = Math.min(Math.max(0, timeAt(e.clientX) - d.offset), p.end - MIN_SELECTION);
-      p.onTrim(Math.max(0, s), p.end, 'in');
+      const s = Math.min(Math.max(0, timeAt(e.clientX) - d.offset), p.trim.end - MIN_SELECTION);
+      p.onTrim({ start: Math.max(0, s), end: p.trim.end }, 'in');
     } else {
-      const t = Math.max(Math.min(p.duration, timeAt(e.clientX) - d.offset), p.start + MIN_SELECTION);
-      p.onTrim(p.start, Math.min(p.duration, t), 'out');
+      const t = Math.max(Math.min(p.duration, timeAt(e.clientX) - d.offset), p.trim.start + MIN_SELECTION);
+      p.onTrim({ start: p.trim.start, end: Math.min(p.duration, t) }, 'out');
     }
   };
 

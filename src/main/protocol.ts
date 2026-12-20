@@ -5,22 +5,13 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { Readable } from 'node:stream';
 import { pcmArgs } from '@shared/ffgraph';
-import { getConfig } from './config';
+import { SCHEME } from '@shared/urls';
+import { isClipPath } from './config';
 import { FFMPEG } from './ffmpeg';
-import { isInside } from './library';
-import { thumbsDir } from './thumbs';
+import { VIDEO_MIME } from './library';
+import { thumbPath } from './thumbs';
 
-// clippet://media/?p=<path>          the clip itself, with Range support for seeking
-// clippet://pcm/?p=<path>&t=N&c=N    one audio track decoded to s16le stereo 48 kHz
-// clippet://thumb/<key>.jpg          a cached thumbnail
-
-const MIME: Record<string, string> = {
-  '.mp4': 'video/mp4',
-  '.m4v': 'video/mp4',
-  '.mov': 'video/mp4',
-  '.mkv': 'video/x-matroska',
-  '.webm': 'video/webm',
-};
+// Serves the URLs described in shared/urls.ts.
 
 const CORS = { 'Access-Control-Allow-Origin': '*' };
 
@@ -91,7 +82,7 @@ function toWeb(src: Readable, onDone: () => void): ReadableStream<Uint8Array> {
 
 async function serveMedia(req: Request, file: string): Promise<Response> {
   const { size } = await fs.stat(file);
-  const type = MIME[path.extname(file).toLowerCase()] ?? 'application/octet-stream';
+  const type = VIDEO_MIME[path.extname(file).toLowerCase()] ?? 'application/octet-stream';
   const range = /bytes=(\d*)-(\d*)/.exec(req.headers.get('range') ?? '');
   let start = 0;
   let end = size - 1;
@@ -136,8 +127,9 @@ function servePcm(file: string, track: number, channels: number): Response {
 }
 
 async function serveThumb(name: string): Promise<Response> {
-  if (!/^[a-f0-9]{24}\.jpg$/.test(name)) return new Response(null, { status: 404 });
-  const data = await fs.readFile(path.join(thumbsDir(), name));
+  const file = thumbPath(name);
+  if (!file) return new Response(null, { status: 404 });
+  const data = await fs.readFile(file);
   return new Response(new Uint8Array(data), {
     headers: { ...CORS, 'Content-Type': 'image/jpeg', 'Cache-Control': 'max-age=31536000, immutable' },
   });
@@ -146,20 +138,20 @@ async function serveThumb(name: string): Promise<Response> {
 export function registerScheme(): void {
   protocol.registerSchemesAsPrivileged([
     {
-      scheme: 'clippet',
+      scheme: SCHEME,
       privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true },
     },
   ]);
 }
 
 export function installProtocol(): void {
-  protocol.handle('clippet', async (req) => {
+  protocol.handle(SCHEME, async (req) => {
     try {
       const url = new URL(req.url);
       if (url.hostname === 'thumb') return await serveThumb(url.pathname.slice(1));
 
-      const file = url.searchParams.get('p') ?? '';
-      if (!isInside(getConfig().clipsDir, file)) return new Response(null, { status: 403 });
+      const file = url.searchParams.get('p');
+      if (!isClipPath(file)) return new Response(null, { status: 403 });
       if (url.hostname === 'media') return await serveMedia(req, file);
       if (url.hostname === 'pcm') {
         const track = Number(url.searchParams.get('t')) || 0;

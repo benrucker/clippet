@@ -40,6 +40,8 @@ export function relativeDate(ms: number, now = Date.now()): string {
 export const plural = (n: number, word: string): string =>
   `${n.toLocaleString()} ${word}${n === 1 ? '' : 's'}`;
 
+export const errorMessage = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+
 export function baseName(path: string): string {
   const file = path.slice(Math.max(path.lastIndexOf('\\'), path.lastIndexOf('/')) + 1);
   const dot = file.lastIndexOf('.');

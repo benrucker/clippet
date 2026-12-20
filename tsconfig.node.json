@@ -1,26 +1,12 @@
 {
+  "extends": "./tsconfig.base.json",
   "compilerOptions": {
-    "composite": true,
-    "module": "ESNext",
-    "moduleResolution": "Bundler",
-    "target": "ES2022",
-    "esModuleInterop": true,
-    "allowSyntheticDefaultImports": true,
-    "strict": true,
-    "noUnusedLocals": true,
-    "noUnusedParameters": true,
-    "skipLibCheck": true,
     "resolveJsonModule": true,
     "types": [
       "node"
     ],
     "outDir": "out/types-node",
-    "tsBuildInfoFile": "out/types-node/.tsbuildinfo",
-    "paths": {
-      "@shared/*": [
-        "./src/shared/*"
-      ]
-    }
+    "tsBuildInfoFile": "out/types-node/.tsbuildinfo"
   },
   "include": [
     "src/main/**/*",

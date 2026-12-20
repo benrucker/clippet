@@ -1,16 +1,7 @@
 {
+  "extends": "./tsconfig.base.json",
   "compilerOptions": {
-    "composite": true,
-    "module": "ESNext",
-    "moduleResolution": "Bundler",
-    "target": "ES2022",
     "jsx": "react-jsx",
-    "esModuleInterop": true,
-    "allowSyntheticDefaultImports": true,
-    "strict": true,
-    "noUnusedLocals": true,
-    "noUnusedParameters": true,
-    "skipLibCheck": true,
     "lib": [
       "DOM",
       "DOM.Iterable",
@@ -20,12 +11,7 @@
       "vite/client"
     ],
     "outDir": "out/types-web",
-    "tsBuildInfoFile": "out/types-web/.tsbuildinfo",
-    "paths": {
-      "@shared/*": [
-        "./src/shared/*"
-      ]
-    }
+    "tsBuildInfoFile": "out/types-web/.tsbuildinfo"
   },
   "include": [
     "src/renderer/**/*",

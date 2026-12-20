@@ -1,16 +1,16 @@
-import { memo, useLayoutEffect, useRef, useState, type JSX } from 'react';
+import { memo, useCallback, useState, type JSX } from 'react';
 import type { Clip, Game } from '@shared/types';
 import { BackIcon } from '../components/Icons';
 import { Thumb } from '../components/Thumb';
 import { fileSize, plural, relativeDate, shortTime } from '../lib/format';
-import { scrollMemory } from '../lib/nav';
+import { useScrollMemory } from '../lib/nav';
 import { torn } from '../lib/torn';
 
 interface Props {
   game: Game;
   heroClip: string | null;
   onBack: () => void;
-  onOpen: (clip: Clip) => void;
+  onOpen: (game: Game, clip: Clip) => void;
 }
 
 const ClipCard = memo(function ClipCard({
@@ -49,24 +49,18 @@ const ClipCard = memo(function ClipCard({
 });
 
 export function Clips({ game, heroClip, onBack, onOpen }: Props): JSX.Element {
-  const scroller = useRef<HTMLElement>(null);
-  const key = `clips:${game.name}`;
+  const scroller = useScrollMemory<HTMLElement>(`clips:${game.name}`);
   const tear = torn(`banner:${game.name}`, { bottom: 10, steps: 60 });
 
-  useLayoutEffect(() => {
-    const el = scroller.current;
-    if (!el) return;
-    el.scrollTop = scrollMemory.get(key) ?? 0;
-    return () => {
-      scrollMemory.set(key, el.scrollTop);
-    };
-  }, [key]);
-
+  // Committed before the transition snapshots the page, so the clicked card is the one that morphs.
   const [hero, setHero] = useState(heroClip);
-  const open = (clip: Clip): void => {
-    setHero(clip.path);
-    onOpen(clip);
-  };
+  const open = useCallback(
+    (clip: Clip): void => {
+      setHero(clip.path);
+      onOpen(game, clip);
+    },
+    [game, onOpen],
+  );
 
   return (
     <main className="view scroll" ref={scroller}>

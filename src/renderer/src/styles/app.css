@@ -12,6 +12,11 @@
   --mono: 'DM Mono', ui-monospace, 'Cascadia Mono', monospace;
   --body: 'Archivo Variable', 'Segoe UI', system-ui, sans-serif;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  /* The space a page keeps clear on its left and right. */
+  --gutter: 36px;
+  /* How long a page turn takes, and how it moves. */
+  --turn-time: 0.3s;
+  --turn-ease: cubic-bezier(0.3, 0.2, 0.15, 1);
   color-scheme: light;
 }
 
@@ -173,7 +178,7 @@ button:disabled {
 .page {
   max-width: 1500px;
   margin: 0 auto;
-  padding: 8px 36px 72px;
+  padding: 8px var(--gutter) 72px;
 }
 
 /* ---- type & small parts ------------------------------------------------ */
@@ -376,8 +381,8 @@ button:disabled {
 .page-head::after {
   content: '';
   position: absolute;
-  left: -36px;
-  right: -36px;
+  left: calc(-1 * var(--gutter));
+  right: calc(-1 * var(--gutter));
   bottom: 0;
   height: 3px;
   background: var(--ink);
@@ -385,8 +390,8 @@ button:disabled {
 .page-head::before {
   content: '';
   position: absolute;
-  left: -36px;
-  right: -36px;
+  left: calc(-1 * var(--gutter));
+  right: calc(-1 * var(--gutter));
   bottom: -40px;
   height: 40px;
   background: var(--ht-fade-ink) 0 0 / auto 100% repeat-x;
@@ -544,7 +549,7 @@ button:disabled {
 .banner {
   position: relative;
   height: 216px;
-  margin: 6px -36px 38px;
+  margin: 6px calc(-1 * var(--gutter)) 38px;
   color: var(--paper-hi);
 }
 .banner-art {
@@ -564,8 +569,8 @@ button:disabled {
 }
 .banner-text {
   position: absolute;
-  left: 36px;
-  right: 36px;
+  left: var(--gutter);
+  right: var(--gutter);
   bottom: 30px;
   display: flex;
   flex-direction: column;
@@ -731,8 +736,8 @@ button:disabled {
 ::view-transition-old(page),
 ::view-transition-new(page) {
   mix-blend-mode: normal;
-  animation-duration: 0.3s;
-  animation-timing-function: cubic-bezier(0.3, 0.2, 0.15, 1);
+  animation-duration: var(--turn-time);
+  animation-timing-function: var(--turn-ease);
   animation-fill-mode: both;
 }
 
@@ -768,8 +773,8 @@ html[data-nav='fade']::view-transition-new(page) {
 /* The picture you clicked travels to its place on the next page. */
 ::view-transition-group(hero-game),
 ::view-transition-group(hero-clip) {
-  animation-duration: 0.3s;
-  animation-timing-function: cubic-bezier(0.3, 0.2, 0.15, 1);
+  animation-duration: var(--turn-time);
+  animation-timing-function: var(--turn-ease);
 }
 ::view-transition-old(hero-game),
 ::view-transition-new(hero-game),

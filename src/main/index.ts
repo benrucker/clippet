@@ -1,16 +1,16 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, screen, shell } from 'electron';
 import path from 'node:path';
-import type { ClipInfo, Config, ExportRequest, Library, Trim } from '@shared/types';
-import { flushConfig, getConfig, loadConfig, updateConfig } from './config';
-import { bestEncoder, cancelExport, detectEncoders, exportClip } from './exporter';
-import { isInside, scanLibrary } from './library';
+import { IPC } from '@shared/ipc';
+import { INK, PAPER } from '@shared/palette';
+import type { ClipInfo, ExportRequest, Library, RendererConfig, Trim } from '@shared/types';
+import { flushConfig, getConfig, isClipPath, loadConfig, updateConfig } from './config';
+import { bestEncoder, detectEncoders } from './encoders';
+import { cancelExport, exportClip } from './exporter';
+import { scanLibrary } from './library';
 import { probe } from './probe';
 import { installProtocol, registerScheme } from './protocol';
 import { ensureThumb } from './thumbs';
 import { flushTrims, forgetTrim, getTrim, pruneTrims, setTrim } from './trims';
-
-const PAPER = '#e9e2d0';
-const INK = '#1c1915';
 
 registerScheme();
 // The mixer's AudioContext should run without waiting for a click.
@@ -91,20 +91,20 @@ function createWindow(): void {
 }
 
 function registerIpc(): void {
-  ipcMain.on('config:get', (e) => {
+  ipcMain.on(IPC.configGet, (e) => {
     e.returnValue = getConfig();
   });
 
-  ipcMain.on('config:set', (_e, patch: Partial<Config>) => {
+  ipcMain.on(IPC.configSet, (_e, patch: Partial<RendererConfig>) => {
     // The clips folder only ever changes through the native folder picker.
-    const safe: Partial<Config> = {};
+    const safe: Partial<RendererConfig> = {};
     if (patch.route) safe.route = patch.route;
     if (Array.isArray(patch.tracks)) safe.tracks = patch.tracks;
     if (Array.isArray(patch.monoChoice)) safe.monoChoice = patch.monoChoice;
     updateConfig(safe);
   });
 
-  ipcMain.handle('dir:choose', async () => {
+  ipcMain.handle(IPC.clipsDirChoose, async () => {
     if (!win) return null;
     const r = await dialog.showOpenDialog(win, {
       title: 'Choose your clips folder',
@@ -117,50 +117,46 @@ function registerIpc(): void {
     return r.filePaths[0];
   });
 
-  ipcMain.handle('library:scan', () => {
+  ipcMain.handle(IPC.libraryScan, () => {
     const p = warmScan ?? scan();
     warmScan = null;
     return p;
   });
 
-  const guard = (file: string): void => {
-    if (typeof file !== 'string' || !isInside(getConfig().clipsDir, file)) {
-      throw new Error('That file is outside the clips folder');
-    }
+  const requireClip = (file: unknown): string => {
+    if (!isClipPath(file)) throw new Error('That file is outside the clips folder');
+    return file;
   };
 
-  ipcMain.handle('thumb', (_e, file: string) => {
-    guard(file);
-    return ensureThumb(file);
-  });
+  ipcMain.handle(IPC.thumbGet, (_e, file: unknown) => ensureThumb(requireClip(file)));
 
-  ipcMain.handle('probe', async (_e, file: string): Promise<ClipInfo> => {
-    guard(file);
-    const [info, trim] = await Promise.all([probe(file), getTrim(file)]);
+  ipcMain.handle(IPC.clipProbe, async (_e, file: unknown): Promise<ClipInfo> => {
+    const clip = requireClip(file);
+    const [info, trim] = await Promise.all([probe(clip), getTrim(clip)]);
     return { ...info, trim };
   });
 
-  ipcMain.on('trim:set', (_e, file: string, trim: Trim | null) => {
-    if (typeof file !== 'string' || !isInside(getConfig().clipsDir, file)) return;
+  ipcMain.on(IPC.trimSet, (_e, file: unknown, trim: Trim | null) => {
+    if (!isClipPath(file)) return;
     void setTrim(file, trim && typeof trim === 'object' ? { start: Number(trim.start), end: Number(trim.end) } : null);
   });
 
-  ipcMain.handle('encoder', () => bestEncoder());
+  ipcMain.handle(IPC.encoderGet, () => bestEncoder());
 
-  ipcMain.handle('export:start', async (e, req: ExportRequest) => {
-    guard(req.path);
+  ipcMain.handle(IPC.exportStart, async (e, req: ExportRequest) => {
+    requireClip(req.path);
     const result = await exportClip(req, (p) => {
-      if (!e.sender.isDestroyed()) e.sender.send('export:progress', p);
+      if (!e.sender.isDestroyed()) e.sender.send(IPC.exportProgress, p);
     });
     // The export can take the original's path, and it is already trimmed.
     if (result.ok) forgetTrim(req.path);
     return result;
   });
 
-  ipcMain.on('export:cancel', () => cancelExport());
+  ipcMain.on(IPC.exportCancel, () => cancelExport());
 
-  ipcMain.on('show-in-folder', (_e, file: string) => {
-    if (typeof file === 'string' && isInside(getConfig().clipsDir, file)) shell.showItemInFolder(file);
+  ipcMain.on(IPC.clipShow, (_e, file: unknown) => {
+    if (isClipPath(file)) shell.showItemInFolder(file);
   });
 }
 

@@ -4,21 +4,10 @@ import { FFPROBE, run } from './ffmpeg';
 interface ProbeStream {
   codec_type?: string;
   codec_name?: string;
-  width?: number;
-  height?: number;
   pix_fmt?: string;
-  r_frame_rate?: string;
-  avg_frame_rate?: string;
   channels?: number;
-  sample_rate?: string;
   duration?: string;
   tags?: Record<string, string>;
-}
-
-function rate(s: string | undefined): number {
-  if (!s) return 0;
-  const [a, b] = s.split('/').map(Number);
-  return b ? a / b : a || 0;
 }
 
 // Muxers stamp these on every track; they say nothing about the content.
@@ -46,8 +35,6 @@ function nameTracks(streams: ProbeStream[]): AudioTrackInfo[] {
       name,
       hint,
       channels: s.channels || 2,
-      sampleRate: Number(s.sample_rate) || 48000,
-      codec: s.codec_name ?? '',
     };
   });
 }
@@ -56,7 +43,7 @@ export async function probe(file: string): Promise<ClipInfo> {
   const r = await run(FFPROBE, [
     '-v', 'error',
     '-show_entries',
-    'stream=codec_type,codec_name,width,height,pix_fmt,r_frame_rate,avg_frame_rate,channels,sample_rate,duration:stream_tags=title,handler_name:format=duration',
+    'stream=codec_type,codec_name,pix_fmt,channels,duration:stream_tags=title,handler_name:format=duration',
     '-of', 'json',
     file,
   ]);
@@ -70,10 +57,6 @@ export async function probe(file: string): Promise<ClipInfo> {
   return {
     path: file,
     duration,
-    width: video.width ?? 0,
-    height: video.height ?? 0,
-    fps: rate(video.avg_frame_rate) || rate(video.r_frame_rate),
-    videoCodec: video.codec_name ?? '',
     pixFmt: video.pix_fmt ?? '',
     audio: nameTracks(streams.filter((s) => s.codec_type === 'audio')),
   };

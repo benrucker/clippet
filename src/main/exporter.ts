@@ -1,56 +1,23 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { exportArgs, type EncoderId } from '@shared/ffgraph';
+import { exportArgs, type EncoderId, type ExportArgs } from '@shared/ffgraph';
+import { INVALID_NAME_CHARS, MAX_NAME_LENGTH } from '@shared/fileName';
 import { dbToGain } from '@shared/mix';
-import type { EncoderInfo, ExportProgress, ExportRequest, ExportResult } from '@shared/types';
-import { FFMPEG, run } from './ffmpeg';
+import { DEFAULT_TRACK, type ExportProgress, type ExportRequest, type ExportResult } from '@shared/types';
+import { detectEncoders, ENCODER_LABELS, encoderLadder } from './encoders';
+import { FFMPEG } from './ffmpeg';
 import { ARCHIVE_DIR } from './library';
 import { probe } from './probe';
 import { releaseFile } from './protocol';
 
-const LABELS: Record<EncoderId, string> = {
-  'nvenc-cuda': 'NVIDIA NVENC',
-  nvenc: 'NVIDIA NVENC',
-  qsv: 'Intel Quick Sync',
-  amf: 'AMD AMF',
-  x264: 'x264 (CPU)',
-};
-
-const HW: { id: EncoderId; codec: string }[] = [
-  { id: 'nvenc', codec: 'h264_nvenc' },
-  { id: 'qsv', codec: 'h264_qsv' },
-  { id: 'amf', codec: 'h264_amf' },
-];
-
-let encoders: Promise<EncoderId[]> | null = null;
-
-/** Hardware encoders that actually work on this machine, best first, then x264. */
-export function detectEncoders(): Promise<EncoderId[]> {
-  encoders ??= (async () => {
-    const ok = await Promise.all(
-      HW.map(async ({ codec }) => {
-        // Listing an encoder proves nothing; a driver has to accept a real frame.
-        const r = await run(FFMPEG, [
-          '-v', 'error', '-nostdin',
-          '-f', 'lavfi', '-i', 'color=c=black:s=640x360:r=30:d=0.2',
-          '-pix_fmt', codec === 'h264_qsv' ? 'nv12' : 'yuv420p',
-          '-c:v', codec, '-f', 'null', '-',
-        ]);
-        return r.code === 0;
-      }),
-    );
-    return [...HW.filter((_, i) => ok[i]).map((h) => h.id), 'x264'];
-  })();
-  return encoders;
+/** One export at a time. `child` is the ffmpeg process of the attempt in flight. */
+interface Job {
+  child: ChildProcess | null;
+  cancelled: boolean;
 }
 
-export async function bestEncoder(): Promise<EncoderInfo> {
-  const id = (await detectEncoders())[0];
-  return { id, label: LABELS[id], gpu: id !== 'x264' };
-}
-
-let current: { child: ChildProcess | null; cancelled: boolean } | null = null;
+let current: Job | null = null;
 
 export function cancelExport(): void {
   if (!current) return;
@@ -58,10 +25,17 @@ export function cancelExport(): void {
   current.child?.kill();
 }
 
-function encode(args: string[], duration: number, onFraction: (f: number) => void): Promise<{ ok: boolean; log: string }> {
+const fail = (error: string): ExportResult => ({ ok: false, cancelled: false, error });
+
+function encode(
+  job: Job,
+  args: string[],
+  duration: number,
+  onFraction: (f: number) => void,
+): Promise<{ ok: boolean; log: string }> {
   return new Promise((resolve) => {
     const child = spawn(FFMPEG, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
-    if (current) current.child = child;
+    job.child = child;
     let log = '';
     let buf = '';
     child.stdout.on('data', (d: Buffer) => {
@@ -79,6 +53,29 @@ function encode(args: string[], duration: number, onFraction: (f: number) => voi
     child.on('error', (e) => resolve({ ok: false, log: String(e) }));
     child.on('close', (code) => resolve({ ok: code === 0, log }));
   });
+}
+
+/**
+ * Renders with the first encoder on the ladder that manages it. When none
+ * does, `log` is what the last one had to say. A cancelled job stops climbing.
+ */
+async function render(
+  job: Job,
+  args: Omit<ExportArgs, 'encoder'>,
+  ladder: EncoderId[],
+  onProgress: (p: ExportProgress) => void,
+): Promise<{ ok: boolean; log: string }> {
+  let log = '';
+  for (const encoder of ladder) {
+    const label = ENCODER_LABELS[encoder];
+    onProgress({ fraction: 0, encoder: label });
+    const r = await encode(job, exportArgs({ ...args, encoder }), args.duration, (fraction) =>
+      onProgress({ fraction, encoder: label }),
+    );
+    if (job.cancelled || r.ok) return r;
+    log = r.log;
+  }
+  return { ok: false, log };
 }
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
@@ -108,96 +105,91 @@ async function uniquePath(dir: string, base: string, ext: string): Promise<strin
   }
 }
 
-export function sanitizeName(name: string): string {
+function sanitizeName(name: string): string {
   const cleaned = name
-    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '')
+    .replace(new RegExp(INVALID_NAME_CHARS, 'g'), '')
     .replace(/[. ]+$/, '')
     .trim()
-    .slice(0, 180);
+    .slice(0, MAX_NAME_LENGTH);
   return /^(con|prn|aux|nul|com\d|lpt\d)$/i.test(cleaned) ? '' : cleaned;
+}
+
+/**
+ * Puts a finished render in the original's place: the original moves to
+ * `archived/`, then the render takes its final name. Resolves with that path.
+ */
+async function publish(
+  original: string,
+  rendered: string,
+  name: string,
+  times: { atime: Date; mtime: Date },
+): Promise<string> {
+  const dir = path.dirname(original);
+  const archiveDir = path.join(dir, ARCHIVE_DIR);
+  await fs.mkdir(archiveDir, { recursive: true });
+  const ext = path.extname(original);
+  const archivedPath = await uniquePath(archiveDir, path.basename(original, ext), ext);
+  releaseFile(original);
+  await renameRetry(original, archivedPath);
+
+  let outputPath: string;
+  try {
+    // Chosen only now: with the original out of the way, the export can take its name.
+    outputPath = await uniquePath(dir, name, '.mp4');
+    await renameRetry(rendered, outputPath);
+  } catch (e) {
+    // Never leave the folder without the clip: put the original back.
+    await renameRetry(archivedPath, original).catch(() => {});
+    throw e;
+  }
+  // Keep the clip where it was in "most recent first" order.
+  await fs.utimes(outputPath, times.atime, times.mtime).catch(() => {});
+  return outputPath;
 }
 
 export async function exportClip(
   req: ExportRequest,
   onProgress: (p: ExportProgress) => void,
 ): Promise<ExportResult> {
-  if (current) return { ok: false, cancelled: false, error: 'An export is already running' };
-  const job = (current = { child: null as ChildProcess | null, cancelled: false });
-  const dir = path.dirname(req.path);
-  const tmp = path.join(dir, `.clippet-${process.pid}-${Date.now()}.tmp`);
-  const cleanup = (): Promise<void> => fs.rm(tmp, { force: true }).catch(() => {});
+  if (current) return fail('An export is already running');
+  const job: Job = (current = { child: null, cancelled: false });
+  const tmp = path.join(path.dirname(req.path), `.clippet-${process.pid}-${Date.now()}.tmp`);
 
   try {
     const name = sanitizeName(req.name);
-    if (!name) return { ok: false, cancelled: false, error: 'That file name is not valid' };
+    if (!name) return fail('That file name is not valid');
 
     const [info, stat, available] = await Promise.all([probe(req.path), fs.stat(req.path), detectEncoders()]);
     const start = Math.max(0, Math.min(req.start, info.duration));
     const end = Math.max(start, Math.min(req.end, info.duration));
     const duration = end - start;
-    if (duration < 0.05) return { ok: false, cancelled: false, error: 'The selection is empty' };
-
-    // Decoding on the GPU too keeps frames in VRAM end to end; it only works
-    // for plain 8-bit 4:2:0, so anything else decodes on the CPU instead.
-    const ladder: EncoderId[] = [...available];
-    if (available.includes('nvenc') && /^(yuv420p|yuvj420p|nv12)$/.test(info.pixFmt)) {
-      ladder.unshift('nvenc-cuda');
-    }
+    if (duration < 0.05) return fail('The selection is empty');
 
     const tracks = info.audio.map((a, i) => ({
       channels: a.channels,
-      gain: dbToGain(req.tracks[i]?.db ?? 0),
-      mono: req.tracks[i]?.mono ?? false,
+      gain: dbToGain(req.tracks[i]?.db ?? DEFAULT_TRACK.db),
+      mono: req.tracks[i]?.mono ?? DEFAULT_TRACK.mono,
     }));
 
-    let used: EncoderId | null = null;
-    let log = '';
-    for (const encoder of ladder) {
-      onProgress({ fraction: 0, encoder: LABELS[encoder] });
-      const args = exportArgs({ input: req.path, output: tmp, start, duration, tracks, encoder });
-      const r = await encode(args, duration, (fraction) => onProgress({ fraction, encoder: LABELS[encoder] }));
-      if (job.cancelled) break;
-      if (r.ok) {
-        used = encoder;
-        break;
-      }
-      log = r.log;
-    }
-    if (job.cancelled) {
-      await cleanup();
-      return { ok: false, cancelled: true, error: 'Export cancelled' };
-    }
-    if (!used) {
-      await cleanup();
-      const reason = log.trim().split('\n').filter(Boolean).pop() ?? 'unknown error';
-      return { ok: false, cancelled: false, error: `ffmpeg could not render this clip: ${reason}` };
+    const rendered = await render(
+      job,
+      { input: req.path, output: tmp, start, duration, tracks },
+      encoderLadder(available, info.pixFmt),
+      onProgress,
+    );
+    if (job.cancelled) return { ok: false, cancelled: true, error: 'Export cancelled' };
+    if (!rendered.ok) {
+      const reason = rendered.log.trim().split('\n').filter(Boolean).pop() ?? 'unknown error';
+      return fail(`ffmpeg could not render this clip: ${reason}`);
     }
 
     // The render is complete. Only now does the original move out of the way.
-    const archiveDir = path.join(dir, ARCHIVE_DIR);
-    await fs.mkdir(archiveDir, { recursive: true });
-    const srcExt = path.extname(req.path);
-    const archivedPath = await uniquePath(archiveDir, path.basename(req.path, srcExt), srcExt);
-    releaseFile(req.path);
-    await renameRetry(req.path, archivedPath);
-
-    let outputPath: string;
-    try {
-      outputPath = await uniquePath(dir, name, '.mp4');
-      await renameRetry(tmp, outputPath);
-    } catch (e) {
-      // Never leave the folder without the clip: put the original back.
-      await renameRetry(archivedPath, req.path).catch(() => {});
-      throw e;
-    }
-    // Keep the clip where it was in "most recent first" order.
-    await fs.utimes(outputPath, stat.atime, stat.mtime).catch(() => {});
-
-    return { ok: true, outputPath, archivedPath, encoder: LABELS[used] };
+    return { ok: true, outputPath: await publish(req.path, tmp, name, stat) };
   } catch (e) {
-    await cleanup();
-    return { ok: false, cancelled: false, error: e instanceof Error ? e.message : String(e) };
+    return fail(e instanceof Error ? e.message : String(e));
   } finally {
+    // A render that was published has already left this path.
+    await fs.rm(tmp, { force: true }).catch(() => {});
     current = null;
   }
 }

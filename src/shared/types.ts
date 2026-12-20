@@ -3,7 +3,6 @@ export interface Clip {
   path: string;
   /** File name without extension. */
   name: string;
-  ext: string;
   mtimeMs: number;
   size: number;
   /** An original with the same file name sits in `archived/`. */
@@ -12,7 +11,6 @@ export interface Clip {
 
 export interface Game {
   name: string;
-  dir: string;
   /** Most recent first. */
   clips: Clip[];
   latestMs: number;
@@ -31,8 +29,6 @@ export interface AudioTrackInfo {
   /** Extra context shown under the name, e.g. "Track 1". */
   hint: string;
   channels: number;
-  sampleRate: number;
-  codec: string;
   /** This track carries the microphone. */
   mic: boolean;
 }
@@ -46,10 +42,6 @@ export interface Trim {
 export interface ClipInfo {
   path: string;
   duration: number;
-  width: number;
-  height: number;
-  fps: number;
-  videoCodec: string;
   pixFmt: string;
   audio: AudioTrackInfo[];
   /** The selection saved the last time this clip was open, if it was trimmed. */
@@ -61,6 +53,8 @@ export interface TrackSetting {
   db: number;
   mono: boolean;
 }
+
+export const DEFAULT_TRACK: Readonly<TrackSetting> = { db: 0, mono: false };
 
 export type Route =
   | { name: 'games' }
@@ -78,8 +72,8 @@ export interface WindowBounds {
 export interface Config {
   clipsDir: string | null;
   route: Route;
-  /** Mixer settings by audio track index; shared by every clip. */
-  tracks: TrackSetting[];
+  /** Fader levels by audio track index; shared by every clip. */
+  tracks: { db: number }[];
   /**
    * Mono toggles the user set by hand, by track index. Until one is set, the
    * microphone track plays in mono and every other track in stereo.
@@ -87,6 +81,9 @@ export interface Config {
   monoChoice?: (boolean | null)[];
   window?: WindowBounds;
 }
+
+/** The part of the config the renderer may change. The rest belongs to the main process. */
+export type RendererConfig = Pick<Config, 'route' | 'tracks' | 'monoChoice'>;
 
 export type MicState = 'ok' | 'silent' | 'none';
 
@@ -96,6 +93,9 @@ export interface ThumbResult {
   /** `silent`: the clip has a microphone track with nothing on it. `none`: no microphone track. */
   mic: MicState;
 }
+
+/** What a clip gets when its thumbnail could not be made. */
+export const NO_THUMB: Readonly<ThumbResult> = { url: null, duration: 0, mic: 'none' };
 
 export interface ExportRequest {
   path: string;
@@ -113,18 +113,17 @@ export interface ExportProgress {
 }
 
 export type ExportResult =
-  | { ok: true; outputPath: string; archivedPath: string; encoder: string }
+  | { ok: true; outputPath: string }
   | { ok: false; cancelled: boolean; error: string };
 
 export interface EncoderInfo {
-  id: string;
   label: string;
   gpu: boolean;
 }
 
 export interface ClippetApi {
   initialConfig: Config;
-  setConfig(patch: Partial<Config>): void;
+  setConfig(patch: Partial<RendererConfig>): void;
   chooseClipsDir(): Promise<string | null>;
   scan(): Promise<Library | null>;
   thumb(path: string): Promise<ThumbResult>;

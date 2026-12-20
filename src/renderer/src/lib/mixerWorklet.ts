@@ -8,7 +8,7 @@ import { mixTrack } from '@shared/mix';
 // so it may only reference its own parameter and worklet globals.
 
 export type ToWorklet =
-  | { type: 'init'; gen: number; count: number; frames: number; gains: number[]; monos: number[] }
+  | { type: 'init'; gen: number; frames: number; gains: number[]; monos: number[] }
   | { type: 'chunk'; gen: number; track: number; frame: number; length: number; buffer: ArrayBuffer }
   | { type: 'params'; track: number; gain: number; mono: number }
   | { type: 'play'; seq: number; frame: number }
@@ -69,7 +69,7 @@ function processor(mix: typeof mixTrack): void {
             m: d.monos[i],
             mTarget: d.monos[i],
           }));
-          this.peaks = new Float32Array(d.count * 2 + 2);
+          this.peaks = new Float32Array(d.gains.length * 2 + 2);
           this.pos = 0;
           this.playing = false;
           this.fade = 0;
@@ -179,7 +179,7 @@ function processor(mix: typeof mixTrack): void {
         gen: this.gen,
         seq: this.seq,
         pos: this.pos,
-        time: currentTime + n / 48000,
+        time: currentTime + n / sampleRate,
         playing: this.playing,
         peaks: this.peaks.slice(),
       };

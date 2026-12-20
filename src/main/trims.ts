@@ -1,7 +1,6 @@
-import { app } from 'electron';
 import fs from 'node:fs';
-import path from 'node:path';
 import type { Trim } from '@shared/types';
+import { jsonWriter, userFile } from './jsonFile';
 import { isInside } from './library';
 
 // The in and out points of clips that have been trimmed but not exported yet.
@@ -15,38 +14,22 @@ interface Entry {
   z: number;
 }
 
-let trims: Record<string, Entry> | null = null;
-let timer: NodeJS.Timeout | null = null;
+const FILE = 'trims.json';
 
-const file = (): string => path.join(app.getPath('userData'), 'trims.json');
+let trims: Record<string, Entry> | null = null;
+const writer = jsonWriter(FILE, () => JSON.stringify(trims));
+
+export const flushTrims = writer.flush;
 
 function load(): Record<string, Entry> {
   if (trims) return trims;
   try {
-    const raw: unknown = JSON.parse(fs.readFileSync(file(), 'utf-8'));
+    const raw: unknown = JSON.parse(fs.readFileSync(userFile(FILE), 'utf-8'));
     trims = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, Entry>) : {};
   } catch {
     trims = {};
   }
   return trims;
-}
-
-export function flushTrims(): void {
-  if (!timer || !trims) return;
-  clearTimeout(timer);
-  timer = null;
-  try {
-    const tmp = file() + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify(trims));
-    fs.renameSync(tmp, file());
-  } catch (e) {
-    console.error('could not save trims', e);
-  }
-}
-
-function saveSoon(): void {
-  if (timer) clearTimeout(timer);
-  timer = setTimeout(flushTrims, 400);
 }
 
 export async function getTrim(clip: string): Promise<Trim | undefined> {
@@ -70,7 +53,7 @@ export async function setTrim(clip: string, trim: Trim | null): Promise<void> {
   try {
     const st = await fs.promises.stat(clip);
     load()[clip] = { s: start, e: end, m: st.mtimeMs, z: st.size };
-    saveSoon();
+    writer.schedule();
   } catch {
     /* nothing to remember a selection for */
   }
@@ -80,7 +63,7 @@ export function forgetTrim(clip: string): void {
   const all = load();
   if (!(clip in all)) return;
   delete all[clip];
-  saveSoon();
+  writer.schedule();
 }
 
 /** Drops entries for clips that are no longer in the library under `root`. */
@@ -93,5 +76,5 @@ export function pruneTrims(root: string, clips: Set<string>): void {
       changed = true;
     }
   }
-  if (changed) saveSoon();
+  if (changed) writer.schedule();
 }
