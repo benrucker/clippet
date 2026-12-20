@@ -4,8 +4,8 @@ import { workletSource, type FromWorklet, type ToWorklet } from './mixerWorklet'
 
 /** Waveform resolution: peak buckets across the whole clip, per track. */
 export const PEAK_BUCKETS = 2400;
-/** Interleaved stereo s16. */
-const BYTES_PER_FRAME = 4;
+/** Interleaved stereo float32. */
+const BYTES_PER_FRAME = 8;
 /** PCM is handed to the worklet in blocks of this size; a whole number of frames. */
 const BLOCK_BYTES = 1 << 19;
 /** Decoded audio is held in memory; past this the preview is refused rather than risking the tab. */
@@ -52,8 +52,8 @@ export class Mixer {
   }
 
   playing = false;
-  /** Raw |sample| maxima, interleaved [L, R] per bucket, per track. */
-  peaks: Int16Array[] = [];
+  /** Raw |sample| maxima (1 = full scale), interleaved [L, R] per bucket, per track. */
+  peaks: Float32Array[] = [];
   /** Fraction of each track decoded so far. */
   loaded: number[] = [];
   /** Set whenever `peaks` gained data; the timeline clears it after drawing. */
@@ -98,7 +98,7 @@ export class Mixer {
     void this.ctx.resume();
     this.gen++;
     this.clipFrames = clipFrames;
-    this.peaks = urls.map(() => new Int16Array(PEAK_BUCKETS * 2));
+    this.peaks = urls.map(() => new Float32Array(PEAK_BUCKETS * 2));
     this.loaded = urls.map(() => 0);
     this.levels = new Float32Array(urls.length * 2 + 2);
     this.pos = 0;
@@ -147,14 +147,12 @@ export class Mixer {
     const flush = (): void => {
       const frames = Math.floor(fill / BYTES_PER_FRAME);
       if (!frames) return;
-      const pcm = new Int16Array(block.buffer, 0, frames * 2);
+      const pcm = new Float32Array(block.buffer, 0, frames * 2);
       for (let f = 0; f < frames; f++) {
         const b = ((frame + f) * scale) | 0;
         if (b >= PEAK_BUCKETS) break;
-        let l = pcm[2 * f];
-        let r = pcm[2 * f + 1];
-        if (l < 0) l = l === -32768 ? 32767 : -l;
-        if (r < 0) r = r === -32768 ? 32767 : -r;
+        const l = Math.abs(pcm[2 * f]);
+        const r = Math.abs(pcm[2 * f + 1]);
         if (l > peaks[2 * b]) peaks[2 * b] = l;
         if (r > peaks[2 * b + 1]) peaks[2 * b + 1] = r;
       }

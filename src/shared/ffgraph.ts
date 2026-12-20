@@ -22,7 +22,11 @@ function toStereo(channels: number): string[] {
 
 const MONO = 'pan=stereo|c0=0.5*c0+0.5*c1|c1=0.5*c0+0.5*c1';
 
-/** Decode one audio track to raw interleaved stereo s16le @ 48 kHz on stdout. */
+/**
+ * Decode one audio track to raw interleaved stereo f32le @ 48 kHz on stdout.
+ * Float, like the export's own filter graph, so peaks a recording carries above
+ * full scale reach the preview mix exactly as they reach the export mix.
+ */
 export function pcmArgs(input: string, track: number, channels: number): string[] {
   const chain = [...toStereo(channels), `aresample=${RATE}:async=1:first_pts=0`].join(',');
   return [
@@ -30,7 +34,7 @@ export function pcmArgs(input: string, track: number, channels: number): string[
     '-i', input,
     '-map', `0:a:${track}`,
     '-af', chain,
-    '-f', 's16le', '-acodec', 'pcm_s16le', '-ac', '2', '-ar', String(RATE),
+    '-f', 'f32le', '-acodec', 'pcm_f32le', '-ac', '2', '-ar', String(RATE),
     'pipe:1',
   ];
 }

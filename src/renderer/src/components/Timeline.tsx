@@ -81,7 +81,7 @@ export const Timeline = forwardRef<TimelineHandle, Props>(function Timeline(prop
       const mid = laneH * (t + 0.5);
       const peaks = mixer.current?.peaks[t];
       const s = settings[t];
-      const gain = s ? dbToGain(s.db) / 32768 : 1 / 32768;
+      const gain = s ? dbToGain(s.db) : 1;
       const mono = s?.mono ?? false;
       const loadedTo = (mixer.current?.loaded[t] ?? 0) * w;
       for (let x = 0; x < w; x += BAR) {

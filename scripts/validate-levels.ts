@@ -35,9 +35,10 @@ function ffmpeg(args: string[]): Buffer {
   return r.stdout;
 }
 
-function decode(file: string, track: number, channels: number): Int16Array {
+function decode(file: string, track: number, channels: number): Float32Array {
   const buf = ffmpeg(pcmArgs(file, track, channels));
-  return new Int16Array(buf.buffer, buf.byteOffset, buf.byteLength >> 1);
+  // Copied, because a Buffer's bytes need not start on a 4-byte boundary.
+  return new Float32Array(buf.buffer.slice(buf.byteOffset, buf.byteOffset + (buf.byteLength & ~3)));
 }
 
 // Clipping is left out of the comparison.
@@ -50,14 +51,13 @@ function decode(file: string, track: number, channels: number): Int16Array {
 // Measured on the real clip's mic, a loud stretch came out 0.41 dB quiet once
 // its peak passed that level, and matched the preview below it.
 //
-// So samples are skipped where either
-//   - the previewed mix reaches 95% of full scale, or
-//   - an audible source track is itself at full scale: the 16-bit preview
-//     decode flattens peaks there that the export's float pipeline still
-//     carries, so the level reaching the encoder is higher than the preview's,
-// along with CLIP_GUARD samples either side. An AAC frame's window spans 2048
-// samples, so that covers every frame the encoder turned down; a wider guard
-// changes nothing. Everything else must still match within the tolerance.
+// So samples are skipped where the previewed mix reaches 95% of full scale,
+// along with CLIP_GUARD samples either side. The preview decodes to float, as
+// the export does, so its mix is the very signal the encoder is handed,
+// including any peaks a recording carries above full scale. An AAC frame's
+// window spans 2048 samples, so the guard covers every frame the encoder
+// turned down; a wider one changes nothing. Everything else must still match
+// within the tolerance.
 const CLIP_LEVEL = 0.95;
 const CLIP_GUARD = 2048;
 
@@ -105,7 +105,7 @@ function makeClip(): string {
 
 interface Stereo { L: Float32Array; R: Float32Array }
 
-function preview(pcm: Int16Array[], settings: Setting[], start: number, end: number): Stereo & { clip: Uint8Array } {
+function preview(pcm: Float32Array[], settings: Setting[], start: number, end: number): Stereo & { clip: Uint8Array } {
   const f0 = Math.round(start * SAMPLE_RATE);
   const n = Math.round((end - start) * SAMPLE_RATE);
   const L = new Float32Array(n);
@@ -122,17 +122,10 @@ function preview(pcm: Int16Array[], settings: Setting[], start: number, end: num
   }
 
   // Flag the clipping samples, then widen each flag by the guard.
-  const audible = pcm.filter((_, t) => dbToGain(settings[t].db) > 0);
   const clip = new Uint8Array(n);
   let until = -1;
   for (let i = 0; i < n; i++) {
-    let hit = Math.abs(L[i]) >= CLIP_LEVEL || Math.abs(R[i]) >= CLIP_LEVEL;
-    for (const p of audible) {
-      const j = 2 * (f0 + i);
-      if (hit || j + 1 >= p.length) break;
-      hit = Math.abs(p[j]) >= 32767 || Math.abs(p[j + 1]) >= 32767;
-    }
-    if (!hit) continue;
+    if (Math.abs(L[i]) < CLIP_LEVEL && Math.abs(R[i]) < CLIP_LEVEL) continue;
     for (let k = Math.max(until + 1, i - CLIP_GUARD); k <= Math.min(n - 1, i + CLIP_GUARD); k++) clip[k] = 1;
     until = i + CLIP_GUARD;
   }
@@ -160,8 +153,8 @@ function exported(src: string, sources: Source[], settings: Setting[], start: nu
   const L = new Float32Array(n);
   const R = new Float32Array(n);
   for (let i = 0; i < n; i++) {
-    L[i] = pcm[2 * i] / 32768;
-    R[i] = pcm[2 * i + 1] / 32768;
+    L[i] = pcm[2 * i];
+    R[i] = pcm[2 * i + 1];
   }
   return { L, R };
 }

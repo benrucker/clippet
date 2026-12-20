@@ -11,7 +11,7 @@ export function dbToGain(db: number): number {
 }
 
 /**
- * Mix `count` frames of one interleaved stereo s16 track into outL/outR.
+ * Mix `count` frames of one interleaved stereo float track into outL/outR.
  *
  * Gain ramps linearly g0 -> g1 and the mono blend m0 -> m1 (0 = stereo,
  * 1 = both channels carry the average of L and R) across the block, so fader
@@ -19,7 +19,7 @@ export function dbToGain(db: number): number {
  * are accumulated into peaks[pi] (left) and peaks[pi + 1] (right).
  */
 export function mixTrack(
-  pcm: Int16Array,
+  pcm: Float32Array,
   loadedFrames: number,
   frame: number,
   count: number,
@@ -43,8 +43,8 @@ export function mixTrack(
     const g = g0 + dg * (i + 1);
     const m = m0 + dm * (i + 1);
     const j = (frame + i) * 2;
-    let l = pcm[j] / 32768;
-    let r = pcm[j + 1] / 32768;
+    let l = pcm[j];
+    let r = pcm[j + 1];
     const mid = 0.5 * (l + r);
     l = (l + (mid - l) * m) * g;
     r = (r + (mid - r) * m) * g;

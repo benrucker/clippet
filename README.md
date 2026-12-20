@@ -63,7 +63,7 @@ Your clips folder and navigation state is persisted across a relaunch.
 
 The audio levels in the preview and the export should match as closely as possible, within 0.1dB as measured compared to each individual track (no points if one track is good and the other isn't).
 
-Moments that clip are exempt: where the mix peaks within about half a dB of full scale, or a recorded track is itself clipped, the export may handle the clipping its own way.
+Moments that clip are exempt: where the mix peaks within about half a dB of full scale, the export may handle the clipping its own way.
 
 #### Performance
 

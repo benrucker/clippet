@@ -31,7 +31,7 @@ export interface FromWorklet {
 
 function processor(mix: typeof mixTrack): void {
   interface Track {
-    pcm: Int16Array;
+    pcm: Float32Array;
     loaded: number;
     g: number;
     gTarget: number;
@@ -62,7 +62,7 @@ function processor(mix: typeof mixTrack): void {
           this.gen = d.gen;
           this.frames = d.frames;
           this.tracks = d.gains.map((g, i) => ({
-            pcm: new Int16Array(d.frames * 2),
+            pcm: new Float32Array(d.frames * 2),
             loaded: 0,
             g,
             gTarget: g,
@@ -81,7 +81,7 @@ function processor(mix: typeof mixTrack): void {
           const room = t.pcm.length - d.frame * 2;
           const n = Math.min(d.length, room);
           if (n > 0) {
-            t.pcm.set(new Int16Array(d.buffer, 0, n), d.frame * 2);
+            t.pcm.set(new Float32Array(d.buffer, 0, n), d.frame * 2);
             t.loaded = d.frame + n / 2;
           }
           break;

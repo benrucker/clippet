@@ -1,7 +1,7 @@
 // The app's own URL scheme, served by the main process (see main/protocol.ts):
 //
 //   clippet://media/?p=<path>          the clip itself, with Range support for seeking
-//   clippet://pcm/?p=<path>&t=N&c=N    one audio track decoded to s16le stereo 48 kHz
+//   clippet://pcm/?p=<path>&t=N&c=N    one audio track decoded to f32le stereo 48 kHz
 //   clippet://thumb/<name>             a cached thumbnail
 
 export const SCHEME = 'clippet';
