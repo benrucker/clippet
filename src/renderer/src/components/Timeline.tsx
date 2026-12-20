@@ -38,6 +38,21 @@ interface Props {
 /** Ruler spacings, in seconds. Whole seconds only, as that is all a label shows. */
 const STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800, 3600];
 const BAR = 3;
+/** The halftone over the trimmed-off ends: how far apart its dots are, in px, and their radius as `.tl-dots` draws them. */
+const PITCH = 5;
+const DOT = 1.2;
+/** The grid lines either side of `from`..`to` that take in every dot it touches, so that none is cut through. */
+const wholeDots = (from: number, to: number): [number, number] => [
+  Math.floor((from - DOT) / PITCH + 0.5) * PITCH,
+  Math.ceil((to + DOT) / PITCH - 0.5) * PITCH,
+];
+
+interface Box {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
 
 type Drag = { kind: "scrub" } | { kind: "in" | "out"; offset: number };
 
@@ -47,7 +62,9 @@ export const Timeline = forwardRef<TimelineHandle, Props>(function Timeline(prop
   const body = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const playhead = useRef<HTMLDivElement>(null);
+  const labelLanes = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
+  const [knockouts, setKnockouts] = useState<Box[]>([]);
   const latest = useRef(props);
   useLayoutEffect(() => {
     latest.current = props;
@@ -133,6 +150,27 @@ export const Timeline = forwardRef<TimelineHandle, Props>(function Timeline(prop
   // only those repaint it. Waveform data arriving is announced through `redraw`.
   useEffect(draw, [draw, trackNames, settings]);
 
+  // Each label clears the halftone behind it.
+  useLayoutEffect(() => {
+    const el = labelLanes.current;
+    if (!el) return;
+    const labels = Array.from(el.querySelectorAll<HTMLElement>("span"));
+    const measure = (): void => {
+      const next = labels.map((l) => {
+        const [left, right] = wholeDots(l.offsetLeft, l.offsetLeft + l.offsetWidth);
+        const [top, bottom] = wholeDots(l.offsetTop, l.offsetTop + l.offsetHeight);
+        return { left, top, width: right - left, height: bottom - top };
+      });
+      setKnockouts((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+    };
+    // The labels change size when the font arrives.
+    const ro = new ResizeObserver(measure);
+    for (const l of labels) ro.observe(l);
+    measure();
+    return () => ro.disconnect();
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the labels it reads from the page are rendered from the track names
+  }, [trackNames]);
+
   const timeAt = (clientX: number): number => {
     const rect = body.current!.getBoundingClientRect();
     const f = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
@@ -203,13 +241,21 @@ export const Timeline = forwardRef<TimelineHandle, Props>(function Timeline(prop
         onPointerCancel={onPointerUp}
       >
         <canvas ref={canvas} />
-        <div className="tl-lanes" aria-hidden>
+        <div className="tl-lanes" ref={labelLanes} aria-hidden>
           {trackNames.map((n, i) => (
-            <span key={i}>{n}</span>
+            <div key={i}>
+              <span>{n}</span>
+            </div>
           ))}
         </div>
         <div className="tl-shade" style={{ left: 0, width: pct(start) }} />
         <div className="tl-shade" style={{ left: pct(end), right: 0 }} />
+        <div className="tl-dots" style={{ backgroundSize: `${PITCH}px ${PITCH}px` }}>
+          <i style={{ left: pct(start), width: pct(end - start) }} />
+          {knockouts.map((k, i) => (
+            <i key={i} style={k} />
+          ))}
+        </div>
         <div className="tl-sel" style={{ left: pct(start), width: pct(end - start) }} />
         <div className="tl-handle tl-in" data-handle="in" style={{ left: pct(start) }} title="Drag to set the start">
           <span>In</span>

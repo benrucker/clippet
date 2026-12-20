@@ -27,6 +27,7 @@ Clips have multiple audio tracks, one for the microphone and one for system audi
 - Dragging the handles on the timeline sets the start and end.
 - Buttons labelled "set start" and "set end" set them too.
 - The editor remembers each clip's start and end, across clips and relaunches, until the clip is exported.
+- The timeline outside the start and end is faded and covered in halftone dots. The dots stop short of the track names, so the names stay readable.
 
 ## Keyboard
 

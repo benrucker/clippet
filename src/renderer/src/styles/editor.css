@@ -132,6 +132,8 @@
   outline: 1.5px solid var(--ink);
   cursor: text;
   touch-action: none;
+  /* Keeps the halftone's blending inside the strip. */
+  isolation: isolate;
 }
 .tl-body canvas {
   position: absolute;
@@ -147,16 +149,21 @@
   flex-direction: column;
   pointer-events: none;
 }
-.tl-lanes span {
+.tl-lanes div {
   flex: 1;
-  padding: 4px 6px;
   font: 500 9px/1 var(--mono);
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--ink-2);
 }
-.tl-lanes span + span {
+.tl-lanes div + div {
   border-top: 1.5px dashed var(--ink-3);
+}
+/* The label clears every halftone dot that its box touches. */
+.tl-lanes span {
+  display: block;
+  width: fit-content;
+  padding: 4px 2px 1px 6px;
 }
 
 /* Outside the selection the strip is screened back, like a knocked-out print. */
@@ -166,8 +173,24 @@
   bottom: 0;
   pointer-events: none;
   background-color: rgba(233, 226, 208, 0.66);
+}
+
+/* The halftone over the screened ends. It is multiplied onto the strip, so a
+   white box inside it clears the dots: one box over the selection, and one
+   behind each track label. The timeline sets the dot spacing and needs to know
+   the dot radius. */
+.tl-dots {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
   background-image: radial-gradient(circle, rgba(28, 25, 21, 0.26) 0.8px, transparent 1.2px);
-  background-size: 5px 5px;
+  mix-blend-mode: multiply;
+}
+.tl-dots i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: #fff;
 }
 
 .tl-sel {
