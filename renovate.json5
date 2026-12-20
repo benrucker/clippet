@@ -1,0 +1,56 @@
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  extends: ["config:recommended"],
+
+  // Routine bumps are batched into a single weekly window so the repo gets a
+  // small, predictable set of PRs to review instead of a steady trickle.
+  // Security fixes are exempt from this (see vulnerabilityAlerts below).
+  schedule: ["before 9am on monday"],
+  timezone: "America/Los_Angeles",
+
+  // Give the ecosystem time to flag compromised/malicious releases
+  // before Renovate proposes them. internalChecksFilter holds the PR until the
+  // age requirement is met rather than opening it immediately as pending.
+  minimumReleaseAge: "1 day",
+  internalChecksFilter: "strict",
+
+  // No automerge anywhere: every dependency PR is reviewed and merged by a
+  // human. The dependency dashboard issue (from config:recommended) is the
+  // single place to see everything outstanding.
+  packageRules: [
+    {
+      matchUpdateTypes: ["minor", "patch"],
+      matchDepTypes: ["devDependencies"],
+      groupName: "dev dependencies (non-major)",
+    },
+    {
+      matchUpdateTypes: ["minor", "patch"],
+      matchDepTypes: ["dependencies"],
+      groupName: "production dependencies (non-major)",
+    },
+    {
+      // Majors can be breaking; surface them on the dashboard and only open a
+      // PR once a human checks the box, to keep major churn deliberate.
+      matchUpdateTypes: ["major"],
+      dependencyDashboardApproval: true,
+    },
+  ],
+
+  // Keep pnpm-lock.yaml fresh (transitive security patches) without manual work.
+  lockFileMaintenance: {
+    enabled: true,
+    schedule: ["before 9am on monday"],
+  },
+
+  // Source vulnerabilities directly from the OSV database so security PRs are
+  // raised without depending on GitHub's separate Dependabot alerts.
+  osvVulnerabilityAlerts: true,
+  vulnerabilityAlerts: {
+    labels: ["security"],
+    // Known-CVE fixes are urgent: bypass the weekly schedule and waive the
+    // release-age cooldown, since the tradeoff favors patching a disclosed
+    // vulnerability fast over the new-release caution the cooldown buys.
+    schedule: ["at any time"],
+    minimumReleaseAge: null,
+  },
+}

@@ -2,3 +2,8 @@ allowBuilds:
   electron: true
   esbuild: true
   ffmpeg-static: true
+  # Only picks a 7-Zip binary for Squirrel installers; the build here is NSIS.
+  electron-winstaller: false
+
+# In minutes: a day's wait gives the ecosystem time to flag compromised releases before they land here.
+minimumReleaseAge: 1440

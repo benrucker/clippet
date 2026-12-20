@@ -37,6 +37,7 @@
     "vite": "^7.3.2"
   },
   "author": "Ben Rucker",
+  "packageManager": "pnpm@12.30.1",
   "build": {
     "appId": "com.benrucker.clippet",
     "productName": "clippet",

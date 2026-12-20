@@ -31,7 +31,7 @@ Exporting moves the original file into an `archived` folder beside it. clippet d
 
 ## Development
 
-You need Node.js and pnpm. ffmpeg comes with the dependencies.
+You need pnpm and the Node.js version in `.nvmrc`. `package.json` pins the pnpm version, and pnpm switches to it by itself. ffmpeg comes with the dependencies.
 
 ```
 pnpm install
