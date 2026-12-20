@@ -1,16 +1,16 @@
-import { spawn, type ChildProcess } from 'node:child_process';
-import fs from 'node:fs/promises';
-import path from 'node:path';
-import { errorMessage } from '@shared/errors';
-import { exportArgs, type EncoderId, type ExportArgs } from '@shared/ffgraph';
-import { INVALID_NAME_CHARS, MAX_NAME_LENGTH } from '@shared/fileName';
-import { dbToGain } from '@shared/mix';
-import { DEFAULT_TRACK, type ExportProgress, type ExportRequest, type ExportResult } from '@shared/types';
-import { detectEncoders, ENCODER_LABELS, encoderLadder } from './encoders';
-import { FFMPEG } from './ffmpeg';
-import { ARCHIVE_DIR } from './library';
-import { probe } from './probe';
-import { releaseFile } from './protocol';
+import { spawn, type ChildProcess } from "node:child_process";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { errorMessage } from "@shared/errors";
+import { exportArgs, type EncoderId, type ExportArgs } from "@shared/ffgraph";
+import { INVALID_NAME_CHARS, MAX_NAME_LENGTH } from "@shared/fileName";
+import { dbToGain } from "@shared/mix";
+import { DEFAULT_TRACK, type ExportProgress, type ExportRequest, type ExportResult } from "@shared/types";
+import { detectEncoders, ENCODER_LABELS, encoderLadder } from "./encoders";
+import { FFMPEG } from "./ffmpeg";
+import { ARCHIVE_DIR } from "./library";
+import { probe } from "./probe";
+import { releaseFile } from "./protocol";
 
 /** One export at a time. `child` is the ffmpeg process of the attempt in flight. */
 interface Job {
@@ -35,24 +35,24 @@ function encode(
   onFraction: (f: number) => void,
 ): Promise<{ ok: boolean; log: string }> {
   return new Promise((resolve) => {
-    const child = spawn(FFMPEG, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(FFMPEG, args, { windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
     job.child = child;
-    let log = '';
-    let buf = '';
-    child.stdout.on('data', (d: Buffer) => {
+    let log = "";
+    let buf = "";
+    child.stdout.on("data", (d: Buffer) => {
       buf += d.toString();
-      const lines = buf.split('\n');
-      buf = lines.pop() ?? '';
+      const lines = buf.split("\n");
+      buf = lines.pop() ?? "";
       for (const line of lines) {
         const m = /^out_time_us=(\d+)/.exec(line);
         if (m) onFraction(Math.min(1, Number(m[1]) / 1e6 / duration));
       }
     });
-    child.stderr.on('data', (d: Buffer) => {
+    child.stderr.on("data", (d: Buffer) => {
       log = (log + d.toString()).slice(-4000);
     });
-    child.on('error', (e) => resolve({ ok: false, log: String(e) }));
-    child.on('close', (code) => resolve({ ok: code === 0, log }));
+    child.on("error", (e) => resolve({ ok: false, log: String(e) }));
+    child.on("close", (code) => resolve({ ok: code === 0, log }));
   });
 }
 
@@ -63,11 +63,11 @@ function encode(
  */
 async function render(
   job: Job,
-  args: Omit<ExportArgs, 'encoder'>,
+  args: Omit<ExportArgs, "encoder">,
   ladder: EncoderId[],
   onProgress: (p: ExportProgress) => void,
 ): Promise<{ ok: boolean; log: string }> {
-  let log = '';
+  let log = "";
   for (const encoder of ladder) {
     if (job.cancelled) break;
     const label = ENCODER_LABELS[encoder];
@@ -91,7 +91,7 @@ async function renameRetry(from: string, to: string): Promise<void> {
       return;
     } catch (e) {
       const code = (e as NodeJS.ErrnoException).code;
-      if (attempt >= 12 || (code !== 'EBUSY' && code !== 'EPERM' && code !== 'EACCES')) throw e;
+      if (attempt >= 12 || (code !== "EBUSY" && code !== "EPERM" && code !== "EACCES")) throw e;
       await sleep(120);
     }
   }
@@ -110,11 +110,11 @@ async function uniquePath(dir: string, base: string, ext: string): Promise<strin
 
 function sanitizeName(name: string): string {
   const cleaned = name
-    .replace(new RegExp(INVALID_NAME_CHARS, 'g'), '')
-    .replace(/[. ]+$/, '')
+    .replace(new RegExp(INVALID_NAME_CHARS, "g"), "")
+    .replace(/[. ]+$/, "")
     .trim()
     .slice(0, MAX_NAME_LENGTH);
-  return /^(con|prn|aux|nul|com\d|lpt\d)$/i.test(cleaned) ? '' : cleaned;
+  return /^(con|prn|aux|nul|com\d|lpt\d)$/i.test(cleaned) ? "" : cleaned;
 }
 
 /**
@@ -139,7 +139,7 @@ async function publish(
   let outputPath: string;
   try {
     // Chosen only now: with the original out of the way, the export can take its name.
-    outputPath = await uniquePath(dir, name, '.mp4');
+    outputPath = await uniquePath(dir, name, ".mp4");
     await renameRetry(rendered, outputPath);
   } catch (e) {
     try {
@@ -155,23 +155,20 @@ async function publish(
   return outputPath;
 }
 
-export async function exportClip(
-  req: ExportRequest,
-  onProgress: (p: ExportProgress) => void,
-): Promise<ExportResult> {
-  if (current) return fail('An export is already running');
+export async function exportClip(req: ExportRequest, onProgress: (p: ExportProgress) => void): Promise<ExportResult> {
+  if (current) return fail("An export is already running");
   const job: Job = (current = { child: null, cancelled: false });
   const tmp = path.join(path.dirname(req.path), `.clippet-${process.pid}-${Date.now()}.tmp`);
 
   try {
     const name = sanitizeName(req.name);
-    if (!name) return fail('That file name is not valid');
+    if (!name) return fail("That file name is not valid");
 
     const [info, stat, available] = await Promise.all([probe(req.path), fs.stat(req.path), detectEncoders()]);
     const start = Math.max(0, Math.min(req.start, info.duration));
     const end = Math.max(start, Math.min(req.end, info.duration));
     const duration = end - start;
-    if (duration < 0.05) return fail('The selection is empty');
+    if (duration < 0.05) return fail("The selection is empty");
 
     const tracks = info.audio.map((a, i) => ({
       channels: a.channels,
@@ -185,9 +182,10 @@ export async function exportClip(
       encoderLadder(available, info.pixFmt),
       onProgress,
     );
-    if (job.cancelled) return { ok: false, cancelled: true, error: 'Export cancelled' };
+    if (job.cancelled) return { ok: false, cancelled: true, error: "Export cancelled" };
     if (!rendered.ok) {
-      const reason = rendered.log.trim().split('\n').filter(Boolean).pop() ?? 'unknown error';
+      // oxlint-disable-next-line unicorn/prefer-array-find -- findLast is not in the ES2022 lib this compiles against
+      const reason = rendered.log.trim().split("\n").filter(Boolean).pop() ?? "unknown error";
       return fail(`ffmpeg could not render this clip: ${reason}`);
     }
 

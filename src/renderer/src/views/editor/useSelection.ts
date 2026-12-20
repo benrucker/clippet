@@ -1,18 +1,18 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import type { ClipInfo, Trim } from '@shared/types';
-import { api } from '../../lib/api';
-import { isWholeClip, markIn, markOut, restoreTrim } from '../../lib/selection';
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import type { ClipInfo, Trim } from "@shared/types";
+import { api } from "../../lib/api";
+import { isWholeClip, markIn, markOut, restoreTrim } from "../../lib/selection";
 
 export interface Selection {
   trim: Trim;
   /** The selection and the clip's length as of now, for code that runs outside React's render. */
   latest: RefObject<Trim & { duration: number }>;
   /** The user moved the selection. It is remembered for this clip shortly after. */
-  change(next: Trim): void;
-  markIn(at: number): void;
-  markOut(at: number): void;
+  change: (next: Trim) => void;
+  markIn: (at: number) => void;
+  markOut: (at: number) => void;
   /** Write a change that is still waiting to be remembered. */
-  flush(): void;
+  flush: () => void;
 }
 
 /**

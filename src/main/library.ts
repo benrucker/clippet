@@ -1,16 +1,16 @@
-import fs from 'node:fs/promises';
-import path from 'node:path';
-import type { Clip, Game, Library } from '@shared/types';
+import fs from "node:fs/promises";
+import path from "node:path";
+import type { Clip, Game, Library } from "@shared/types";
 
 /** The containers clippet opens, and the type each is served to the player as. */
 export const VIDEO_MIME: Record<string, string> = {
-  '.mp4': 'video/mp4',
-  '.m4v': 'video/mp4',
-  '.mov': 'video/mp4',
-  '.mkv': 'video/x-matroska',
-  '.webm': 'video/webm',
+  ".mp4": "video/mp4",
+  ".m4v": "video/mp4",
+  ".mov": "video/mp4",
+  ".mkv": "video/x-matroska",
+  ".webm": "video/webm",
 };
-export const ARCHIVE_DIR = 'archived';
+export const ARCHIVE_DIR = "archived";
 
 const isVideo = (name: string): boolean => Object.hasOwn(VIDEO_MIME, path.extname(name).toLowerCase());
 
@@ -18,7 +18,7 @@ const isVideo = (name: string): boolean => Object.hasOwn(VIDEO_MIME, path.extnam
 export function isInside(root: string | null, p: string): boolean {
   if (!root) return false;
   const rel = path.relative(root, p);
-  return rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel);
+  return rel !== "" && !rel.startsWith("..") && !path.isAbsolute(rel);
 }
 
 async function scanGame(root: string, name: string): Promise<Game | null> {
@@ -29,7 +29,7 @@ async function scanGame(root: string, name: string): Promise<Game | null> {
   } catch {
     return null;
   }
-  const files = entries.filter((e) => e.isFile() && !e.name.startsWith('.') && isVideo(e.name));
+  const files = entries.filter((e) => e.isFile() && !e.name.startsWith(".") && isVideo(e.name));
   if (!files.length) return null;
 
   const archived = new Set<string>();
@@ -69,11 +69,9 @@ async function scanGame(root: string, name: string): Promise<Game | null> {
 export async function scanLibrary(root: string): Promise<Library> {
   const entries = await fs.readdir(root, { withFileTypes: true });
   const dirs = entries.filter(
-    (e) => e.isDirectory() && !e.name.startsWith('.') && e.name.toLowerCase() !== ARCHIVE_DIR,
+    (e) => e.isDirectory() && !e.name.startsWith(".") && e.name.toLowerCase() !== ARCHIVE_DIR,
   );
-  const games = (await Promise.all(dirs.map((d) => scanGame(root, d.name)))).filter(
-    (g): g is Game => g !== null,
-  );
+  const games = (await Promise.all(dirs.map((d) => scanGame(root, d.name)))).filter((g): g is Game => g !== null);
   games.sort((a, b) => b.latestMs - a.latestMs);
   return { root, games };
 }

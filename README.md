@@ -22,12 +22,12 @@ Exporting moves the original file into an `archived` folder beside it. clippet d
 
 ## Keyboard
 
-| Key | Action |
-|---|---|
-| K or Space | Play or pause |
-| J, L | Back or forward 10 seconds |
-| Left, Right | Back or forward 5 seconds |
-| I, O | Set the start or end at the playhead |
+| Key         | Action                               |
+| ----------- | ------------------------------------ |
+| K or Space  | Play or pause                        |
+| J, L        | Back or forward 10 seconds           |
+| Left, Right | Back or forward 5 seconds            |
+| I, O        | Set the start or end at the playhead |
 
 ## Development
 

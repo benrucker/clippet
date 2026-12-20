@@ -4,7 +4,7 @@
 //   clippet://pcm/?p=<path>&t=N&c=N    one audio track decoded to f32le stereo 48 kHz
 //   clippet://thumb/<name>             a cached thumbnail
 
-export const SCHEME = 'clippet';
+export const SCHEME = "clippet";
 
 export const mediaUrl = (path: string): string => `${SCHEME}://media/?p=${encodeURIComponent(path)}`;
 

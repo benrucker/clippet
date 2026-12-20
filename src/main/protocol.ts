@@ -1,19 +1,19 @@
-import { protocol } from 'electron';
-import { spawn } from 'node:child_process';
-import { createReadStream } from 'node:fs';
-import fs from 'node:fs/promises';
-import path from 'node:path';
-import type { Readable } from 'node:stream';
-import { pcmArgs } from '@shared/ffgraph';
-import { SCHEME } from '@shared/urls';
-import { isClipPath } from './config';
-import { FFMPEG } from './ffmpeg';
-import { VIDEO_MIME } from './library';
-import { thumbPath } from './thumbs';
+import { spawn } from "node:child_process";
+import { createReadStream } from "node:fs";
+import fs from "node:fs/promises";
+import path from "node:path";
+import type { Readable } from "node:stream";
+import { protocol } from "electron";
+import { pcmArgs } from "@shared/ffgraph";
+import { SCHEME } from "@shared/urls";
+import { isClipPath } from "./config";
+import { FFMPEG } from "./ffmpeg";
+import { VIDEO_MIME } from "./library";
+import { thumbPath } from "./thumbs";
 
 // Serves the URLs described in shared/urls.ts.
 
-const CORS = { 'Access-Control-Allow-Origin': '*' };
+const CORS = { "Access-Control-Allow-Origin": "*" };
 
 /** Open file streams per clip, so they can be released before the file is moved. */
 const openStreams = new Map<string, Set<Readable>>();
@@ -38,7 +38,7 @@ function toWeb(src: Readable, onDone: () => void): ReadableStream<Uint8Array> {
   };
   return new ReadableStream<Uint8Array>({
     start(controller) {
-      src.on('data', (chunk: Buffer) => {
+      src.on("data", (chunk: Buffer) => {
         if (done) return;
         try {
           controller.enqueue(chunk);
@@ -48,7 +48,7 @@ function toWeb(src: Readable, onDone: () => void): ReadableStream<Uint8Array> {
           src.destroy();
         }
       });
-      src.on('end', () => {
+      src.on("end", () => {
         if (!done) {
           try {
             controller.close();
@@ -58,7 +58,7 @@ function toWeb(src: Readable, onDone: () => void): ReadableStream<Uint8Array> {
         }
         finish();
       });
-      src.on('error', (e) => {
+      src.on("error", (e) => {
         if (!done) {
           try {
             controller.error(e);
@@ -68,7 +68,7 @@ function toWeb(src: Readable, onDone: () => void): ReadableStream<Uint8Array> {
         }
         finish();
       });
-      src.on('close', finish);
+      src.on("close", finish);
     },
     pull() {
       src.resume();
@@ -82,8 +82,8 @@ function toWeb(src: Readable, onDone: () => void): ReadableStream<Uint8Array> {
 
 async function serveMedia(req: Request, file: string): Promise<Response> {
   const { size } = await fs.stat(file);
-  const type = VIDEO_MIME[path.extname(file).toLowerCase()] ?? 'application/octet-stream';
-  const range = /bytes=(\d*)-(\d*)/.exec(req.headers.get('range') ?? '');
+  const type = VIDEO_MIME[path.extname(file).toLowerCase()] ?? "application/octet-stream";
+  const range = /bytes=(\d*)-(\d*)/.exec(req.headers.get("range") ?? "");
   let start = 0;
   let end = size - 1;
   if (range) {
@@ -94,7 +94,7 @@ async function serveMedia(req: Request, file: string): Promise<Response> {
       start = Math.max(0, size - Number(range[2]));
     }
     if (start > end || start >= size) {
-      return new Response(null, { status: 416, headers: { ...CORS, 'Content-Range': `bytes */${size}` } });
+      return new Response(null, { status: 416, headers: { ...CORS, "Content-Range": `bytes */${size}` } });
     }
   }
   const stream = createReadStream(file, { start, end, highWaterMark: 1 << 20 });
@@ -106,10 +106,10 @@ async function serveMedia(req: Request, file: string): Promise<Response> {
     status: range ? 206 : 200,
     headers: {
       ...CORS,
-      'Content-Type': type,
-      'Accept-Ranges': 'bytes',
-      'Content-Length': String(end - start + 1),
-      ...(range ? { 'Content-Range': `bytes ${start}-${end}/${size}` } : {}),
+      "Content-Type": type,
+      "Accept-Ranges": "bytes",
+      "Content-Length": String(end - start + 1),
+      ...(range ? { "Content-Range": `bytes ${start}-${end}/${size}` } : {}),
     },
   });
 }
@@ -117,13 +117,13 @@ async function serveMedia(req: Request, file: string): Promise<Response> {
 function servePcm(file: string, track: number, channels: number): Response {
   const child = spawn(FFMPEG, pcmArgs(file, track, channels), {
     windowsHide: true,
-    stdio: ['ignore', 'pipe', 'ignore'],
+    stdio: ["ignore", "pipe", "ignore"],
   });
-  child.on('error', () => {});
+  child.on("error", () => {});
   const body = toWeb(child.stdout, () => {
     if (child.exitCode === null) child.kill();
   });
-  return new Response(body, { headers: { ...CORS, 'Content-Type': 'application/octet-stream' } });
+  return new Response(body, { headers: { ...CORS, "Content-Type": "application/octet-stream" } });
 }
 
 async function serveThumb(name: string): Promise<Response> {
@@ -131,7 +131,7 @@ async function serveThumb(name: string): Promise<Response> {
   if (!file) return new Response(null, { status: 404 });
   const data = await fs.readFile(file);
   return new Response(new Uint8Array(data), {
-    headers: { ...CORS, 'Content-Type': 'image/jpeg', 'Cache-Control': 'max-age=31536000, immutable' },
+    headers: { ...CORS, "Content-Type": "image/jpeg", "Cache-Control": "max-age=31536000, immutable" },
   });
 }
 
@@ -148,14 +148,14 @@ export function installProtocol(): void {
   protocol.handle(SCHEME, async (req) => {
     try {
       const url = new URL(req.url);
-      if (url.hostname === 'thumb') return await serveThumb(url.pathname.slice(1));
+      if (url.hostname === "thumb") return await serveThumb(url.pathname.slice(1));
 
-      const file = url.searchParams.get('p');
+      const file = url.searchParams.get("p");
       if (!isClipPath(file)) return new Response(null, { status: 403 });
-      if (url.hostname === 'media') return await serveMedia(req, file);
-      if (url.hostname === 'pcm') {
-        const track = Number(url.searchParams.get('t')) || 0;
-        const channels = Number(url.searchParams.get('c')) || 2;
+      if (url.hostname === "media") return await serveMedia(req, file);
+      if (url.hostname === "pcm") {
+        const track = Number(url.searchParams.get("t")) || 0;
+        const channels = Number(url.searchParams.get("c")) || 2;
         return servePcm(file, track, channels);
       }
       return new Response(null, { status: 404 });

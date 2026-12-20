@@ -1,6 +1,6 @@
-import { dbToGain, SAMPLE_RATE } from '@shared/mix';
-import type { TrackSetting } from '@shared/types';
-import { workletSource, type FromWorklet, type ToWorklet } from './mixerWorklet';
+import { dbToGain, SAMPLE_RATE } from "@shared/mix";
+import type { TrackSetting } from "@shared/types";
+import { workletSource, type FromWorklet, type ToWorklet } from "./mixerWorklet";
 
 /** Waveform resolution: peak buckets across the whole clip, per track. */
 export const PEAK_BUCKETS = 2400;
@@ -32,11 +32,11 @@ export class Mixer {
   }
 
   private static async start(): Promise<Mixer> {
-    const ctx = new AudioContext({ sampleRate: SAMPLE_RATE, latencyHint: 'interactive' });
-    const url = URL.createObjectURL(new Blob([workletSource], { type: 'text/javascript' }));
+    const ctx = new AudioContext({ sampleRate: SAMPLE_RATE, latencyHint: "interactive" });
+    const url = URL.createObjectURL(new Blob([workletSource], { type: "text/javascript" }));
     try {
       await ctx.audioWorklet.addModule(url);
-      const node = new AudioWorkletNode(ctx, 'clippet-mixer', {
+      const node = new AudioWorkletNode(ctx, "clippet-mixer", {
         numberOfInputs: 0,
         numberOfOutputs: 1,
         outputChannelCount: [2],
@@ -104,7 +104,7 @@ export class Mixer {
     this.pos = 0;
     this.playing = false;
     this.post({
-      type: 'init',
+      type: "init",
       gen: this.gen,
       frames,
       gains: settings.map((s) => dbToGain(s.db)),
@@ -127,7 +127,7 @@ export class Mixer {
     this.playing = false;
     this.peaks = [];
     this.loaded = [];
-    this.post({ type: 'reset' });
+    this.post({ type: "reset" });
     void this.ctx.suspend();
   }
 
@@ -156,7 +156,7 @@ export class Mixer {
         if (l > peaks[2 * b]) peaks[2 * b] = l;
         if (r > peaks[2 * b + 1]) peaks[2 * b + 1] = r;
       }
-      this.post({ type: 'chunk', gen, track, frame, length: frames * 2, buffer: block.buffer }, [block.buffer]);
+      this.post({ type: "chunk", gen, track, frame, length: frames * 2, buffer: block.buffer }, [block.buffer]);
       frame += frames;
       fill = 0;
       block = new Uint8Array(BLOCK_BYTES);
@@ -186,7 +186,7 @@ export class Mixer {
   }
 
   setTrack(track: number, s: TrackSetting): void {
-    this.post({ type: 'params', track, gain: dbToGain(s.db), mono: s.mono ? 1 : 0 });
+    this.post({ type: "params", track, gain: dbToGain(s.db), mono: s.mono ? 1 : 0 });
   }
 
   /** How far ahead of the speakers the worklet's clock runs. */
@@ -199,18 +199,18 @@ export class Mixer {
     this.playing = true;
     this.pos = Math.round(time * SAMPLE_RATE);
     this.posTime = this.ctx.currentTime;
-    this.post({ type: 'play', seq: ++this.seq, frame: this.pos });
+    this.post({ type: "play", seq: ++this.seq, frame: this.pos });
   }
 
   seek(time: number): void {
     this.pos = Math.round(time * SAMPLE_RATE);
     this.posTime = this.ctx.currentTime;
-    this.post({ type: 'seek', seq: ++this.seq, frame: this.pos });
+    this.post({ type: "seek", seq: ++this.seq, frame: this.pos });
   }
 
   pause(): void {
     this.playing = false;
-    this.post({ type: 'pause', seq: ++this.seq });
+    this.post({ type: "pause", seq: ++this.seq });
   }
 
   /** Clip time, in seconds, that is coming out of the speakers right now. */

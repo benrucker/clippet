@@ -1,4 +1,4 @@
-import type { Trim } from '@shared/types';
+import type { Trim } from "@shared/types";
 
 // The rules of the selection: the part of a clip between the in and out points.
 

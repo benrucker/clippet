@@ -11,9 +11,7 @@
     "noUnusedParameters": true,
     "skipLibCheck": true,
     "paths": {
-      "@shared/*": [
-        "./src/shared/*"
-      ]
+      "@shared/*": ["./src/shared/*"]
     }
   }
 }

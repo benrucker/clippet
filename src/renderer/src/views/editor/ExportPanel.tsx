@@ -1,7 +1,7 @@
-import type { JSX } from 'react';
-import { MAX_NAME_LENGTH } from '@shared/fileName';
-import { Sheet } from '../../components/Sheet';
-import type { Export } from './useExport';
+import type { JSX } from "react";
+import { MAX_NAME_LENGTH } from "@shared/fileName";
+import { Sheet } from "../../components/Sheet";
+import type { Export } from "./useExport";
 
 /** The name field and Export button beside the mixer. */
 export function ExportPanel({ exporter }: { exporter: Export }): JSX.Element {
@@ -9,7 +9,7 @@ export function ExportPanel({ exporter }: { exporter: Export }): JSX.Element {
   return (
     <section className="export">
       <label htmlFor="export-name">Export as</label>
-      <div className={`field${nameProblem ? ' is-invalid' : ''}`}>
+      <div className={`field${nameProblem ? " is-invalid" : ""}`}>
         <input
           id="export-name"
           value={name}
@@ -18,8 +18,8 @@ export function ExportPanel({ exporter }: { exporter: Export }): JSX.Element {
           maxLength={MAX_NAME_LENGTH}
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') void run();
-            if (e.key === 'Escape') e.currentTarget.blur();
+            if (e.key === "Enter") void run();
+            if (e.key === "Escape") e.currentTarget.blur();
           }}
         />
         <span>.mp4</span>
@@ -29,8 +29,8 @@ export function ExportPanel({ exporter }: { exporter: Export }): JSX.Element {
         Export
       </button>
       <p className="export-note">
-        {encoder && <span className={`enc${encoder.gpu ? ' is-gpu' : ''}`}>{encoder.gpu ? 'GPU' : 'CPU'}</span>}
-        {encoder ? `${encoder.label} · ` : ''}original moves to <b>archived</b>
+        {encoder && <span className={`enc${encoder.gpu ? " is-gpu" : ""}`}>{encoder.gpu ? "GPU" : "CPU"}</span>}
+        {encoder ? `${encoder.label} · ` : ""}original moves to <b>archived</b>
       </p>
     </section>
   );
@@ -43,7 +43,7 @@ export function RenderOverlay({ exporter, seed }: { exporter: Export; seed: stri
   return (
     <div className="render" role="dialog" aria-label="Rendering">
       <Sheet seed={`render:${seed}`} tear={{ top: 6, bottom: 8, left: 4, right: 4 }} className="render-sheet">
-        <p className="kicker">Rendering · {progress.encoder || 'starting'}</p>
+        <p className="kicker">Rendering · {progress.encoder || "starting"}</p>
         <p className="render-pct">
           {Math.round(progress.fraction * 100)}
           <small>%</small>

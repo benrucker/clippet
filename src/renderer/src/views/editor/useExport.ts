@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
-import { errorMessage } from '@shared/errors';
-import { INVALID_NAME_CHARS } from '@shared/fileName';
-import type { ClipInfo, EncoderInfo, ExportProgress, ExportResult, TrackSetting, Trim } from '@shared/types';
-import { api } from '../../lib/api';
-import { baseName } from '../../lib/format';
+import { useEffect, useState } from "react";
+import { errorMessage } from "@shared/errors";
+import { INVALID_NAME_CHARS } from "@shared/fileName";
+import type { ClipInfo, EncoderInfo, ExportProgress, ExportResult, TrackSetting, Trim } from "@shared/types";
+import { api } from "../../lib/api";
+import { baseName } from "../../lib/format";
 
 interface Options {
   clipPath: string;
@@ -11,14 +11,14 @@ interface Options {
   trim: Trim;
   settings: TrackSetting[];
   /** Runs just before the render starts. */
-  onStart(): void;
-  onExported(result: ExportResult & { ok: true }): void | Promise<void>;
+  onStart: () => void;
+  onExported: (result: ExportResult & { ok: true }) => void | Promise<void>;
 }
 
 export interface Export {
   /** The name as typed. */
   name: string;
-  setName(name: string): void;
+  setName: (name: string) => void;
   /** The name the file will get, without its extension. */
   fileName: string;
   /** Why the export cannot start with this name, if it cannot. */
@@ -31,8 +31,8 @@ export interface Export {
   error: string | null;
   /** The clip is loaded and the name is usable. */
   canSubmit: boolean;
-  run(): Promise<void>;
-  cancel(): void;
+  run: () => Promise<void>;
+  cancel: () => void;
 }
 
 /** Naming and rendering the export of one clip. */
@@ -52,7 +52,7 @@ export function useExport({ clipPath, info, trim, settings, onStart, onExported 
 
   const fileName = name.trim();
   const nameProblem = !fileName
-    ? 'Give the export a name.'
+    ? "Give the export a name."
     : INVALID_NAME_CHARS.test(fileName)
       ? 'A file name can’t contain < > : " / \\ | ? *'
       : null;
@@ -62,7 +62,7 @@ export function useExport({ clipPath, info, trim, settings, onStart, onExported 
     if (!info || nameProblem || progress) return;
     onStart();
     setError(null);
-    setProgress({ fraction: 0, encoder: encoder?.label ?? '' });
+    setProgress({ fraction: 0, encoder: encoder?.label ?? "" });
     const off = api.onExportProgress((p) => setProgress(p));
     let result: ExportResult;
     try {

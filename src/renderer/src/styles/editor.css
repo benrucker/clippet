@@ -54,7 +54,9 @@
   color: var(--fiber);
   border: 1.5px solid var(--ink);
   box-shadow: 3px 3px 0 var(--ink);
-  transition: transform 0.1s var(--ease), box-shadow 0.1s var(--ease);
+  transition:
+    transform 0.1s var(--ease),
+    box-shadow 0.1s var(--ease);
 }
 .play:hover:not(:disabled) {
   transform: translate(-1px, -1px);
@@ -187,7 +189,7 @@
   transition: background-color 0.12s;
 }
 .tl-handle::before {
-  content: '';
+  content: "";
   position: absolute;
   left: 50%;
   top: 50%;
@@ -199,7 +201,7 @@
 }
 /* A wider, invisible grab area. */
 .tl-handle::after {
-  content: '';
+  content: "";
   position: absolute;
   inset: 0 -6px -18px;
 }
@@ -239,7 +241,7 @@
   will-change: transform;
 }
 .tl-playhead::before {
-  content: '';
+  content: "";
   position: absolute;
   top: 0;
   left: -5px;
@@ -419,7 +421,7 @@
 }
 /* The unity mark, level with "0" on the scale. */
 .fader-slot::before {
-  content: '';
+  content: "";
   position: absolute;
   top: calc(100% - var(--unity));
   left: -9px;
@@ -439,7 +441,7 @@
   box-shadow: 2px 2px 0 var(--ink);
 }
 .fader-cap::after {
-  content: '';
+  content: "";
   position: absolute;
   left: 3px;
   right: 3px;
@@ -504,10 +506,14 @@
   text-transform: uppercase;
   border: 1.5px solid var(--ink);
   background: transparent;
-  transition: background-color 0.1s, color 0.1s, box-shadow 0.1s, transform 0.1s;
+  transition:
+    background-color 0.1s,
+    color 0.1s,
+    box-shadow 0.1s,
+    transform 0.1s;
   box-shadow: 2px 2px 0 var(--ink);
 }
-.mono[aria-pressed='true'] {
+.mono[aria-pressed="true"] {
   background: var(--ink);
   color: var(--paper-hi);
   box-shadow: none;

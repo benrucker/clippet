@@ -1,4 +1,4 @@
-import { MAX_DB, MIN_DB } from '@shared/mix';
+import { MAX_DB, MIN_DB } from "@shared/mix";
 
 // Fader travel (0 = bottom, 1 = top) to dB, piecewise linear like a console
 // fader: most of the throw is spent where it matters, around unity.
@@ -42,9 +42,9 @@ export function ampToPos(amp: number): number {
 }
 
 export function formatDb(db: number): string {
-  if (db <= MIN_DB) return '−∞';
+  if (db <= MIN_DB) return "−∞";
   const v = Math.abs(db) < 0.05 ? 0 : db;
-  return `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(1)}`;
+  return `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(1)}`;
 }
 
 export const FADER_TICKS = [12, 6, 0, -6, -15, -30, -48];

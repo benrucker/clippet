@@ -1,14 +1,14 @@
-import { app } from 'electron';
-import fs from 'node:fs';
-import path from 'node:path';
+import fs from "node:fs";
+import path from "node:path";
+import { app } from "electron";
 
-export const userFile = (name: string): string => path.join(app.getPath('userData'), name);
+export const userFile = (name: string): string => path.join(app.getPath("userData"), name);
 
 export interface JsonWriter {
   /** Save shortly; a burst of changes settles into one write. */
-  schedule(): void;
+  schedule: () => void;
   /** Write a scheduled save now. Does nothing when none is waiting. */
-  flush(): void;
+  flush: () => void;
 }
 
 /**
@@ -25,7 +25,7 @@ export function jsonWriter(name: string, serialize: () => string): JsonWriter {
     timer = null;
     try {
       const file = userFile(name);
-      const tmp = file + '.tmp';
+      const tmp = file + ".tmp";
       fs.writeFileSync(tmp, serialize());
       fs.renameSync(tmp, file);
     } catch (e) {

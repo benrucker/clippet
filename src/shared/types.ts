@@ -60,9 +60,9 @@ export interface TrackSetting {
 export const DEFAULT_TRACK: Readonly<TrackSetting> = { db: 0, mono: false };
 
 export type Route =
-  | { name: 'games' }
-  | { name: 'clips'; game: string }
-  | { name: 'editor'; game: string; clip: string };
+  | { name: "games" }
+  | { name: "clips"; game: string }
+  | { name: "editor"; game: string; clip: string };
 
 export interface WindowBounds {
   width: number;
@@ -86,9 +86,9 @@ export interface Config {
 }
 
 /** The part of the config the renderer may change. The rest belongs to the main process. */
-export type RendererConfig = Pick<Config, 'route' | 'tracks' | 'monoChoice'>;
+export type RendererConfig = Pick<Config, "route" | "tracks" | "monoChoice">;
 
-export type MicState = 'ok' | 'silent' | 'none';
+export type MicState = "ok" | "silent" | "none";
 
 export interface ThumbResult {
   url: string | null;
@@ -98,7 +98,7 @@ export interface ThumbResult {
 }
 
 /** What a clip gets when its thumbnail could not be made. */
-export const NO_THUMB: Readonly<ThumbResult> = { url: null, duration: 0, mic: 'none' };
+export const NO_THUMB: Readonly<ThumbResult> = { url: null, duration: 0, mic: "none" };
 
 export interface ExportRequest {
   path: string;
@@ -115,9 +115,7 @@ export interface ExportProgress {
   encoder: string;
 }
 
-export type ExportResult =
-  | { ok: true; outputPath: string }
-  | { ok: false; cancelled: boolean; error: string };
+export type ExportResult = { ok: true; outputPath: string } | { ok: false; cancelled: boolean; error: string };
 
 export interface EncoderInfo {
   label: string;
@@ -126,16 +124,16 @@ export interface EncoderInfo {
 
 export interface ClippetApi {
   initialConfig: Config;
-  setConfig(patch: Partial<RendererConfig>): void;
-  chooseClipsDir(): Promise<string | null>;
-  scan(): Promise<Library | null>;
-  thumb(path: string): Promise<ThumbResult>;
-  probe(path: string): Promise<ProbeResult>;
+  setConfig: (patch: Partial<RendererConfig>) => void;
+  chooseClipsDir: () => Promise<string | null>;
+  scan: () => Promise<Library | null>;
+  thumb: (path: string) => Promise<ThumbResult>;
+  probe: (path: string) => Promise<ProbeResult>;
   /** Remembers a clip's selection. `null` forgets it (the whole clip is selected). */
-  setTrim(path: string, trim: Trim | null): void;
-  encoder(): Promise<EncoderInfo>;
-  exportClip(req: ExportRequest): Promise<ExportResult>;
-  cancelExport(): void;
-  onExportProgress(cb: (p: ExportProgress) => void): () => void;
-  showInFolder(path: string): void;
+  setTrim: (path: string, trim: Trim | null) => void;
+  encoder: () => Promise<EncoderInfo>;
+  exportClip: (req: ExportRequest) => Promise<ExportResult>;
+  cancelExport: () => void;
+  onExportProgress: (cb: (p: ExportProgress) => void) => () => void;
+  showInFolder: (path: string) => void;
 }

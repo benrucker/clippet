@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
-import { NO_THUMB, type Clip, type ThumbResult } from '@shared/types';
-import { api } from './api';
+import { useEffect, useRef, useState, type RefObject } from "react";
+import { NO_THUMB, type Clip, type ThumbResult } from "@shared/types";
+import { api } from "./api";
 
 // Thumbnails are requested only once a card nears the viewport, then remembered
 // for the session so returning to a grid paints instantly.
@@ -42,7 +42,7 @@ const observer = new IntersectionObserver(
       observer.unobserve(e.target);
     }
   },
-  { rootMargin: '500px 0px' },
+  { rootMargin: "500px 0px" },
 );
 
 /**
@@ -50,7 +50,7 @@ const observer = new IntersectionObserver(
  * until that element nears the viewport; without one it goes out straight away.
  */
 function useThumbResult(clip: Clip | undefined, target: RefObject<Element | null> | null): ThumbResult | undefined {
-  const key = clip ? keyOf(clip) : '';
+  const key = clip ? keyOf(clip) : "";
   const [state, setState] = useState<{ key: string; thumb: ThumbResult | undefined }>(() => ({
     key,
     thumb: cache.get(key),
@@ -68,8 +68,8 @@ function useThumbResult(clip: Clip | undefined, target: RefObject<Element | null
     }
     let live = true;
     const request = (): void => {
-      void load(clip).then((thumb) => {
-        if (live) setState({ key, thumb });
+      void load(clip).then((loaded) => {
+        if (live) setState({ key, thumb: loaded });
       });
     };
     if (!target) {
@@ -88,6 +88,7 @@ function useThumbResult(clip: Clip | undefined, target: RefObject<Element | null
       observer.unobserve(el);
     };
     // `key` captures everything about the clip that matters here, and `target` is a ref.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
   return thumb;

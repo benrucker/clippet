@@ -1,4 +1,4 @@
-import { INK, RED } from '@shared/palette';
+import { INK, RED } from "@shared/palette";
 
 // Halftone screens generated once at startup as SVG data URIs. They are plain
 // background images afterwards: no blend modes or filters at paint time.
@@ -11,7 +11,7 @@ const svg = (w: number, h: number, body: string): string =>
 /** A horizontally tileable strip of dots that shrink to nothing from top to bottom. */
 function fade(color: string, cell: number, rows: number, cols: number): string {
   const rowH = cell * 0.866;
-  let dots = '';
+  let dots = "";
   for (let j = 0; j < rows; j++) {
     const r = cell * 0.56 * Math.pow(1 - j / rows, 1.15);
     if (r < 0.25) continue;
@@ -27,7 +27,7 @@ function fade(color: string, cell: number, rows: number, cols: number): string {
 /** A round burst: dots at a 45° screen angle, largest at the centre. */
 function burst(color: string, size: number, cell: number): string {
   const c = size / 2;
-  let dots = '';
+  let dots = "";
   const n = Math.ceil(size / cell) + 2;
   for (let u = -n; u <= n; u++) {
     for (let v = -n; v <= n; v++) {
@@ -54,7 +54,7 @@ const GRAIN = svg(
 
 export function installHalftones(): void {
   const s = document.documentElement.style;
-  s.setProperty('--ht-fade-ink', fade(INK, 7, 9, 12));
-  s.setProperty('--ht-burst-red', burst(RED, 360, 9));
-  s.setProperty('--grain', GRAIN);
+  s.setProperty("--ht-fade-ink", fade(INK, 7, 9, 12));
+  s.setProperty("--ht-burst-red", burst(RED, 360, 9));
+  s.setProperty("--grain", GRAIN);
 }

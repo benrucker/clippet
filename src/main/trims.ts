@@ -1,7 +1,7 @@
-import fs from 'node:fs';
-import type { Trim } from '@shared/types';
-import { jsonWriter, userFile } from './jsonFile';
-import { isInside } from './library';
+import fs from "node:fs";
+import type { Trim } from "@shared/types";
+import { jsonWriter, userFile } from "./jsonFile";
+import { isInside } from "./library";
 
 // The in and out points of clips that have been trimmed but not exported yet.
 // Each entry remembers the file's mtime and size, so a different file that
@@ -14,7 +14,7 @@ interface Entry {
   z: number;
 }
 
-const FILE = 'trims.json';
+const FILE = "trims.json";
 
 let trims: Record<string, Entry> | null = null;
 const writer = jsonWriter(FILE, () => JSON.stringify(trims));
@@ -24,8 +24,8 @@ export const flushTrims = writer.flush;
 function load(): Record<string, Entry> {
   if (trims) return trims;
   try {
-    const raw: unknown = JSON.parse(fs.readFileSync(userFile(FILE), 'utf-8'));
-    trims = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, Entry>) : {};
+    const raw: unknown = JSON.parse(fs.readFileSync(userFile(FILE), "utf-8"));
+    trims = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, Entry>) : {};
   } catch {
     trims = {};
   }
@@ -36,12 +36,12 @@ function load(): Record<string, Entry> {
  * What is at `clip` now: the file's stamp, `null` when nothing is there, or
  * `undefined` when that could not be found out, as with a drive that is busy.
  */
-async function stamp(clip: string): Promise<Pick<Entry, 'm' | 'z'> | null | undefined> {
+async function stamp(clip: string): Promise<Pick<Entry, "m" | "z"> | null | undefined> {
   try {
     const st = await fs.promises.stat(clip);
     return { m: st.mtimeMs, z: st.size };
   } catch (e) {
-    return (e as NodeJS.ErrnoException).code === 'ENOENT' ? null : undefined;
+    return (e as NodeJS.ErrnoException).code === "ENOENT" ? null : undefined;
   }
 }
 

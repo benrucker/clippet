@@ -1,8 +1,8 @@
-import { DEFAULT_TRACK, type AudioTrackInfo, type RendererConfig, type TrackSetting } from '@shared/types';
+import { DEFAULT_TRACK, type AudioTrackInfo, type RendererConfig, type TrackSetting } from "@shared/types";
 
 // Mixer settings are remembered per track position and shared by every clip.
 
-export type TrackPrefs = Pick<RendererConfig, 'tracks' | 'monoChoice'>;
+export type TrackPrefs = Pick<RendererConfig, "tracks" | "monoChoice">;
 
 /** What each of a clip's tracks starts at, given what is remembered. */
 export function resolveTrackSettings(audio: AudioTrackInfo[], prefs: TrackPrefs): TrackSetting[] {

@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject, type SyntheticEvent } from 'react';
-import type { Trim } from '@shared/types';
-import type { Mixer } from '../../lib/mixer';
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject, type SyntheticEvent } from "react";
+import type { Trim } from "@shared/types";
+import type { Mixer } from "../../lib/mixer";
 
 interface Options {
   video: RefObject<HTMLVideoElement | null>;
@@ -10,9 +10,9 @@ interface Options {
   /** Playback cannot start while this is true. */
   busy: RefObject<boolean>;
   /** The playhead moved. Called from the animation loop, so it must not go through React state. */
-  onTime(time: number): void;
+  onTime: (time: number) => void;
   /** Called once per animation frame, after the transport has been brought up to date. */
-  onFrame(dt: number, now: number): void;
+  onFrame: (dt: number, now: number) => void;
 }
 
 type VideoEvent = SyntheticEvent<HTMLVideoElement>;
@@ -21,20 +21,20 @@ export interface Transport {
   playing: boolean;
   /** Where the playhead is, in seconds. */
   time: RefObject<number>;
-  seekTo(time: number): void;
-  pause(): void;
-  toggle(): void;
+  seekTo: (time: number) => void;
+  pause: () => void;
+  toggle: () => void;
   /** Hold playback while the playhead is dragged, and pick it up again afterwards. */
-  scrubStart(): void;
-  scrubEnd(): void;
+  scrubStart: () => void;
+  scrubEnd: () => void;
   /** Spread onto the <video>: keeps the transport and the mixer in step with the element. */
   videoEvents: {
-    onPlay(): void;
-    onPause(): void;
-    onEnded(): void;
-    onWaiting(): void;
-    onPlaying(e: VideoEvent): void;
-    onSeeked(e: VideoEvent): void;
+    onPlay: () => void;
+    onPause: () => void;
+    onEnded: () => void;
+    onWaiting: () => void;
+    onPlaying: (e: VideoEvent) => void;
+    onSeeked: (e: VideoEvent) => void;
   };
 }
 

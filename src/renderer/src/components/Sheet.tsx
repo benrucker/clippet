@@ -1,5 +1,5 @@
-import type { JSX, ReactNode } from 'react';
-import { torn, type Tear } from '../lib/torn';
+import type { JSX, ReactNode } from "react";
+import { torn, type Tear } from "../lib/torn";
 
 interface Props {
   /** Picks the rip: the same seed always tears the same way. */

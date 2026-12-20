@@ -1,21 +1,21 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, screen, shell } from 'electron';
-import path from 'node:path';
-import { errorMessage } from '@shared/errors';
-import { IPC } from '@shared/ipc';
-import { INK, PAPER } from '@shared/palette';
-import type { ExportRequest, Library, ProbeResult, RendererConfig, Trim } from '@shared/types';
-import { flushConfig, getConfig, isClipPath, loadConfig, updateConfig } from './config';
-import { bestEncoder, detectEncoders } from './encoders';
-import { cancelExport, exportClip } from './exporter';
-import { scanLibrary } from './library';
-import { probe } from './probe';
-import { installProtocol, registerScheme } from './protocol';
-import { ensureThumb } from './thumbs';
-import { flushTrims, forgetTrim, getTrim, pruneTrims, setTrim } from './trims';
+import path from "node:path";
+import { app, BrowserWindow, dialog, ipcMain, Menu, screen, shell } from "electron";
+import { errorMessage } from "@shared/errors";
+import { IPC } from "@shared/ipc";
+import { INK, PAPER } from "@shared/palette";
+import type { ExportRequest, Library, ProbeResult, RendererConfig } from "@shared/types";
+import { flushConfig, getConfig, isClipPath, loadConfig, updateConfig } from "./config";
+import { bestEncoder, detectEncoders } from "./encoders";
+import { cancelExport, exportClip } from "./exporter";
+import { scanLibrary } from "./library";
+import { probe } from "./probe";
+import { installProtocol, registerScheme } from "./protocol";
+import { ensureThumb } from "./thumbs";
+import { flushTrims, forgetTrim, getTrim, pruneTrims, setTrim } from "./trims";
 
 registerScheme();
 // The mixer's AudioContext should run without waiting for a click.
-app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
 
 let win: BrowserWindow | null = null;
 /** A scan kicked off before the window exists, so the first paint has data sooner. */
@@ -59,11 +59,11 @@ function createWindow(): void {
     minHeight: 640,
     show: false,
     backgroundColor: PAPER,
-    title: 'clippet',
-    titleBarStyle: 'hidden',
+    title: "clippet",
+    titleBarStyle: "hidden",
     titleBarOverlay: { color: PAPER, symbolColor: INK, height: 40 },
     webPreferences: {
-      preload: path.join(__dirname, '../preload/index.js'),
+      preload: path.join(__dirname, "../preload/index.js"),
       sandbox: true,
       contextIsolation: true,
       nodeIntegration: false,
@@ -72,23 +72,23 @@ function createWindow(): void {
   });
   if (getConfig().window?.maximized) win.maximize();
 
-  win.once('ready-to-show', () => win?.show());
-  win.on('close', saveBounds);
-  win.on('closed', () => {
+  win.once("ready-to-show", () => win?.show());
+  win.on("close", saveBounds);
+  win.on("closed", () => {
     win = null;
   });
 
-  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  win.webContents.on('will-navigate', (e) => e.preventDefault());
+  win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  win.webContents.on("will-navigate", (e) => e.preventDefault());
   if (!app.isPackaged) {
-    win.webContents.on('before-input-event', (_e, input) => {
-      if (input.type === 'keyDown' && input.key === 'F12') win?.webContents.toggleDevTools();
+    win.webContents.on("before-input-event", (_e, input) => {
+      if (input.type === "keyDown" && input.key === "F12") win?.webContents.toggleDevTools();
     });
   }
 
   const devUrl = process.env.ELECTRON_RENDERER_URL;
   if (devUrl) void win.loadURL(devUrl);
-  else void win.loadFile(path.join(__dirname, '../renderer/index.html'));
+  else void win.loadFile(path.join(__dirname, "../renderer/index.html"));
 }
 
 function registerIpc(): void {
@@ -108,12 +108,12 @@ function registerIpc(): void {
   ipcMain.handle(IPC.clipsDirChoose, async () => {
     if (!win) return null;
     const r = await dialog.showOpenDialog(win, {
-      title: 'Choose your clips folder',
-      defaultPath: getConfig().clipsDir ?? app.getPath('videos'),
-      properties: ['openDirectory'],
+      title: "Choose your clips folder",
+      defaultPath: getConfig().clipsDir ?? app.getPath("videos"),
+      properties: ["openDirectory"],
     });
     if (r.canceled || !r.filePaths[0]) return null;
-    updateConfig({ clipsDir: r.filePaths[0], route: { name: 'games' } });
+    updateConfig({ clipsDir: r.filePaths[0], route: { name: "games" } });
     warmScan = null;
     return r.filePaths[0];
   });
@@ -125,7 +125,7 @@ function registerIpc(): void {
   });
 
   const requireClip = (file: unknown): string => {
-    if (!isClipPath(file)) throw new Error('That file is outside the clips folder');
+    if (!isClipPath(file)) throw new Error("That file is outside the clips folder");
     return file;
   };
 
@@ -141,9 +141,9 @@ function registerIpc(): void {
     }
   });
 
-  ipcMain.on(IPC.trimSet, (_e, file: unknown, trim: Trim | null) => {
+  ipcMain.on(IPC.trimSet, (_e, file: unknown, trim: { start: unknown; end: unknown } | null) => {
     if (!isClipPath(file)) return;
-    void setTrim(file, trim && typeof trim === 'object' ? { start: Number(trim.start), end: Number(trim.end) } : null);
+    void setTrim(file, trim && typeof trim === "object" ? { start: Number(trim.start), end: Number(trim.end) } : null);
   });
 
   ipcMain.handle(IPC.encoderGet, () => bestEncoder());
@@ -168,7 +168,7 @@ function registerIpc(): void {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on('second-instance', () => {
+  app.on("second-instance", () => {
     if (!win) return;
     if (win.isMinimized()) win.restore();
     win.focus();
@@ -186,10 +186,10 @@ if (!app.requestSingleInstanceLock()) {
     setTimeout(() => void detectEncoders(), 2500);
   });
 
-  app.on('before-quit', () => {
+  app.on("before-quit", () => {
     cancelExport();
     flushConfig();
     flushTrims();
   });
-  app.on('window-all-closed', () => app.quit());
+  app.on("window-all-closed", () => app.quit());
 }

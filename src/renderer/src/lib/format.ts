@@ -3,7 +3,7 @@ export function clock(t: number): string {
   // Rounded before it is split, so 59.999 reads 1:00.00 and not 0:60.00.
   const cs = Math.round(Math.max(0, t) * 100);
   const m = Math.floor(cs / 6000);
-  return `${m}:${((cs % 6000) / 100).toFixed(2).padStart(5, '0')}`;
+  return `${m}:${((cs % 6000) / 100).toFixed(2).padStart(5, "0")}`;
 }
 
 /** 1:23, for badges and rulers. */
@@ -12,8 +12,8 @@ export function shortTime(t: number): string {
   const h = Math.floor(s / 3600);
   const m = Math.floor((s % 3600) / 60);
   const sec = s % 60;
-  const mm = h ? String(m).padStart(2, '0') : String(m);
-  return `${h ? h + ':' : ''}${mm}:${String(sec).padStart(2, '0')}`;
+  const mm = h ? String(m).padStart(2, "0") : String(m);
+  return `${h ? h + ":" : ""}${mm}:${String(sec).padStart(2, "0")}`;
 }
 
 export function fileSize(bytes: number): string {
@@ -22,9 +22,9 @@ export function fileSize(bytes: number): string {
 }
 
 const DAY = 86_400_000;
-const dateFmt = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-const sameYearFmt = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
-const timeFmt = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
+const dateFmt = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" });
+const sameYearFmt = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
+const timeFmt = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 
 export function relativeDate(ms: number, now = Date.now()): string {
   const d = new Date(ms);
@@ -37,11 +37,10 @@ export function relativeDate(ms: number, now = Date.now()): string {
   return dateFmt.format(d);
 }
 
-export const plural = (n: number, word: string): string =>
-  `${n.toLocaleString()} ${word}${n === 1 ? '' : 's'}`;
+export const plural = (n: number, word: string): string => `${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`;
 
 export function baseName(path: string): string {
-  const file = path.slice(Math.max(path.lastIndexOf('\\'), path.lastIndexOf('/')) + 1);
-  const dot = file.lastIndexOf('.');
+  const file = path.slice(Math.max(path.lastIndexOf("\\"), path.lastIndexOf("/")) + 1);
+  const dot = file.lastIndexOf(".");
   return dot > 0 ? file.slice(0, dot) : file;
 }

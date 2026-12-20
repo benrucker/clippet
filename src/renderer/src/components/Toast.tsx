@@ -1,5 +1,5 @@
-import { useEffect, type JSX } from 'react';
-import { torn } from '../lib/torn';
+import { useEffect, type JSX } from "react";
+import { torn } from "../lib/torn";
 
 export interface ToastData {
   id: number;

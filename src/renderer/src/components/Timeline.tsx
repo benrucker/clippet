@@ -8,17 +8,17 @@ import {
   type JSX,
   type PointerEvent as ReactPointerEvent,
   type RefObject,
-} from 'react';
-import { dbToGain } from '@shared/mix';
-import { INK } from '@shared/palette';
-import type { TrackSetting, Trim } from '@shared/types';
-import { shortTime } from '../lib/format';
-import { PEAK_BUCKETS, type Mixer } from '../lib/mixer';
-import { MIN_SELECTION } from '../lib/selection';
+} from "react";
+import { dbToGain } from "@shared/mix";
+import { INK } from "@shared/palette";
+import type { TrackSetting, Trim } from "@shared/types";
+import { shortTime } from "../lib/format";
+import { PEAK_BUCKETS, type Mixer } from "../lib/mixer";
+import { MIN_SELECTION } from "../lib/selection";
 
 export interface TimelineHandle {
-  setPlayhead(t: number): void;
-  redraw(): void;
+  setPlayhead: (t: number) => void;
+  redraw: () => void;
 }
 
 interface Props {
@@ -28,17 +28,17 @@ interface Props {
   settings: TrackSetting[];
   mixer: RefObject<Mixer | null>;
   disabled: boolean;
-  onScrubStart(): void;
-  onScrub(t: number): void;
-  onScrubEnd(): void;
-  onTrim(trim: Trim, moved: 'in' | 'out'): void;
+  onScrubStart: () => void;
+  onScrub: (t: number) => void;
+  onScrubEnd: () => void;
+  onTrim: (trim: Trim, moved: "in" | "out") => void;
 }
 
 /** Ruler spacings, in seconds. Whole seconds only, as that is all a label shows. */
 const STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800, 3600];
 const BAR = 3;
 
-type Drag = { kind: 'scrub' } | { kind: 'in' | 'out'; offset: number };
+type Drag = { kind: "scrub" } | { kind: "in" | "out"; offset: number };
 
 export const Timeline = forwardRef<TimelineHandle, Props>(function Timeline(props, ref): JSX.Element {
   const { duration, trim, trackNames, settings, disabled } = props;
@@ -62,7 +62,7 @@ export const Timeline = forwardRef<TimelineHandle, Props>(function Timeline(prop
   const draw = (): void => {
     const c = canvas.current;
     if (!c) return;
-    const { settings, mixer, trackNames: names } = latest.current;
+    const { settings: trackSettings, mixer, trackNames: names } = latest.current;
     const dpr = window.devicePixelRatio || 1;
     const w = c.clientWidth;
     const h = c.clientHeight;
@@ -70,7 +70,7 @@ export const Timeline = forwardRef<TimelineHandle, Props>(function Timeline(prop
       c.width = Math.round(w * dpr);
       c.height = Math.round(h * dpr);
     }
-    const g = c.getContext('2d');
+    const g = c.getContext("2d");
     if (!g || !w) return;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, w, h);
@@ -80,7 +80,7 @@ export const Timeline = forwardRef<TimelineHandle, Props>(function Timeline(prop
     for (let t = 0; t < names.length; t++) {
       const mid = laneH * (t + 0.5);
       const peaks = mixer.current?.peaks[t];
-      const s = settings[t];
+      const s = trackSettings[t];
       const gain = s ? dbToGain(s.db) : 1;
       const mono = s?.mono ?? false;
       const loadedTo = (mixer.current?.loaded[t] ?? 0) * w;
@@ -138,14 +138,14 @@ export const Timeline = forwardRef<TimelineHandle, Props>(function Timeline(prop
 
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>): void => {
     if (disabled || e.button !== 0 || !(duration > 0)) return;
-    const handle = (e.target as HTMLElement).closest<HTMLElement>('[data-handle]')?.dataset.handle;
+    const handle = (e.target as HTMLElement).closest<HTMLElement>("[data-handle]")?.dataset.handle;
     e.currentTarget.setPointerCapture(e.pointerId);
     e.preventDefault();
-    if (handle === 'in' || handle === 'out') {
-      const at = handle === 'in' ? latest.current.trim.start : latest.current.trim.end;
+    if (handle === "in" || handle === "out") {
+      const at = handle === "in" ? latest.current.trim.start : latest.current.trim.end;
       drag.current = { kind: handle, offset: timeAt(e.clientX) - at };
     } else {
-      drag.current = { kind: 'scrub' };
+      drag.current = { kind: "scrub" };
       latest.current.onScrubStart();
       latest.current.onScrub(timeAt(e.clientX));
     }
@@ -155,14 +155,14 @@ export const Timeline = forwardRef<TimelineHandle, Props>(function Timeline(prop
     const d = drag.current;
     if (!d) return;
     const p = latest.current;
-    if (d.kind === 'scrub') {
+    if (d.kind === "scrub") {
       p.onScrub(timeAt(e.clientX));
-    } else if (d.kind === 'in') {
+    } else if (d.kind === "in") {
       const s = Math.min(Math.max(0, timeAt(e.clientX) - d.offset), p.trim.end - MIN_SELECTION);
-      p.onTrim({ start: Math.max(0, s), end: p.trim.end }, 'in');
+      p.onTrim({ start: Math.max(0, s), end: p.trim.end }, "in");
     } else {
       const t = Math.max(Math.min(p.duration, timeAt(e.clientX) - d.offset), p.trim.start + MIN_SELECTION);
-      p.onTrim({ start: p.trim.start, end: Math.min(p.duration, t) }, 'out');
+      p.onTrim({ start: p.trim.start, end: Math.min(p.duration, t) }, "out");
     }
   };
 
@@ -171,7 +171,7 @@ export const Timeline = forwardRef<TimelineHandle, Props>(function Timeline(prop
     if (!d) return;
     drag.current = null;
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
-    if (d.kind === 'scrub') latest.current.onScrubEnd();
+    if (d.kind === "scrub") latest.current.onScrubEnd();
   };
 
   const ticks: number[] = [];
@@ -182,7 +182,7 @@ export const Timeline = forwardRef<TimelineHandle, Props>(function Timeline(prop
   const pct = (t: number): string => `${duration > 0 ? (t / duration) * 100 : 0}%`;
 
   return (
-    <div className={`tl${disabled ? ' is-disabled' : ''}`}>
+    <div className={`tl${disabled ? " is-disabled" : ""}`}>
       <div className="tl-ruler" aria-hidden>
         {ticks.map((t) => (
           <span key={t} style={{ left: pct(t) }}>

@@ -1,6 +1,6 @@
-import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
-import { IPC } from '@shared/ipc';
-import type { ClippetApi, Config, ExportProgress } from '@shared/types';
+import { contextBridge, ipcRenderer, type IpcRendererEvent } from "electron";
+import { IPC } from "@shared/ipc";
+import type { ClippetApi, Config, ExportProgress } from "@shared/types";
 
 const api: ClippetApi = {
   // Read synchronously so the very first render already knows where to go.
@@ -22,4 +22,4 @@ const api: ClippetApi = {
   showInFolder: (file) => ipcRenderer.send(IPC.clipShow, file),
 };
 
-contextBridge.exposeInMainWorld('clippet', api);
+contextBridge.exposeInMainWorld("clippet", api);

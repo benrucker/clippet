@@ -8,9 +8,9 @@
   --ink-3: #8d8472;
   --red: #e4412b;
   --tape: #e9cb62;
-  --display: 'Anton', 'Impact', sans-serif;
-  --mono: 'DM Mono', ui-monospace, 'Cascadia Mono', monospace;
-  --body: 'Archivo Variable', 'Segoe UI', system-ui, sans-serif;
+  --display: "Anton", "Impact", sans-serif;
+  --mono: "DM Mono", ui-monospace, "Cascadia Mono", monospace;
+  --body: "Archivo Variable", "Segoe UI", system-ui, sans-serif;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   /* The space a page keeps clear on its left and right. */
   --gutter: 36px;
@@ -122,7 +122,9 @@ button:disabled {
   background: var(--ink);
   color: var(--paper-hi);
   transform: rotate(-2deg);
-  transition: transform 0.25s var(--ease), background-color 0.15s;
+  transition:
+    transform 0.25s var(--ease),
+    background-color 0.15s;
 }
 .bar-logo:hover:not(:disabled) {
   transform: rotate(1deg);
@@ -207,7 +209,10 @@ button:disabled {
   background: var(--paper-hi);
   border: 1.5px solid var(--ink);
   box-shadow: 3px 3px 0 var(--ink);
-  transition: transform 0.12s var(--ease), box-shadow 0.12s var(--ease), background-color 0.12s;
+  transition:
+    transform 0.12s var(--ease),
+    box-shadow 0.12s var(--ease),
+    background-color 0.12s;
 }
 .btn:hover:not(:disabled) {
   transform: translate(-1px, -1px);
@@ -259,7 +264,9 @@ button:disabled {
   font: 11px/1 var(--mono);
   color: var(--ink-2);
   border: 1.5px dashed var(--ink-3);
-  transition: color 0.12s, border-color 0.12s;
+  transition:
+    color 0.12s,
+    border-color 0.12s;
 }
 .chip svg {
   flex: none;
@@ -301,7 +308,27 @@ button:disabled {
   background: var(--tape);
   opacity: 0.86;
   transform: rotate(-3deg);
-  clip-path: polygon(0 8%, 3% 0, 6% 10%, 9% 0, 12% 9%, 100% 0, 97% 12%, 100% 26%, 97% 40%, 100% 55%, 97% 70%, 100% 86%, 97% 100%, 4% 100%, 0 88%, 3% 72%, 0 58%, 3% 42%, 0 26%);
+  clip-path: polygon(
+    0 8%,
+    3% 0,
+    6% 10%,
+    9% 0,
+    12% 9%,
+    100% 0,
+    97% 12%,
+    100% 26%,
+    97% 40%,
+    100% 55%,
+    97% 70%,
+    100% 86%,
+    97% 100%,
+    4% 100%,
+    0 88%,
+    3% 72%,
+    0 58%,
+    3% 42%,
+    0 26%
+  );
 }
 
 .empty {
@@ -382,7 +409,7 @@ button:disabled {
   margin-bottom: 34px;
 }
 .page-head::after {
-  content: '';
+  content: "";
   position: absolute;
   left: calc(-1 * var(--gutter));
   right: calc(-1 * var(--gutter));
@@ -391,7 +418,7 @@ button:disabled {
   background: var(--ink);
 }
 .page-head::before {
-  content: '';
+  content: "";
   position: absolute;
   left: calc(-1 * var(--gutter));
   right: calc(-1 * var(--gutter));
@@ -450,7 +477,9 @@ button:disabled {
   background: var(--paper-hi);
   border: 1.5px solid var(--ink);
   box-shadow: 4px 4px 0 var(--ink);
-  transition: transform 0.18s var(--ease), box-shadow 0.18s var(--ease);
+  transition:
+    transform 0.18s var(--ease),
+    box-shadow 0.18s var(--ease);
   content-visibility: auto;
   contain-intrinsic-size: auto 250px auto 230px;
 }
@@ -493,10 +522,12 @@ button:disabled {
 /* Game art is printed: one ink, a dot screen. Hovering brings the colour back. */
 .thumb-print img {
   filter: grayscale(1) contrast(1.12) brightness(1.04);
-  transition: opacity 0.3s ease-out, filter 0.35s ease-out;
+  transition:
+    opacity 0.3s ease-out,
+    filter 0.35s ease-out;
 }
 .thumb-print::after {
-  content: '';
+  content: "";
   position: absolute;
   inset: 0;
   background-image: radial-gradient(circle, rgba(28, 25, 21, 0.5) 0.9px, transparent 1.25px);
@@ -561,7 +592,7 @@ button:disabled {
   aspect-ratio: auto;
 }
 .banner-art::before {
-  content: '';
+  content: "";
   position: absolute;
   inset: 0;
   z-index: 1;
@@ -672,7 +703,7 @@ button:disabled {
   color: var(--fiber);
 }
 .tag-error::before {
-  content: '!';
+  content: "!";
   display: inline-grid;
   place-items: center;
   width: 11px;
@@ -744,27 +775,27 @@ button:disabled {
   animation-fill-mode: both;
 }
 
-html[data-nav='forward']::view-transition-old(page) {
+html[data-nav="forward"]::view-transition-old(page) {
   animation-name: tear-left-out;
 }
-html[data-nav='forward']::view-transition-new(page) {
+html[data-nav="forward"]::view-transition-new(page) {
   animation-name: tear-right-in;
 }
-html[data-nav='back']::view-transition-old(page) {
+html[data-nav="back"]::view-transition-old(page) {
   animation-name: tear-right-out;
   z-index: 1;
 }
-html[data-nav='back']::view-transition-new(page) {
+html[data-nav="back"]::view-transition-new(page) {
   animation-name: tear-left-in;
 }
 
-html[data-nav='fade']::view-transition-group(page) {
+html[data-nav="fade"]::view-transition-group(page) {
   background: none;
 }
-html[data-nav='fade']::view-transition-old(page) {
+html[data-nav="fade"]::view-transition-old(page) {
   animation: vt-fade 0.1s ease-in both reverse;
 }
-html[data-nav='fade']::view-transition-new(page) {
+html[data-nav="fade"]::view-transition-new(page) {
   animation: vt-fade 0.16s 0.05s ease-out both;
 }
 @keyframes vt-fade {

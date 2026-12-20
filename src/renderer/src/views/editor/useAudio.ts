@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import type { ClipInfo, TrackSetting } from '@shared/types';
-import { pcmUrl } from '@shared/urls';
-import { api } from '../../lib/api';
-import { ClipTooLongError, Mixer } from '../../lib/mixer';
-import { rememberTrack, resolveTrackSettings, type TrackPrefs } from '../../lib/trackPrefs';
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import type { ClipInfo, TrackSetting } from "@shared/types";
+import { pcmUrl } from "@shared/urls";
+import { api } from "../../lib/api";
+import { ClipTooLongError, Mixer } from "../../lib/mixer";
+import { rememberTrack, resolveTrackSettings, type TrackPrefs } from "../../lib/trackPrefs";
 
 // What is remembered about the mix, for the session. It lives outside the hook
 // because the editor is rebuilt for every clip and each one starts from here.
@@ -15,7 +15,7 @@ export interface Audio {
   settings: TrackSetting[];
   /** Set when the preview cannot play this clip's audio. The settings still apply to the export. */
   note: string | undefined;
-  change(track: number, patch: Partial<TrackSetting>): void;
+  change: (track: number, patch: Partial<TrackSetting>) => void;
 }
 
 /** The clip's audio: the preview mixer and the per-track settings that drive it. */
@@ -51,8 +51,8 @@ export function useAudio(info: ClipInfo | null, video: RefObject<HTMLVideoElemen
       if (!live) return;
       setNote(
         e instanceof ClipTooLongError
-          ? 'This clip is too long to preview its audio. The mix below still applies to the export.'
-          : 'Audio preview is unavailable. The mix below still applies to the export.',
+          ? "This clip is too long to preview its audio. The mix below still applies to the export."
+          : "Audio preview is unavailable. The mix below still applies to the export.",
       );
     });
     return () => {

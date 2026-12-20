@@ -27,19 +27,19 @@ export interface Tear {
   steps?: number;
 }
 
-type Side = 'top' | 'right' | 'bottom' | 'left';
+type Side = "top" | "right" | "bottom" | "left";
 
 function point(side: Side, t: number, depth: number): string {
   const along = `${(t * 100).toFixed(2)}%`;
   const d = depth.toFixed(1);
   switch (side) {
-    case 'top':
+    case "top":
       return `${along} ${d}px`;
-    case 'right':
+    case "right":
       return `calc(100% - ${d}px) ${along}`;
-    case 'bottom':
+    case "bottom":
       return `${(100 - t * 100).toFixed(2)}% calc(100% - ${d}px)`;
-    case 'left':
+    case "left":
       return `${d}px ${(100 - t * 100).toFixed(2)}%`;
   }
 }
@@ -56,10 +56,10 @@ export function torn(seed: string | number, tear: Tear): { outer: string; inner:
   const hit = cache.get(key);
   if (hit) return hit;
 
-  const rand = rng(typeof seed === 'number' ? seed : hash(seed));
+  const rand = rng(typeof seed === "number" ? seed : hash(seed));
   const outer: string[] = [];
   const inner: string[] = [];
-  for (const side of ['top', 'right', 'bottom', 'left'] as Side[]) {
+  for (const side of ["top", "right", "bottom", "left"] as Side[]) {
     const amp = tear[side] ?? 0;
     if (!amp) {
       for (const t of [0, 1]) {
@@ -68,7 +68,7 @@ export function torn(seed: string | number, tear: Tear): { outer: string; inner:
       }
       continue;
     }
-    const n = tear.steps ?? (side === 'top' || side === 'bottom' ? 34 : 16);
+    const n = tear.steps ?? (side === "top" || side === "bottom" ? 34 : 16);
     let d = amp * rand();
     for (let i = 0; i <= n; i++) {
       // A wandering depth with the odd deeper nick, not uniform noise.
@@ -80,7 +80,7 @@ export function torn(seed: string | number, tear: Tear): { outer: string; inner:
       inner.push(point(side, t, d + 1 + rand() * 1.6));
     }
   }
-  const result = { outer: `polygon(${outer.join(',')})`, inner: `polygon(${inner.join(',')})` };
+  const result = { outer: `polygon(${outer.join(",")})`, inner: `polygon(${inner.join(",")})` };
   cache.set(key, result);
   return result;
 }
@@ -106,10 +106,9 @@ export function tearKeyframes(): string {
     a.push(j + (y - 50) * 0.07);
     b.push(j + (y - 50) * 0.07 - 0.35 - rand() * 0.75);
   }
-  const line = (xs: number[], x: number): string[] =>
-    xs.map((dx, i) => `${(x + dx).toFixed(2)}% ${ys[i].toFixed(2)}%`);
-  const rightOf = (x: number): string => `polygon(${[...line(a, x), '140% 102%', '140% -2%'].join(',')})`;
-  const leftOf = (x: number): string => `polygon(${[...line(b, x), '-40% 102%', '-40% -2%'].join(',')})`;
+  const line = (xs: number[], x: number): string[] => xs.map((dx, i) => `${(x + dx).toFixed(2)}% ${ys[i].toFixed(2)}%`);
+  const rightOf = (x: number): string => `polygon(${[...line(a, x), "140% 102%", "140% -2%"].join(",")})`;
+  const leftOf = (x: number): string => `polygon(${[...line(b, x), "-40% 102%", "-40% -2%"].join(",")})`;
   const FROM = 112;
   const TO = -12;
   return `

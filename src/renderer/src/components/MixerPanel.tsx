@@ -6,14 +6,14 @@ import {
   type JSX,
   type KeyboardEvent,
   type PointerEvent as ReactPointerEvent,
-} from 'react';
-import { MAX_DB, MIN_DB } from '@shared/mix';
-import { DEFAULT_TRACK, type AudioTrackInfo, type TrackSetting } from '@shared/types';
-import { ampToPos, dbToPos, FADER_TICKS, formatDb, posToDb } from '../lib/fader';
+} from "react";
+import { MAX_DB, MIN_DB } from "@shared/mix";
+import { DEFAULT_TRACK, type AudioTrackInfo, type TrackSetting } from "@shared/types";
+import { ampToPos, dbToPos, FADER_TICKS, formatDb, posToDb } from "../lib/fader";
 
 export interface MixerPanelHandle {
   /** Feed the latest post-fader peaks; called once per animation frame. */
-  tick(levels: Float32Array, dt: number): void;
+  tick: (levels: Float32Array, dt: number) => void;
 }
 
 interface Props {
@@ -22,15 +22,15 @@ interface Props {
   settings: TrackSetting[];
   /** Shown under the strips when the preview cannot play this clip's audio. */
   note?: string;
-  onChange(track: number, patch: Partial<TrackSetting>): void;
+  onChange: (track: number, patch: Partial<TrackSetting>) => void;
 }
 
 /** Where unity sits on the fader's travel, for the stylesheet's unity mark and meter colours. */
-const UNITY = { '--unity': `${(dbToPos(0) * 100).toFixed(2)}%` } as CSSProperties;
+const UNITY = { "--unity": `${(dbToPos(0) * 100).toFixed(2)}%` } as CSSProperties;
 
 const clampDb = (db: number): number => Math.min(MAX_DB, Math.max(MIN_DB, Math.round(db * 10) / 10));
 
-function Fader({ db, label, onChange }: { db: number; label: string; onChange(db: number): void }): JSX.Element {
+function Fader({ db, label, onChange }: { db: number; label: string; onChange: (db: number) => void }): JSX.Element {
   const slot = useRef<HTMLDivElement>(null);
   const drag = useRef<{ y: number; pos: number; height: number } | null>(null);
   const pos = dbToPos(db);
@@ -49,7 +49,7 @@ function Fader({ db, label, onChange }: { db: number; label: string; onChange(db
     e.currentTarget.focus();
     let p = pos;
     // Grabbing the cap drags it from where it is; clicking the slot jumps there.
-    if (!(e.target as HTMLElement).closest('.fader-cap')) {
+    if (!(e.target as HTMLElement).closest(".fader-cap")) {
       p = Math.min(1, Math.max(0, 1 - (e.clientY - rect.top) / rect.height));
       commit(p);
     }
@@ -69,11 +69,11 @@ function Fader({ db, label, onChange }: { db: number; label: string; onChange(db
   const onKeyDown = (e: KeyboardEvent): void => {
     const step = e.shiftKey ? 0.1 : 0.5;
     let next: number | null = null;
-    if (e.key === 'ArrowUp') next = db + step;
-    else if (e.key === 'ArrowDown') next = db - step;
-    else if (e.key === 'PageUp') next = db + 3;
-    else if (e.key === 'PageDown') next = db - 3;
-    else if (e.key === 'Home') next = 0;
+    if (e.key === "ArrowUp") next = db + step;
+    else if (e.key === "ArrowDown") next = db - step;
+    else if (e.key === "PageUp") next = db + 3;
+    else if (e.key === "PageDown") next = db - 3;
+    else if (e.key === "Home") next = 0;
     if (next === null) return;
     e.preventDefault();
     e.stopPropagation();
@@ -109,11 +109,11 @@ function Fader({ db, label, onChange }: { db: number; label: string; onChange(db
 const Scale = (): JSX.Element => (
   <div className="scale" aria-hidden>
     {FADER_TICKS.map((d) => (
-      <span key={d} className={d === 0 ? 'is-unity' : ''} style={{ top: `${(1 - dbToPos(d)) * 100}%` }}>
-        {d > 0 ? `+${d}` : d === 0 ? '0' : `−${-d}`}
+      <span key={d} className={d === 0 ? "is-unity" : ""} style={{ top: `${(1 - dbToPos(d)) * 100}%` }}>
+        {d > 0 ? `+${d}` : d === 0 ? "0" : `−${-d}`}
       </span>
     ))}
-    <span style={{ top: '100%' }}>−∞</span>
+    <span style={{ top: "100%" }}>−∞</span>
   </div>
 );
 
@@ -145,7 +145,7 @@ export const MixerPanel = forwardRef<MixerPanelHandle, Props>(function MixerPane
       const bus = levels.length - 2;
       if (bus >= 0 && Math.max(levels[bus], levels[bus + 1]) > 1) over.current = 1.5;
       else if (over.current > 0) over.current -= dt;
-      lamp.current?.classList.toggle('is-lit', over.current > 0);
+      lamp.current?.classList.toggle("is-lit", over.current > 0);
       levels.fill(0);
     },
   }));
@@ -168,10 +168,10 @@ export const MixerPanel = forwardRef<MixerPanelHandle, Props>(function MixerPane
     <aside className="mixer" style={UNITY}>
       <header className="mixer-head">
         <h2>Mix</h2>
-        <span className="mixer-sub">{tracks.length === 1 ? '1 track' : `${tracks.length} tracks`}</span>
+        <span className="mixer-sub">{tracks.length === 1 ? "1 track" : `${tracks.length} tracks`}</span>
       </header>
       {tracks.length === 0 ? (
-        <p className="mixer-empty">{loaded && (note ?? 'This clip has no audio tracks.')}</p>
+        <p className="mixer-empty">{loaded && (note ?? "This clip has no audio tracks.")}</p>
       ) : (
         <div className="strips">
           {tracks.map((t, i) => {

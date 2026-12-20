@@ -1,14 +1,14 @@
-import type { JSX, SVGProps } from 'react';
+import type { JSX, SVGProps } from "react";
 
 const base = (p: SVGProps<SVGSVGElement>): SVGProps<SVGSVGElement> => ({
   width: 16,
   height: 16,
-  viewBox: '0 0 16 16',
-  fill: 'none',
-  stroke: 'currentColor',
+  viewBox: "0 0 16 16",
+  fill: "none",
+  stroke: "currentColor",
   strokeWidth: 1.8,
-  strokeLinecap: 'square',
-  'aria-hidden': true,
+  strokeLinecap: "square",
+  "aria-hidden": true,
   ...p,
 });
 

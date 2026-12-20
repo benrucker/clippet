@@ -1,4 +1,4 @@
-import { mixTrack } from '@shared/mix';
+import { mixTrack } from "@shared/mix";
 
 // The preview mixer runs on the audio thread. It owns the decoded PCM for every
 // track and mixes straight from memory, so tracks stay sample-locked to each
@@ -8,13 +8,13 @@ import { mixTrack } from '@shared/mix';
 // so it may only reference its own parameter and worklet globals.
 
 export type ToWorklet =
-  | { type: 'init'; gen: number; frames: number; gains: number[]; monos: number[] }
-  | { type: 'chunk'; gen: number; track: number; frame: number; length: number; buffer: ArrayBuffer }
-  | { type: 'params'; track: number; gain: number; mono: number }
-  | { type: 'play'; seq: number; frame: number }
-  | { type: 'seek'; seq: number; frame: number }
-  | { type: 'pause'; seq: number }
-  | { type: 'reset' };
+  | { type: "init"; gen: number; frames: number; gains: number[]; monos: number[] }
+  | { type: "chunk"; gen: number; track: number; frame: number; length: number; buffer: ArrayBuffer }
+  | { type: "params"; track: number; gain: number; mono: number }
+  | { type: "play"; seq: number; frame: number }
+  | { type: "seek"; seq: number; frame: number }
+  | { type: "pause"; seq: number }
+  | { type: "reset" };
 
 export interface FromWorklet {
   gen: number;
@@ -58,7 +58,7 @@ function processor(mix: typeof mixTrack): void {
 
     receive(d: ToWorklet): void {
       switch (d.type) {
-        case 'init':
+        case "init":
           this.gen = d.gen;
           this.frames = d.frames;
           this.tracks = d.gains.map((g, i) => ({
@@ -75,7 +75,7 @@ function processor(mix: typeof mixTrack): void {
           this.fade = 0;
           this.idleReported = false;
           break;
-        case 'chunk': {
+        case "chunk": {
           const t = this.tracks[d.track];
           if (!t || d.gen !== this.gen) break;
           const room = t.pcm.length - d.frame * 2;
@@ -86,7 +86,7 @@ function processor(mix: typeof mixTrack): void {
           }
           break;
         }
-        case 'params': {
+        case "params": {
           const t = this.tracks[d.track];
           if (t) {
             t.gTarget = d.gain;
@@ -94,21 +94,21 @@ function processor(mix: typeof mixTrack): void {
           }
           break;
         }
-        case 'play':
+        case "play":
           this.seq = d.seq;
           this.pos = d.frame;
           this.playing = true;
           break;
-        case 'seek':
+        case "seek":
           this.seq = d.seq;
           this.pos = d.frame;
           this.idleReported = false;
           break;
-        case 'pause':
+        case "pause":
           this.seq = d.seq;
           this.playing = false;
           break;
-        case 'reset':
+        case "reset":
           this.tracks = [];
           this.frames = 0;
           this.playing = false;
@@ -188,7 +188,7 @@ function processor(mix: typeof mixTrack): void {
     }
   }
 
-  registerProcessor('clippet-mixer', ClippetMixer);
+  registerProcessor("clippet-mixer", ClippetMixer);
 }
 
 export const workletSource = `(${processor.toString()})(${mixTrack.toString()});`;

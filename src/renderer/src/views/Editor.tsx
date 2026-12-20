@@ -1,19 +1,19 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
-import type { ClipInfo, ExportResult } from '@shared/types';
-import { mediaUrl } from '@shared/urls';
-import { BackIcon, PauseIcon, PlayIcon } from '../components/Icons';
-import { MixerPanel, type MixerPanelHandle } from '../components/MixerPanel';
-import { Timeline, type TimelineHandle } from '../components/Timeline';
-import { api } from '../lib/api';
-import { clock } from '../lib/format';
-import { isWholeClip } from '../lib/selection';
-import { posterFor } from '../lib/thumbs';
-import { ExportPanel, RenderOverlay } from './editor/ExportPanel';
-import { useAudio } from './editor/useAudio';
-import { useExport } from './editor/useExport';
-import { useSelection } from './editor/useSelection';
-import { useShortcuts } from './editor/useShortcuts';
-import { useTransport } from './editor/useTransport';
+import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from "react";
+import type { ClipInfo, ExportResult } from "@shared/types";
+import { mediaUrl } from "@shared/urls";
+import { BackIcon, PauseIcon, PlayIcon } from "../components/Icons";
+import { MixerPanel, type MixerPanelHandle } from "../components/MixerPanel";
+import { Timeline, type TimelineHandle } from "../components/Timeline";
+import { api } from "../lib/api";
+import { clock } from "../lib/format";
+import { isWholeClip } from "../lib/selection";
+import { posterFor } from "../lib/thumbs";
+import { ExportPanel, RenderOverlay } from "./editor/ExportPanel";
+import { useAudio } from "./editor/useAudio";
+import { useExport } from "./editor/useExport";
+import { useSelection } from "./editor/useSelection";
+import { useShortcuts } from "./editor/useShortcuts";
+import { useTransport } from "./editor/useTransport";
 
 interface Props {
   clipPath: string;
@@ -84,8 +84,9 @@ export function Editor({ clipPath, onBack, onExporting, onExported }: Props): JS
     if (info && start > 0) seekTo(start);
   }, [info, selection.latest, seekTo]);
 
-  const markIn = useCallback(() => selection.markIn(time.current), [selection.markIn, time]);
-  const markOut = useCallback(() => selection.markOut(time.current), [selection.markOut, time]);
+  const { markIn: markSelectionIn, markOut: markSelectionOut } = selection;
+  const markIn = useCallback(() => markSelectionIn(time.current), [markSelectionIn, time]);
+  const markOut = useCallback(() => markSelectionOut(time.current), [markSelectionOut, time]);
   const skip = useCallback((seconds: number) => seekTo(time.current + seconds), [seekTo, time]);
   useShortcuts({ skip, toggle, markIn, markOut, busy });
 
@@ -130,7 +131,7 @@ export function Editor({ clipPath, onBack, onExporting, onExported }: Props): JS
   return (
     <main className="view editor">
       <section className="stage">
-        <div className="screen" style={{ viewTransitionName: 'hero-clip' }}>
+        <div className="screen" style={{ viewTransitionName: "hero-clip" }}>
           <video
             ref={video}
             src={mediaUrl(clipPath)}
@@ -142,7 +143,7 @@ export function Editor({ clipPath, onBack, onExporting, onExported }: Props): JS
             preload="auto"
             disablePictureInPicture
             onClick={toggle}
-            onError={() => setLoadError('The video could not be decoded for preview.')}
+            onError={() => setLoadError("The video could not be decoded for preview.")}
             {...transport.videoEvents}
           />
         </div>
@@ -156,15 +157,27 @@ export function Editor({ clipPath, onBack, onExporting, onExported }: Props): JS
             <small>/ {clock(duration)}</small>
           </div>
           <div className="selection">
-            <small>{isWholeClip(selection.trim, duration) ? 'Whole clip' : 'Selection'}</small>
+            <small>{isWholeClip(selection.trim, duration) ? "Whole clip" : "Selection"}</small>
             <span>
               {clock(start)} → {clock(end)} · {(end - start).toFixed(1)} s
             </span>
           </div>
-          <button type="button" className="btn" onClick={markIn} disabled={!info} title="Start the clip at the playhead (I)">
+          <button
+            type="button"
+            className="btn"
+            onClick={markIn}
+            disabled={!info}
+            title="Start the clip at the playhead (I)"
+          >
             Set start
           </button>
-          <button type="button" className="btn" onClick={markOut} disabled={!info} title="End the clip at the playhead (O)">
+          <button
+            type="button"
+            className="btn"
+            onClick={markOut}
+            disabled={!info}
+            title="End the clip at the playhead (O)"
+          >
             Set end
           </button>
         </div>
@@ -183,7 +196,7 @@ export function Editor({ clipPath, onBack, onExporting, onExported }: Props): JS
           onTrim={(trim, moved) => {
             selection.change(trim);
             // Show the frame under the handle while it is dragged.
-            if (video.current?.paused !== false) seekTo(moved === 'in' ? trim.start : trim.end);
+            if (video.current?.paused !== false) seekTo(moved === "in" ? trim.start : trim.end);
           }}
         />
 

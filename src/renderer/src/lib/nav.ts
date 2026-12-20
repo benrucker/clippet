@@ -1,16 +1,16 @@
-import { useLayoutEffect, useRef, type RefObject } from 'react';
-import { flushSync } from 'react-dom';
-import { tearKeyframes } from './torn';
+import { useLayoutEffect, useRef, type RefObject } from "react";
+import { flushSync } from "react-dom";
+import { tearKeyframes } from "./torn";
 
-export type NavKind = 'forward' | 'back' | 'fade';
+export type NavKind = "forward" | "back" | "fade";
 
 export function installTransitions(): void {
-  const style = document.createElement('style');
+  const style = document.createElement("style");
   style.textContent = tearKeyframes();
   document.head.appendChild(style);
 }
 
-const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 /** Run a state update as a page change: a paper tear sweeps the old view away. */
 export function withTransition(kind: NavKind, update: () => void): void {

@@ -2,16 +2,9 @@
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "resolveJsonModule": true,
-    "types": [
-      "node"
-    ],
+    "types": ["node"],
     "outDir": "out/types-node",
     "tsBuildInfoFile": "out/types-node/.tsbuildinfo"
   },
-  "include": [
-    "src/main/**/*",
-    "src/preload/**/*",
-    "src/shared/**/*",
-    "electron.vite.config.ts"
-  ]
+  "include": ["src/main/**/*", "src/preload/**/*", "src/shared/**/*", "electron.vite.config.ts"]
 }

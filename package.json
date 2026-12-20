@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "description": "Mix and trim clips",
+  "author": "Ben Rucker",
   "main": "out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
@@ -12,6 +13,11 @@
     "typecheck:web": "tsc --noEmit -p tsconfig.web.json",
     "typecheck": "pnpm typecheck:node && pnpm typecheck:web",
     "validate:levels": "node --no-warnings scripts/validate-levels.ts",
+    "lint": "oxlint --type-aware",
+    "lint:fix": "oxlint --type-aware --fix",
+    "fmt": "oxfmt",
+    "fmt:check": "oxfmt --check",
+    "prepare": "lefthook install",
     "icon": "electron scripts/make-icon.mjs --force-device-scale-factor=1",
     "dist": "electron-vite build && electron-builder --win nsis",
     "install-app": "node scripts/install-app.mjs"
@@ -30,13 +36,16 @@
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^5.2.0",
-    "electron": "^41.5.0",
+    "electron": "^41.10.7",
     "electron-builder": "^26.18.0",
     "electron-vite": "^5.0.0",
+    "lefthook": "^2.3.3",
+    "oxfmt": "^0.83.0",
+    "oxlint": "^1.98.0",
+    "oxlint-tsgolint": "^7.1.2000",
     "typescript": "^6.0.3",
     "vite": "^7.3.2"
   },
-  "author": "Ben Rucker",
   "packageManager": "pnpm@12.30.1",
   "build": {
     "appId": "com.benrucker.clippet",

@@ -1,11 +1,11 @@
-import { createHash } from 'node:crypto';
-import fs from 'node:fs/promises';
-import path from 'node:path';
-import { NO_THUMB, type MicState, type ThumbResult } from '@shared/types';
-import { thumbUrl } from '@shared/urls';
-import { FFMPEG, run } from './ffmpeg';
-import { userFile } from './jsonFile';
-import { probe } from './probe';
+import { createHash } from "node:crypto";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { NO_THUMB, type MicState, type ThumbResult } from "@shared/types";
+import { thumbUrl } from "@shared/urls";
+import { FFMPEG, run } from "./ffmpeg";
+import { userFile } from "./jsonFile";
+import { probe } from "./probe";
 
 // Thumbnails are cached on disk, keyed by path + mtime + size, so a re-exported
 // clip gets a fresh one and everything else is generated exactly once. The same
@@ -17,8 +17,8 @@ const CONCURRENCY = 3;
 const KEY_LENGTH = 24;
 const IMAGE_NAME = new RegExp(`^[a-f0-9]{${KEY_LENGTH}}\\.jpg$`);
 
-const thumbsDir = (): string => userFile('thumbs');
-const indexFile = (): string => path.join(thumbsDir(), 'index.json');
+const thumbsDir = (): string => userFile("thumbs");
+const indexFile = (): string => path.join(thumbsDir(), "index.json");
 
 /** The cached image a thumbnail URL names, or null when the name is not one of ours. */
 export function thumbPath(name: string): string | null {
@@ -46,7 +46,7 @@ function loadIndex(): Promise<Index> {
   index ??= (async () => {
     await fs.mkdir(thumbsDir(), { recursive: true });
     try {
-      return JSON.parse(await fs.readFile(indexFile(), 'utf-8')) as Index;
+      return JSON.parse(await fs.readFile(indexFile(), "utf-8")) as Index;
     } catch {
       return {};
     }
@@ -101,34 +101,35 @@ function parseDuration(stderr: string): number {
 }
 
 async function generate(clip: string, out: string): Promise<number> {
-  const tail = ['-an', '-sn', '-frames:v', '1', '-vf', 'scale=480:-2', '-q:v', '5', '-y', out];
+  const tail = ["-an", "-sn", "-frames:v", "1", "-vf", "scale=480:-2", "-q:v", "5", "-y", out];
   // Instant replays are saved right after the moment worth keeping, so a frame
   // near the end represents the clip better than the first one.
-  let r = await run(FFMPEG, ['-hide_banner', '-sseof', '-6', '-i', clip, ...tail]);
+  let r = await run(FFMPEG, ["-hide_banner", "-sseof", "-6", "-i", clip, ...tail]);
   if (!(await exists(out))) {
-    r = await run(FFMPEG, ['-hide_banner', '-i', clip, ...tail]);
+    r = await run(FFMPEG, ["-hide_banner", "-i", clip, ...tail]);
   }
-  if (!(await exists(out))) throw new Error('no frame');
+  if (!(await exists(out))) throw new Error("no frame");
   return parseDuration(r.stderr);
 }
 
 async function micState(clip: string): Promise<MicState> {
   try {
     const mic = (await probe(clip)).audio.find((t) => t.mic);
-    if (!mic) return 'none';
+    if (!mic) return "none";
+    // oxfmt-ignore
     const r = await run(FFMPEG, [
-      '-hide_banner', '-nostats', '-vn', '-sn', '-dn',
-      '-i', clip,
-      '-map', `0:a:${mic.index}`,
-      '-af', 'volumedetect',
-      '-f', 'null', '-',
+      "-hide_banner", "-nostats", "-vn", "-sn", "-dn",
+      "-i", clip,
+      "-map", `0:a:${mic.index}`,
+      "-af", "volumedetect",
+      "-f", "null", "-",
     ]);
     const m = /max_volume:\s*(-?[\d.]+|-?inf) dB/.exec(r.stderr);
-    if (!m) return 'none';
-    const peak = m[1].includes('inf') ? -Infinity : Number(m[1]);
-    return peak <= SILENCE_DB ? 'silent' : 'ok';
+    if (!m) return "none";
+    const peak = m[1].includes("inf") ? -Infinity : Number(m[1]);
+    return peak <= SILENCE_DB ? "silent" : "ok";
   } catch {
-    return 'none';
+    return "none";
   }
 }
 
@@ -139,14 +140,14 @@ export function ensureThumb(clip: string): Promise<ThumbResult> {
   const p = (async (): Promise<ThumbResult> => {
     const idx = await loadIndex();
     const st = await fs.stat(clip);
-    const key = createHash('sha1').update(`${clip}|${st.mtimeMs}|${st.size}`).digest('hex').slice(0, KEY_LENGTH);
+    const key = createHash("sha1").update(`${clip}|${st.mtimeMs}|${st.size}`).digest("hex").slice(0, KEY_LENGTH);
     const name = `${key}.jpg`;
     const out = path.join(thumbsDir(), name);
     const url = thumbUrl(name);
     // An entry only counts while its image is still on disk.
     const entry = idx[key];
     const known = entry !== undefined && (await exists(out)) ? entry : undefined;
-    if (typeof known === 'object') return { url, duration: known.d, mic: known.mic };
+    if (typeof known === "object") return { url, duration: known.d, mic: known.mic };
 
     return enqueue(async () => {
       // A bare duration means the image is there and only the microphone check is missing.

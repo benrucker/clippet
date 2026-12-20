@@ -1,10 +1,10 @@
-import { memo, useCallback, useState, type JSX } from 'react';
-import type { Clip, Game } from '@shared/types';
-import { BackIcon } from '../components/Icons';
-import { Thumb } from '../components/Thumb';
-import { fileSize, plural, relativeDate, shortTime } from '../lib/format';
-import { useScrollMemory } from '../lib/nav';
-import { torn } from '../lib/torn';
+import { memo, useCallback, useState, type JSX } from "react";
+import type { Clip, Game } from "@shared/types";
+import { BackIcon } from "../components/Icons";
+import { Thumb } from "../components/Thumb";
+import { fileSize, plural, relativeDate, shortTime } from "../lib/format";
+import { useScrollMemory } from "../lib/nav";
+import { torn } from "../lib/torn";
 
 interface Props {
   game: Game;
@@ -24,10 +24,10 @@ const ClipCard = memo(function ClipCard({
 }): JSX.Element {
   return (
     <button type="button" className="card clip-card" onClick={() => onOpen(clip)}>
-      <Thumb clip={clip} style={{ viewTransitionName: hero ? 'hero-clip' : undefined }}>
+      <Thumb clip={clip} style={{ viewTransitionName: hero ? "hero-clip" : undefined }}>
         {(thumb) => (
           <>
-            {thumb?.mic === 'silent' && (
+            {thumb?.mic === "silent" && (
               <span className="tag-error" title="The microphone track is silent for the whole clip">
                 No mic audio
               </span>
@@ -69,7 +69,7 @@ export function Clips({ game, heroClip, onBack, onOpen }: Props): JSX.Element {
           <Thumb
             clip={game.clips[0]}
             className="thumb-print banner-art"
-            style={{ clipPath: tear.outer, viewTransitionName: 'hero-game' }}
+            style={{ clipPath: tear.outer, viewTransitionName: "hero-game" }}
           />
           <div className="banner-text">
             <button type="button" className="btn btn-quiet" onClick={onBack}>
@@ -77,7 +77,7 @@ export function Clips({ game, heroClip, onBack, onOpen }: Props): JSX.Element {
             </button>
             <h1>{game.name}</h1>
             <p className="kicker">
-              {plural(game.clips.length, 'clip')} · latest {relativeDate(game.latestMs).toLowerCase()}
+              {plural(game.clips.length, "clip")} · latest {relativeDate(game.latestMs).toLowerCase()}
             </p>
           </div>
         </header>
