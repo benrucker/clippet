@@ -183,6 +183,7 @@ function processor(mix: typeof mixTrack): void {
         playing: this.playing,
         peaks: this.peaks.slice(),
       };
+      // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a MessagePort has no target origin
       this.port.postMessage(msg);
       this.peaks.fill(0);
     }

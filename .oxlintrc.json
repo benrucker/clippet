@@ -44,8 +44,7 @@
     "eslint/no-underscore-dangle": "off",
     "react/refs": "off",
     "react/set-state-in-effect": "off",
-    "react/exhaustive-effect-dependencies": "off",
-    "unicorn/require-post-message-target-origin": "off"
+    "react/exhaustive-effect-dependencies": "off"
   },
   "overrides": [
     {
