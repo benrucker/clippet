@@ -60,10 +60,10 @@ async function scanGame(root: string, name: string): Promise<Game | null> {
       }),
     )
   ).filter((c): c is Clip => c !== null);
-  if (!clips.length) return null;
-
   clips.sort((a, b) => b.mtimeMs - a.mtimeMs);
-  return { name, clips, latestMs: clips[0].mtimeMs };
+  const latest = clips[0];
+  if (!latest) return null;
+  return { name, clips, latestMs: latest.mtimeMs };
 }
 
 export async function scanLibrary(root: string): Promise<Library> {

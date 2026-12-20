@@ -75,7 +75,7 @@ async function render(
     const r = await encode(job, exportArgs({ ...args, encoder }), args.duration, (fraction) =>
       onProgress({ fraction, encoder: label }),
     );
-    if (job.cancelled || r.ok) return r;
+    if (r.ok) return r;
     log = r.log;
   }
   return { ok: false, log };

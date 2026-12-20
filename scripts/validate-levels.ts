@@ -67,7 +67,8 @@ function rmsDb(x: Float32Array, n: number, skip: Uint8Array): number {
   let kept = 0;
   for (let i = 0; i < n; i++) {
     if (skip[i]) continue;
-    s += x[i] * x[i];
+    const v = x[i]!;
+    s += v * v;
     kept++;
   }
   if (!kept) throw new Error("every sample is clipping; nothing left to compare");
@@ -135,8 +136,9 @@ function preview(pcm: Float32Array[], settings: Setting[], start: number, end: n
   for (let o = 0; o < n; o += 128) {
     const c = Math.min(128, n - o);
     pcm.forEach((p, t) => {
-      const g = dbToGain(settings[t].db);
-      const m = settings[t].mono ? 1 : 0;
+      const setting = settings[t]!;
+      const g = dbToGain(setting.db);
+      const m = setting.mono ? 1 : 0;
       mixTrack(p, p.length >> 1, f0 + o, c, L.subarray(o), R.subarray(o), g, g, m, m, peaks, 0);
     });
   }
@@ -145,7 +147,7 @@ function preview(pcm: Float32Array[], settings: Setting[], start: number, end: n
   const clip = new Uint8Array(n);
   let until = -1;
   for (let i = 0; i < n; i++) {
-    if (Math.abs(L[i]) < CLIP_LEVEL && Math.abs(R[i]) < CLIP_LEVEL) continue;
+    if (Math.abs(L[i]!) < CLIP_LEVEL && Math.abs(R[i]!) < CLIP_LEVEL) continue;
     for (let k = Math.max(until + 1, i - CLIP_GUARD); k <= Math.min(n - 1, i + CLIP_GUARD); k++) clip[k] = 1;
     until = i + CLIP_GUARD;
   }
@@ -169,7 +171,7 @@ function exported(
       duration: end - start,
       encoder,
       tracks: settings.map((s, i) => ({
-        channels: sources[i].channels,
+        channels: sources[i]!.channels,
         gain: dbToGain(s.db),
         mono: s.mono,
       })),
@@ -180,8 +182,8 @@ function exported(
   const L = new Float32Array(n);
   const R = new Float32Array(n);
   for (let i = 0; i < n; i++) {
-    L[i] = pcm[2 * i];
-    R[i] = pcm[2 * i + 1];
+    L[i] = pcm[2 * i]!;
+    R[i] = pcm[2 * i + 1]!;
   }
   return { L, R };
 }
@@ -232,8 +234,8 @@ const CLIPS: Clip[] = [
 ];
 
 let worst = 0;
-let failed = false;
-let ignored = false;
+let failures = 0;
+let ignored = 0;
 try {
   console.log(`encoder: ${encoder}`);
   CLIPS.forEach((clip, ki) => {
@@ -245,10 +247,13 @@ try {
       console.log(`\n${c.label}  [${c.start}s -> ${c.end}s]`);
       // Each track on its own (the others pulled down to silence), then the mix.
       const runs = [
-        ...clip.sources.map((source, t) => ({
-          label: `${source.name} @ ${c.settings[t].db} dB${c.settings[t].mono ? " mono" : ""}`,
-          settings: c.settings.map((x, i) => (i === t ? x : { db: MIN_DB, mono: x.mono })),
-        })),
+        ...clip.sources.map((source, t) => {
+          const own = c.settings[t]!;
+          return {
+            label: `${source.name} @ ${own.db} dB${own.mono ? " mono" : ""}`,
+            settings: c.settings.map((x, i) => (i === t ? x : { db: MIN_DB, mono: x.mono })),
+          };
+        }),
         { label: "full mix", settings: c.settings },
       ];
       runs.forEach((r, ri) => {
@@ -262,13 +267,13 @@ try {
           if (p < -90 && e < -90) return `${ch} silent`;
           const d = e - p;
           worst = Math.max(worst, Math.abs(d));
-          if (Math.abs(d) >= TOLERANCE_DB) failed = true;
+          if (Math.abs(d) >= TOLERANCE_DB) failures++;
           return `${ch} preview ${p.toFixed(2)}  export ${e.toFixed(2)}  Δ ${d >= 0 ? "+" : ""}${d.toFixed(3)} dB`;
         });
         let skipped = 0;
-        for (let i = 0; i < n; i++) skipped += pre.clip[i];
+        for (let i = 0; i < n; i++) skipped += pre.clip[i]!;
         if (skipped) {
-          ignored = true;
+          ignored++;
           cols.push(`ignored ${((skipped / SAMPLE_RATE) * 1000).toFixed(0)} ms of clipping`);
         }
         console.log(`  ${r.label.padEnd(34)} ${cols.join("   |   ")}`);
@@ -284,5 +289,5 @@ if (ignored) {
   console.log("levels are only compared where the mix stays below 95% of full scale.");
 }
 console.log(`\nworst deviation: ${worst.toFixed(3)} dB (limit ${TOLERANCE_DB} dB)`);
-console.log(failed ? "FAIL" : "PASS");
-process.exit(failed ? 1 : 0);
+console.log(failures ? "FAIL" : "PASS");
+process.exit(failures ? 1 : 0);

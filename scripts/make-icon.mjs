@@ -85,7 +85,7 @@ async function render() {
     webPreferences: { offscreen: true },
   });
   // Offscreen windows hand over every painted frame; keep the latest one.
-  let frame = null;
+  let frame = /** @type {import("electron").NativeImage | null} */ (null);
   win.webContents.on("paint", (_e, _dirty, image) => {
     frame = image;
   });

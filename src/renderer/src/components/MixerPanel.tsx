@@ -134,7 +134,7 @@ export const MixerPanel = forwardRef<MixerPanelHandle, Props>(function MixerPane
         const el = covers.current[i];
         if (!el) continue;
         const prev = shown.current[i] ?? 0;
-        let next = Math.max(ampToPos(levels[i]), prev * fall);
+        let next = Math.max(ampToPos(levels[i] ?? 0), prev * fall);
         // The fall never reaches zero by itself; below a hair's width, call it silence.
         if (next < 0.003) next = 0;
         if (next === prev) continue;
@@ -143,7 +143,7 @@ export const MixerPanel = forwardRef<MixerPanelHandle, Props>(function MixerPane
       }
       // Anything past full scale will clip, in the preview and in the export alike.
       const bus = levels.length - 2;
-      if (bus >= 0 && Math.max(levels[bus], levels[bus + 1]) > 1) over.current = 1.5;
+      if (Math.max(levels[bus] ?? 0, levels[bus + 1] ?? 0) > 1) over.current = 1.5;
       else if (over.current > 0) over.current -= dt;
       lamp.current?.classList.toggle("is-lit", over.current > 0);
       levels.fill(0);

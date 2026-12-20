@@ -86,7 +86,10 @@ export class Mixer {
       this.posTime = d.time;
       this.playing = d.playing;
       const n = Math.min(d.peaks.length, this.levels.length);
-      for (let i = 0; i < n; i++) if (d.peaks[i] > this.levels[i]) this.levels[i] = d.peaks[i];
+      for (let i = 0; i < n; i++) {
+        const peak = d.peaks[i]!;
+        if (peak > this.levels[i]!) this.levels[i] = peak;
+      }
     };
   }
 
@@ -145,6 +148,7 @@ export class Mixer {
     if (!res.ok || !res.body) throw new Error(`decode failed (${res.status})`);
     const reader = res.body.getReader();
     const peaks = this.peaks[track];
+    if (!peaks) return;
     const clipFrames = this.clipFrames;
     const scale = PEAK_BUCKETS / clipFrames;
     let block = new Uint8Array(BLOCK_BYTES);
@@ -160,10 +164,10 @@ export class Mixer {
       for (let f = 0; f < frames; f++) {
         const b = ((frame + f) * scale) | 0;
         if (b >= PEAK_BUCKETS) break;
-        const l = Math.abs(pcm[2 * f]);
-        const r = Math.abs(pcm[2 * f + 1]);
-        if (l > peaks[2 * b]) peaks[2 * b] = l;
-        if (r > peaks[2 * b + 1]) peaks[2 * b + 1] = r;
+        const l = Math.abs(pcm[2 * f]!);
+        const r = Math.abs(pcm[2 * f + 1]!);
+        if (l > peaks[2 * b]!) peaks[2 * b] = l;
+        if (r > peaks[2 * b + 1]!) peaks[2 * b + 1] = r;
       }
       this.post({ type: "chunk", gen, track, frame, length: frames * 2, buffer: block.buffer }, [block.buffer]);
       frame += frames;

@@ -106,7 +106,8 @@ export function tearKeyframes(): string {
     a.push(j + (y - 50) * 0.07);
     b.push(j + (y - 50) * 0.07 - 0.35 - rand() * 0.75);
   }
-  const line = (xs: number[], x: number): string[] => xs.map((dx, i) => `${(x + dx).toFixed(2)}% ${ys[i].toFixed(2)}%`);
+  const line = (xs: number[], x: number): string[] =>
+    xs.map((dx, i) => `${(x + dx).toFixed(2)}% ${ys[i]!.toFixed(2)}%`);
   const rightOf = (x: number): string => `polygon(${[...line(a, x), "140% 102%", "140% -2%"].join(",")})`;
   const leftOf = (x: number): string => `polygon(${[...line(b, x), "-40% 102%", "-40% -2%"].join(",")})`;
   const FROM = 112;

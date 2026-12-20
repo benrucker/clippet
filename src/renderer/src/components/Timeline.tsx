@@ -95,8 +95,8 @@ export const Timeline = forwardRef<TimelineHandle, Props>(function Timeline(prop
           const b1 = Math.max(b0 + 1, Math.floor(((x + BAR) / w) * PEAK_BUCKETS));
           let v = 0;
           for (let b = b0; b < b1 && b < PEAK_BUCKETS; b++) {
-            const l = peaks[2 * b];
-            const r = peaks[2 * b + 1];
+            const l = peaks[2 * b] ?? 0;
+            const r = peaks[2 * b + 1] ?? 0;
             const a = mono ? (l + r) / 2 : l > r ? l : r;
             if (a > v) v = a;
           }

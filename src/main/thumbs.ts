@@ -124,9 +124,9 @@ async function micState(clip: string): Promise<MicState> {
       "-af", "volumedetect",
       "-f", "null", "-",
     ]);
-    const m = /max_volume:\s*(-?[\d.]+|-?inf) dB/.exec(r.stderr);
-    if (!m) return "none";
-    const peak = m[1].includes("inf") ? -Infinity : Number(m[1]);
+    const db = /max_volume:\s*(-?[\d.]+|-?inf) dB/.exec(r.stderr)?.[1];
+    if (!db) return "none";
+    const peak = db.includes("inf") ? -Infinity : Number(db);
     return peak <= SILENCE_DB ? "silent" : "ok";
   } catch {
     return "none";

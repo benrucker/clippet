@@ -37,19 +37,19 @@ export function mixTrack(
   const end = Math.min(count, loadedFrames - frame);
   const dg = (g1 - g0) / count;
   const dm = (m1 - m0) / count;
-  let pl = peaks[pi];
-  let pr = peaks[pi + 1];
+  let pl = peaks[pi]!;
+  let pr = peaks[pi + 1]!;
   for (; i < end; i++) {
     const g = g0 + dg * (i + 1);
     const m = m0 + dm * (i + 1);
     const j = (frame + i) * 2;
-    let l = pcm[j];
-    let r = pcm[j + 1];
+    let l = pcm[j]!;
+    let r = pcm[j + 1]!;
     const mid = 0.5 * (l + r);
     l = (l + (mid - l) * m) * g;
     r = (r + (mid - r) * m) * g;
-    outL[i] += l;
-    outR[i] += r;
+    outL[i]! += l;
+    outR[i]! += r;
     const al = l < 0 ? -l : l;
     const ar = r < 0 ? -r : r;
     if (al > pl) pl = al;

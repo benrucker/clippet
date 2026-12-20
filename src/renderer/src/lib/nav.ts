@@ -14,7 +14,7 @@ const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 /** Run a state update as a page change: a paper tear sweeps the old view away. */
 export function withTransition(kind: NavKind, update: () => void): void {
-  if (reduced.matches || !document.startViewTransition) {
+  if (reduced.matches) {
     update();
     return;
   }

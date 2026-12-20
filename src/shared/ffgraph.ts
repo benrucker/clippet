@@ -51,7 +51,8 @@ export function mixGraph(tracks: GraphTrack[]): { graph: string; out: string } {
     parts.push(`[0:a:${i}]${chain.join(",")}[t${i}]`);
     labels.push(`[t${i}]`);
   });
-  if (tracks.length === 1) return { graph: parts[0].replace(/\[t0\]$/, "[mix]"), out: "[mix]" };
+  const only = tracks.length === 1 ? parts[0] : undefined;
+  if (only) return { graph: only.replace(/\[t0\]$/, "[mix]"), out: "[mix]" };
   parts.push(`${labels.join("")}amix=inputs=${tracks.length}:normalize=0:dropout_transition=0:duration=longest[mix]`);
   return { graph: parts.join(";"), out: "[mix]" };
 }

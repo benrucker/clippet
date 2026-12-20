@@ -66,8 +66,8 @@ function processor(mix: typeof mixTrack): void {
             loaded: 0,
             g,
             gTarget: g,
-            m: d.monos[i],
-            mTarget: d.monos[i],
+            m: d.monos[i] ?? 0,
+            mTarget: d.monos[i] ?? 0,
           }));
           this.peaks = new Float32Array(d.gains.length * 2 + 2);
           this.pos = 0;
@@ -118,8 +118,9 @@ function processor(mix: typeof mixTrack): void {
     }
 
     process(_inputs: Float32Array[][], outputs: Float32Array[][]): boolean {
-      const L = outputs[0][0];
-      const R = outputs[0][1] ?? L;
+      const L = outputs[0]?.[0];
+      if (!L) return true;
+      const R = outputs[0]?.[1] ?? L;
       const n = L.length;
       const f0 = this.fade;
       const f1 = this.playing ? 1 : 0;
@@ -128,8 +129,9 @@ function processor(mix: typeof mixTrack): void {
       if (f0 === 0 && f1 === 0) {
         // Silent: let parameter changes land instantly, and report once.
         for (let i = 0; i < tracks.length; i++) {
-          tracks[i].g = tracks[i].gTarget;
-          tracks[i].m = tracks[i].mTarget;
+          const t = tracks[i]!;
+          t.g = t.gTarget;
+          t.m = t.mTarget;
         }
         if (!this.idleReported) {
           this.idleReported = true;
@@ -140,7 +142,7 @@ function processor(mix: typeof mixTrack): void {
 
       const peaks = this.peaks;
       for (let i = 0; i < tracks.length; i++) {
-        const t = tracks[i];
+        const t = tracks[i]!;
         mix(t.pcm, t.loaded, this.pos, n, L, R, t.g, t.gTarget, t.m, t.mTarget, peaks, i * 2);
         t.g = t.gTarget;
         t.m = t.mTarget;
@@ -149,12 +151,12 @@ function processor(mix: typeof mixTrack): void {
       // A one-quantum fade on start and stop keeps transport changes click-free.
       const df = (f1 - f0) / n;
       const bus = tracks.length * 2;
-      let pl = peaks[bus];
-      let pr = peaks[bus + 1];
+      let pl = peaks[bus]!;
+      let pr = peaks[bus + 1]!;
       for (let i = 0; i < n; i++) {
         const f = f0 + df * (i + 1);
-        const l = (L[i] *= f);
-        const r = R === L ? l : (R[i] *= f);
+        const l = (L[i]! *= f);
+        const r = R === L ? l : (R[i]! *= f);
         const al = l < 0 ? -l : l;
         const ar = r < 0 ? -r : r;
         if (al > pl) pl = al;

@@ -65,11 +65,14 @@ export function useAudio(info: ClipInfo | null, video: RefObject<HTMLVideoElemen
   }, [info, video]);
 
   const change = useCallback((track: number, patch: Partial<TrackSetting>) => {
+    const current = latest.current[track];
+    if (!current) return;
+    const setting = { ...current, ...patch };
     const next = latest.current.slice();
-    next[track] = { ...next[track], ...patch };
+    next[track] = setting;
     latest.current = next;
     setChanged(next);
-    mixer.current?.setTrack(track, next[track]);
+    mixer.current?.setTrack(track, setting);
     prefs = rememberTrack(prefs, track, patch);
     api.setConfig(prefs);
   }, []);

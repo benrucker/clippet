@@ -35,9 +35,7 @@ A pre-commit hook formats and lints the staged files. CI runs the same checks.
 
 ffmpeg argument lists keep each flag on the same line as its value, so they carry `// oxfmt-ignore`. Write new ones the same way.
 
-The lint rules are being rolled out in stages. This one is off for now, because turning it on means reworking code that works:
-
-- `typescript/no-unnecessary-condition`. It needs `noUncheckedIndexedAccess` in the tsconfig to tell a real guard on an indexed read from a redundant one. Turning that on reports about 70 type errors, mostly in the audio loops.
+An indexed read is typed as possibly missing (`noUncheckedIndexedAccess`). Guard it, or give it a default. Use `!` only where the bounds are certain: the per-sample audio loops, and reads the loop condition already bounds.
 
 Code that runs outside render (timers, the animation loop, pointer handlers) reads the latest props through a ref. Write that ref in a `useLayoutEffect`, never during render.
 

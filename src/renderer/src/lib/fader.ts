@@ -14,9 +14,9 @@ const LAW: [pos: number, db: number][] = [
 export function posToDb(pos: number): number {
   const p = Math.min(1, Math.max(0, pos));
   for (let i = 1; i < LAW.length; i++) {
-    if (p <= LAW[i][0]) {
-      const [p0, d0] = LAW[i - 1];
-      const [p1, d1] = LAW[i];
+    const [p0, d0] = LAW[i - 1]!;
+    const [p1, d1] = LAW[i]!;
+    if (p <= p1) {
       return d0 + ((p - p0) / (p1 - p0)) * (d1 - d0);
     }
   }
@@ -26,9 +26,9 @@ export function posToDb(pos: number): number {
 export function dbToPos(db: number): number {
   const d = Math.min(MAX_DB, Math.max(MIN_DB, db));
   for (let i = 1; i < LAW.length; i++) {
-    if (d <= LAW[i][1]) {
-      const [p0, d0] = LAW[i - 1];
-      const [p1, d1] = LAW[i];
+    const [p0, d0] = LAW[i - 1]!;
+    const [p1, d1] = LAW[i]!;
+    if (d <= d1) {
       return p0 + ((d - d0) / (d1 - d0)) * (p1 - p0);
     }
   }

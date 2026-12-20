@@ -40,7 +40,7 @@ export function detectEncoders(): Promise<EncoderId[]> {
 }
 
 export async function bestEncoder(): Promise<EncoderInfo> {
-  const id = (await detectEncoders())[0];
+  const id = (await detectEncoders())[0] ?? "x264";
   return { label: ENCODER_LABELS[id], gpu: id !== "x264" };
 }
 
