@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type JSX } from "react";
+import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState, type JSX } from "react";
 import type { Clip, Game, Library, Route } from "@shared/types";
 import { Toast, type ToastData } from "./components/Toast";
 import { api } from "./lib/api";
@@ -11,9 +11,24 @@ import { Setup } from "./views/Setup";
 
 const DEPTH: Record<Route["name"], number> = { games: 0, clips: 1, editor: 2 };
 
+interface Nav {
+  route: Route;
+  // Where the user just was, so the page they return to can land its card under the picture.
+  lastGame: string | null;
+  lastClip: string | null;
+}
+
+const visit = (from: Pick<Nav, "lastGame" | "lastClip">, route: Route): Nav => ({
+  route,
+  lastGame: route.name !== "games" ? route.game : from.lastGame,
+  lastClip: route.name === "editor" ? route.clip : from.lastClip,
+});
+
 export function App(): JSX.Element {
   const [clipsDir, setClipsDir] = useState(api.initialConfig.clipsDir);
-  const [route, setRoute] = useState<Route>(api.initialConfig.route);
+  const [{ route, lastGame, lastClip }, setRoute] = useReducer(visit, api.initialConfig.route, (initial) =>
+    visit({ lastGame: null, lastClip: null }, initial),
+  );
   const [lib, setLib] = useState<Library | null>(null);
   const [scanned, setScanned] = useState(false);
   const [toast, setToast] = useState<ToastData | null>(null);
@@ -21,12 +36,9 @@ export function App(): JSX.Element {
   const [exporting, setExporting] = useState(false);
   const libJson = useRef("");
   const routeRef = useRef(route);
-  routeRef.current = route;
-  // Where the user just was, so the page they return to can land its card under the picture.
-  const lastGame = useRef<string | null>(null);
-  const lastClip = useRef<string | null>(null);
-  if (route.name !== "games") lastGame.current = route.game;
-  if (route.name === "editor") lastClip.current = route.clip;
+  useLayoutEffect(() => {
+    routeRef.current = route;
+  }, [route]);
 
   const go = useCallback((next: Route, kind?: NavKind) => {
     const from = routeRef.current;
@@ -121,18 +133,10 @@ export function App(): JSX.Element {
     view = <div className="view" />;
   } else if (route.name === "clips" && game) {
     view = (
-      <Clips
-        key={game.name}
-        game={game}
-        heroClip={lastClip.current}
-        onBack={() => go({ name: "games" })}
-        onOpen={openClip}
-      />
+      <Clips key={game.name} game={game} heroClip={lastClip} onBack={() => go({ name: "games" })} onOpen={openClip} />
     );
   } else {
-    view = (
-      <Games lib={lib} root={clipsDir} heroGame={lastGame.current} onOpen={openGame} onChooseFolder={chooseFolder} />
-    );
+    view = <Games lib={lib} root={clipsDir} heroGame={lastGame} onOpen={openGame} onChooseFolder={chooseFolder} />;
   }
 
   return (

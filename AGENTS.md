@@ -35,10 +35,11 @@ A pre-commit hook formats and lints the staged files. CI runs the same checks.
 
 ffmpeg argument lists keep each flag on the same line as its value, so they carry `// oxfmt-ignore`. Write new ones the same way.
 
-The lint rules are being rolled out in stages. These are off for now, because turning them on means reworking code that works:
+The lint rules are being rolled out in stages. This one is off for now, because turning it on means reworking code that works:
 
 - `typescript/no-unnecessary-condition`. It needs `noUncheckedIndexedAccess` in the tsconfig to tell a real guard on an indexed read from a redundant one. Turning that on reports about 70 type errors, mostly in the audio loops.
-- `react/refs`. The editor hooks keep the latest props in refs written during render, which this rule forbids.
+
+Code that runs outside render (timers, the animation loop, pointer handlers) reads the latest props through a ref. Write that ref in a `useLayoutEffect`, never during render.
 
 ## Safety
 

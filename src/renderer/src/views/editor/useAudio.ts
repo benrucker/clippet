@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { ClipInfo, TrackSetting } from "@shared/types";
 import { pcmUrl } from "@shared/urls";
 import { api } from "../../lib/api";
@@ -27,7 +27,9 @@ export function useAudio(info: ClipInfo | null, video: RefObject<HTMLVideoElemen
   const [changed, setChanged] = useState<TrackSetting[] | null>(null);
   const settings = changed ?? remembered;
   const latest = useRef(settings);
-  latest.current = settings;
+  useLayoutEffect(() => {
+    latest.current = settings;
+  }, [settings]);
 
   useEffect(() => {
     if (!info || info.audio.length === 0) return;

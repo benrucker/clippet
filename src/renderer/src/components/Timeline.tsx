@@ -49,7 +49,9 @@ export const Timeline = forwardRef<TimelineHandle, Props>(function Timeline(prop
   const playhead = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const latest = useRef(props);
-  latest.current = props;
+  useLayoutEffect(() => {
+    latest.current = props;
+  }, [props]);
   const geometry = useRef({ width: 0, playhead: 0 });
   const drag = useRef<Drag | null>(null);
 

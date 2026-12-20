@@ -41,8 +41,7 @@
     "react/immutability": "off",
     "react/no-array-index-key": "off",
     "eslint/no-await-in-loop": "off",
-    "eslint/no-underscore-dangle": "off",
-    "react/refs": "off"
+    "eslint/no-underscore-dangle": "off"
   },
   "overrides": [
     {

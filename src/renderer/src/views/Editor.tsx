@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type JSX } from "react";
 import type { ClipInfo, ExportResult } from "@shared/types";
 import { mediaUrl } from "@shared/urls";
 import { BackIcon, PauseIcon, PlayIcon } from "../components/Icons";
@@ -103,7 +103,9 @@ export function Editor({ clipPath, onBack, onExporting, onExported }: Props): JS
     onExported,
   });
   const exporting = exporter.progress !== null;
-  busy.current = exporting;
+  useLayoutEffect(() => {
+    busy.current = exporting;
+  }, [exporting]);
   useEffect(() => {
     if (!exporting) return;
     onExporting(true);

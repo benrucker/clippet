@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { ClipInfo, Trim } from "@shared/types";
 import { api } from "../../lib/api";
 import { isWholeClip, markIn, markOut, restoreTrim } from "../../lib/selection";
@@ -26,7 +26,9 @@ export function useSelection(clipPath: string, info: ClipInfo | null): Selection
   const trim = changed ?? restored;
 
   const latest = useRef({ ...trim, duration });
-  latest.current = { ...trim, duration };
+  useLayoutEffect(() => {
+    latest.current = { ...trim, duration };
+  }, [trim, duration]);
   const timer = useRef<number | null>(null);
 
   const flush = useCallback(() => {
@@ -43,7 +45,7 @@ export function useSelection(clipPath: string, info: ClipInfo | null): Selection
       // Until the clip has been read there is nothing to select, and a mark made
       // that early must not replace the selection that is about to be restored.
       if (!(latest.current.duration > 0)) return;
-      // Updated here as well as on render, so a second change in the same frame builds on this one.
+      // Updated here as well as after render, so a second change in the same frame builds on this one.
       latest.current = { ...next, duration: latest.current.duration };
       setChanged(next);
       // A drag settles into one write.
