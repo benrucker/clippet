@@ -1,9 +1,9 @@
 /** 1:23.45, for the transport readout. */
 export function clock(t: number): string {
-  const s = Math.max(0, t);
-  const m = Math.floor(s / 60);
-  const rest = s - m * 60;
-  return `${m}:${rest < 10 ? '0' : ''}${rest.toFixed(2)}`;
+  // Rounded before it is split, so 59.999 reads 1:00.00 and not 0:60.00.
+  const cs = Math.round(Math.max(0, t) * 100);
+  const m = Math.floor(cs / 6000);
+  return `${m}:${((cs % 6000) / 100).toFixed(2).padStart(5, '0')}`;
 }
 
 /** 1:23, for badges and rulers. */
@@ -39,8 +39,6 @@ export function relativeDate(ms: number, now = Date.now()): string {
 
 export const plural = (n: number, word: string): string =>
   `${n.toLocaleString()} ${word}${n === 1 ? '' : 's'}`;
-
-export const errorMessage = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 export function baseName(path: string): string {
   const file = path.slice(Math.max(path.lastIndexOf('\\'), path.lastIndexOf('/')) + 1);

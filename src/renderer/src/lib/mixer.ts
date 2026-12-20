@@ -23,11 +23,19 @@ export class Mixer {
   private static instance: Promise<Mixer> | null = null;
 
   static get(): Promise<Mixer> {
-    Mixer.instance ??= (async () => {
-      const ctx = new AudioContext({ sampleRate: SAMPLE_RATE, latencyHint: 'interactive' });
-      const url = URL.createObjectURL(new Blob([workletSource], { type: 'text/javascript' }));
+    Mixer.instance ??= Mixer.start().catch((e: unknown) => {
+      // Not kept, so the next clip gets a fresh attempt.
+      Mixer.instance = null;
+      throw e;
+    });
+    return Mixer.instance;
+  }
+
+  private static async start(): Promise<Mixer> {
+    const ctx = new AudioContext({ sampleRate: SAMPLE_RATE, latencyHint: 'interactive' });
+    const url = URL.createObjectURL(new Blob([workletSource], { type: 'text/javascript' }));
+    try {
       await ctx.audioWorklet.addModule(url);
-      URL.revokeObjectURL(url);
       const node = new AudioWorkletNode(ctx, 'clippet-mixer', {
         numberOfInputs: 0,
         numberOfOutputs: 1,
@@ -35,8 +43,12 @@ export class Mixer {
       });
       node.connect(ctx.destination);
       return new Mixer(ctx, node);
-    })();
-    return Mixer.instance;
+    } catch (e) {
+      void ctx.close();
+      throw e;
+    } finally {
+      URL.revokeObjectURL(url);
+    }
   }
 
   playing = false;

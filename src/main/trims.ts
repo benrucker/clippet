@@ -32,15 +32,26 @@ function load(): Record<string, Entry> {
   return trims;
 }
 
+/**
+ * What is at `clip` now: the file's stamp, `null` when nothing is there, or
+ * `undefined` when that could not be found out, as with a drive that is busy.
+ */
+async function stamp(clip: string): Promise<Pick<Entry, 'm' | 'z'> | null | undefined> {
+  try {
+    const st = await fs.promises.stat(clip);
+    return { m: st.mtimeMs, z: st.size };
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === 'ENOENT' ? null : undefined;
+  }
+}
+
 export async function getTrim(clip: string): Promise<Trim | undefined> {
   const entry = load()[clip];
   if (!entry) return undefined;
-  try {
-    const st = await fs.promises.stat(clip);
-    if (st.mtimeMs === entry.m && st.size === entry.z) return { start: entry.s, end: entry.e };
-  } catch {
-    /* the clip is gone: fall through and drop its entry */
-  }
+  const now = await stamp(clip);
+  if (now === undefined) return undefined;
+  if (now?.m === entry.m && now.z === entry.z) return { start: entry.s, end: entry.e };
+  // The clip is gone, or another file has taken its path.
   forgetTrim(clip);
   return undefined;
 }
@@ -50,13 +61,10 @@ export async function setTrim(clip: string, trim: Trim | null): Promise<void> {
   if (!trim) return forgetTrim(clip);
   const { start, end } = trim;
   if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end <= start) return;
-  try {
-    const st = await fs.promises.stat(clip);
-    load()[clip] = { s: start, e: end, m: st.mtimeMs, z: st.size };
-    writer.schedule();
-  } catch {
-    /* nothing to remember a selection for */
-  }
+  const now = await stamp(clip);
+  if (!now) return;
+  load()[clip] = { s: start, e: end, ...now };
+  writer.schedule();
 }
 
 export function forgetTrim(clip: string): void {
@@ -66,15 +74,15 @@ export function forgetTrim(clip: string): void {
   writer.schedule();
 }
 
-/** Drops entries for clips that are no longer in the library under `root`. */
-export function pruneTrims(root: string, clips: Set<string>): void {
-  const all = load();
-  let changed = false;
-  for (const p of Object.keys(all)) {
-    if (isInside(root, p) && !clips.has(p)) {
-      delete all[p];
-      changed = true;
-    }
-  }
-  if (changed) writer.schedule();
+/**
+ * Drops entries for clips that have left the library under `root`. A scan also
+ * leaves out what it could not read at that moment, so a clip missing from
+ * `clips` only loses its entry once its file is confirmed gone.
+ */
+export async function pruneTrims(root: string, clips: Set<string>): Promise<void> {
+  const missing = Object.keys(load()).filter((p) => isInside(root, p) && !clips.has(p));
+  const stamps = await Promise.all(missing.map(stamp));
+  missing.forEach((p, i) => {
+    if (stamps[i] === null) forgetTrim(p);
+  });
 }

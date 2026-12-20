@@ -1,6 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { errorMessage } from '@shared/errors';
 import { exportArgs, type EncoderId, type ExportArgs } from '@shared/ffgraph';
 import { INVALID_NAME_CHARS, MAX_NAME_LENGTH } from '@shared/fileName';
 import { dbToGain } from '@shared/mix';
@@ -57,7 +58,8 @@ function encode(
 
 /**
  * Renders with the first encoder on the ladder that manages it. When none
- * does, `log` is what the last one had to say. A cancelled job stops climbing.
+ * does, `log` is what the last one had to say. A cancelled job starts no
+ * further attempt, including the first.
  */
 async function render(
   job: Job,
@@ -67,6 +69,7 @@ async function render(
 ): Promise<{ ok: boolean; log: string }> {
   let log = '';
   for (const encoder of ladder) {
+    if (job.cancelled) break;
     const label = ENCODER_LABELS[encoder];
     onProgress({ fraction: 0, encoder: label });
     const r = await encode(job, exportArgs({ ...args, encoder }), args.duration, (fraction) =>
@@ -117,6 +120,7 @@ function sanitizeName(name: string): string {
 /**
  * Puts a finished render in the original's place: the original moves to
  * `archived/`, then the render takes its final name. Resolves with that path.
+ * If the render cannot be moved in, the original goes back where it was.
  */
 async function publish(
   original: string,
@@ -138,8 +142,12 @@ async function publish(
     outputPath = await uniquePath(dir, name, '.mp4');
     await renameRetry(rendered, outputPath);
   } catch (e) {
-    // Never leave the folder without the clip: put the original back.
-    await renameRetry(archivedPath, original).catch(() => {});
+    try {
+      await renameRetry(archivedPath, original);
+    } catch {
+      const where = path.join(ARCHIVE_DIR, path.basename(archivedPath));
+      throw new Error(`${errorMessage(e)}. The original could not be moved back and is now at ${where}`, { cause: e });
+    }
     throw e;
   }
   // Keep the clip where it was in "most recent first" order.
@@ -186,7 +194,7 @@ export async function exportClip(
     // The render is complete. Only now does the original move out of the way.
     return { ok: true, outputPath: await publish(req.path, tmp, name, stat) };
   } catch (e) {
-    return fail(e instanceof Error ? e.message : String(e));
+    return fail(errorMessage(e));
   } finally {
     // A render that was published has already left this path.
     await fs.rm(tmp, { force: true }).catch(() => {});

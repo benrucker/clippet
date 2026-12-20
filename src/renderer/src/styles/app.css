@@ -124,7 +124,7 @@ button:disabled {
   transform: rotate(-2deg);
   transition: transform 0.25s var(--ease), background-color 0.15s;
 }
-.bar-logo:hover {
+.bar-logo:hover:not(:disabled) {
   transform: rotate(1deg);
   background: var(--red);
 }
@@ -156,9 +156,12 @@ button:disabled {
   padding: 4px 0;
   border-bottom: 1.5px solid transparent;
 }
-.crumbs button:hover {
+.crumbs button:hover:not(:disabled) {
   color: var(--red);
   border-color: currentColor;
+}
+.crumbs button:disabled {
+  opacity: 0.45;
 }
 
 .view {

@@ -134,11 +134,12 @@ export const MixerPanel = forwardRef<MixerPanelHandle, Props>(function MixerPane
         const el = covers.current[i];
         if (!el) continue;
         const prev = shown.current[i] ?? 0;
-        const next = Math.max(ampToPos(levels[i]), prev * fall);
-        if (Math.abs(next - prev) > 0.002 || (next === 0 && prev !== 0)) {
-          shown.current[i] = next < 0.003 ? 0 : next;
-          el.style.transform = `scaleY(${(1 - shown.current[i]).toFixed(4)})`;
-        }
+        let next = Math.max(ampToPos(levels[i]), prev * fall);
+        // The fall never reaches zero by itself; below a hair's width, call it silence.
+        if (next < 0.003) next = 0;
+        if (next === prev) continue;
+        shown.current[i] = next;
+        el.style.transform = `scaleY(${(1 - next).toFixed(4)})`;
       }
       // Anything past full scale will clip, in the preview and in the export alike.
       const bus = levels.length - 2;

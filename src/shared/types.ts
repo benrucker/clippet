@@ -48,6 +48,9 @@ export interface ClipInfo {
   trim?: Trim;
 }
 
+/** `error` is the reason, ready to show: a rejected IPC call would arrive wrapped in Electron's own text. */
+export type ProbeResult = { ok: true; info: ClipInfo } | { ok: false; error: string };
+
 export interface TrackSetting {
   /** Fader level in dB. At or below MIN_DB the track is silent. */
   db: number;
@@ -127,7 +130,7 @@ export interface ClippetApi {
   chooseClipsDir(): Promise<string | null>;
   scan(): Promise<Library | null>;
   thumb(path: string): Promise<ThumbResult>;
-  probe(path: string): Promise<ClipInfo>;
+  probe(path: string): Promise<ProbeResult>;
   /** Remembers a clip's selection. `null` forgets it (the whole clip is selected). */
   setTrim(path: string, trim: Trim | null): void;
   encoder(): Promise<EncoderInfo>;

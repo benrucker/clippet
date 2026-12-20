@@ -5,8 +5,7 @@ export const IPC = {
   clipsDirChoose: 'clips-dir:choose',
   libraryScan: 'library:scan',
   thumbGet: 'thumb:get',
-  // Electron quotes the channel in the error the editor shows when a clip cannot be read.
-  clipProbe: 'probe',
+  clipProbe: 'clip:probe',
   clipShow: 'clip:show',
   trimSet: 'trim:set',
   encoderGet: 'encoder:get',

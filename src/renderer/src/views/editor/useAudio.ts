@@ -33,25 +33,27 @@ export function useAudio(info: ClipInfo | null, video: RefObject<HTMLVideoElemen
     if (!info || info.audio.length === 0) return;
     let live = true;
     let loaded: Mixer | null = null;
-    void Mixer.get().then((m) => {
+    const start = async (): Promise<void> => {
+      const m = await Mixer.get();
       if (!live) return;
-      try {
-        m.load(
-          info.audio.map((a) => pcmUrl(info.path, a.index, a.channels)),
-          info.duration,
-          latest.current,
-        );
-        loaded = mixer.current = m;
-        // The picture may already be playing by the time the audio engine is up.
-        const v = video.current;
-        if (v && !v.paused && v.readyState >= 3) m.play(v.currentTime);
-      } catch (e) {
-        setNote(
-          e instanceof ClipTooLongError
-            ? 'This clip is too long to preview its audio. The mix below still applies to the export.'
-            : 'Audio preview is unavailable for this clip.',
-        );
-      }
+      m.load(
+        info.audio.map((a) => pcmUrl(info.path, a.index, a.channels)),
+        info.duration,
+        latest.current,
+      );
+      loaded = mixer.current = m;
+      // The picture may already be playing by the time the audio engine is up.
+      const v = video.current;
+      if (v && !v.paused && v.readyState >= 3) m.play(v.currentTime);
+    };
+    // Whether the engine would not start or the clip would not load, the mix still applies to the export.
+    start().catch((e: unknown) => {
+      if (!live) return;
+      setNote(
+        e instanceof ClipTooLongError
+          ? 'This clip is too long to preview its audio. The mix below still applies to the export.'
+          : 'Audio preview is unavailable. The mix below still applies to the export.',
+      );
     });
     return () => {
       live = false;

@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
+import { errorMessage } from '@shared/errors';
 import { INVALID_NAME_CHARS } from '@shared/fileName';
 import type { ClipInfo, EncoderInfo, ExportProgress, ExportResult, TrackSetting, Trim } from '@shared/types';
 import { api } from '../../lib/api';
-import { baseName, errorMessage } from '../../lib/format';
+import { baseName } from '../../lib/format';
 
 interface Options {
   clipPath: string;

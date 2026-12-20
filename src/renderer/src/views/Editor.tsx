@@ -5,7 +5,7 @@ import { BackIcon, PauseIcon, PlayIcon } from '../components/Icons';
 import { MixerPanel, type MixerPanelHandle } from '../components/MixerPanel';
 import { Timeline, type TimelineHandle } from '../components/Timeline';
 import { api } from '../lib/api';
-import { clock, errorMessage } from '../lib/format';
+import { clock } from '../lib/format';
 import { isWholeClip } from '../lib/selection';
 import { posterFor } from '../lib/thumbs';
 import { ExportPanel, RenderOverlay } from './editor/ExportPanel';
@@ -18,13 +18,15 @@ import { useTransport } from './editor/useTransport';
 interface Props {
   clipPath: string;
   onBack: () => void;
+  /** Told when an export starts, and again when it is over or the editor closes. */
+  onExporting: (active: boolean) => void;
   onExported: (result: ExportResult & { ok: true }) => void | Promise<void>;
 }
 
 /** What the meters are fed while there is no mixer to read. */
 const NO_LEVELS = new Float32Array(2);
 
-export function Editor({ clipPath, onBack, onExported }: Props): JSX.Element {
+export function Editor({ clipPath, onBack, onExporting, onExported }: Props): JSX.Element {
   const [info, setInfo] = useState<ClipInfo | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [decoded, setDecoded] = useState(false);
@@ -39,10 +41,11 @@ export function Editor({ clipPath, onBack, onExported }: Props): JSX.Element {
 
   useEffect(() => {
     let live = true;
-    api.probe(clipPath).then(
-      (i) => live && setInfo(i),
-      (e: unknown) => live && setLoadError(errorMessage(e)),
-    );
+    void api.probe(clipPath).then((r) => {
+      if (!live) return;
+      if (r.ok) setInfo(r.info);
+      else setLoadError(r.error);
+    });
     return () => {
       live = false;
     };
@@ -98,7 +101,13 @@ export function Editor({ clipPath, onBack, onExported }: Props): JSX.Element {
     },
     onExported,
   });
-  busy.current = exporter.progress !== null;
+  const exporting = exporter.progress !== null;
+  busy.current = exporting;
+  useEffect(() => {
+    if (!exporting) return;
+    onExporting(true);
+    return () => onExporting(false);
+  }, [exporting, onExporting]);
 
   const trackNames = useMemo(() => info?.audio.map((a) => a.name) ?? [], [info]);
   const duration = info?.duration ?? 0;

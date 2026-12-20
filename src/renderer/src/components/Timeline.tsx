@@ -34,7 +34,8 @@ interface Props {
   onTrim(trim: Trim, moved: 'in' | 'out'): void;
 }
 
-const STEPS = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800, 3600];
+/** Ruler spacings, in seconds. Whole seconds only, as that is all a label shows. */
+const STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800, 3600];
 const BAR = 3;
 
 type Drag = { kind: 'scrub' } | { kind: 'in' | 'out'; offset: number };

@@ -47,7 +47,11 @@ export async function probe(file: string): Promise<ClipInfo> {
     '-of', 'json',
     file,
   ]);
-  if (r.code !== 0) throw new Error(r.stderr.trim().split('\n').pop() || 'Could not read this clip');
+  if (r.code !== 0) {
+    // ffprobe leads its complaint with the path, which whoever asked already has.
+    const reason = r.stderr.trim().split('\n').pop()?.replace(`${file}: `, '');
+    throw new Error(reason || 'Could not read this clip');
+  }
   const data = JSON.parse(r.stdout) as { streams?: ProbeStream[]; format?: { duration?: string } };
   const streams = data.streams ?? [];
   const video = streams.find((s) => s.codec_type === 'video');

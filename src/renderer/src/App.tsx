@@ -17,6 +17,8 @@ export function App(): JSX.Element {
   const [lib, setLib] = useState<Library | null>(null);
   const [scanned, setScanned] = useState(false);
   const [toast, setToast] = useState<ToastData | null>(null);
+  /** An export is running: the title bar stops navigating until it is over. */
+  const [exporting, setExporting] = useState(false);
   const libJson = useRef('');
   const routeRef = useRef(route);
   routeRef.current = route;
@@ -59,14 +61,15 @@ export function App(): JSX.Element {
   }, [clipsDir, rescan]);
 
   // A restored route can point at something that has since been moved or deleted.
+  // Not during an export: that moves the open clip itself, and then leaves the editor on its own.
   useEffect(() => {
-    if (!scanned || route.name === 'games') return;
+    if (!scanned || route.name === 'games' || exporting) return;
     const game = lib?.games.find((g) => g.name === route.game);
     if (!game) go({ name: 'games' }, 'fade');
     else if (route.name === 'editor' && !game.clips.some((c) => c.path === route.clip)) {
       go({ name: 'clips', game: game.name }, 'fade');
     }
-  }, [scanned, lib, route, go]);
+  }, [scanned, lib, route, exporting, go]);
 
   const chooseFolder = useCallback(async () => {
     const dir = await api.chooseClipsDir();
@@ -77,8 +80,10 @@ export function App(): JSX.Element {
       setLib(null);
       setClipsDir(dir);
       setRoute({ name: 'games' });
+      // A new folder is scanned by the effect above; the same one again changes nothing it watches.
+      if (dir === clipsDir) void rescan();
     });
-  }, []);
+  }, [clipsDir, rescan]);
 
   const dismissToast = useCallback(() => setToast(null), []);
 
@@ -97,6 +102,7 @@ export function App(): JSX.Element {
         key={route.clip}
         clipPath={route.clip}
         onBack={() => go({ name: 'clips', game: route.game })}
+        onExporting={setExporting}
         onExported={async (result) => {
           await rescan();
           go({ name: 'clips', game: route.game });
@@ -139,6 +145,7 @@ export function App(): JSX.Element {
           type="button"
           className="bar-logo"
           onClick={() => clipsDir && route.name !== 'games' && go({ name: 'games' })}
+          disabled={exporting}
           tabIndex={-1}
         >
           clippet
@@ -146,7 +153,7 @@ export function App(): JSX.Element {
         <nav className="crumbs" aria-label="Location">
           {clipsDir && route.name !== 'games' && (
             <>
-              <button type="button" onClick={() => go({ name: 'games' })}>
+              <button type="button" onClick={() => go({ name: 'games' })} disabled={exporting}>
                 Games
               </button>
               <i>/</i>
@@ -154,7 +161,7 @@ export function App(): JSX.Element {
                 <span>{route.game}</span>
               ) : (
                 <>
-                  <button type="button" onClick={() => go({ name: 'clips', game: route.game })}>
+                  <button type="button" onClick={() => go({ name: 'clips', game: route.game })} disabled={exporting}>
                     {route.game}
                   </button>
                   <i>/</i>

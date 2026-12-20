@@ -57,6 +57,7 @@ Your clips folder and navigation state is persisted across a relaunch.
 1. The name of the export can be changed
 2. Hitting "export" renders the video
 3. The audio is mixed via ffmpeg
+4. A running export can be cancelled; until it ends, the app stays on that clip
 
 #### Validation
 

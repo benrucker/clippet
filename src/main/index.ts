@@ -1,8 +1,9 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, screen, shell } from 'electron';
 import path from 'node:path';
+import { errorMessage } from '@shared/errors';
 import { IPC } from '@shared/ipc';
 import { INK, PAPER } from '@shared/palette';
-import type { ClipInfo, ExportRequest, Library, RendererConfig, Trim } from '@shared/types';
+import type { ExportRequest, Library, ProbeResult, RendererConfig, Trim } from '@shared/types';
 import { flushConfig, getConfig, isClipPath, loadConfig, updateConfig } from './config';
 import { bestEncoder, detectEncoders } from './encoders';
 import { cancelExport, exportClip } from './exporter';
@@ -25,7 +26,7 @@ function scan(): Promise<Library | null> {
   if (!root) return Promise.resolve(null);
   return scanLibrary(root).then(
     (library) => {
-      pruneTrims(root, new Set(library.games.flatMap((g) => g.clips.map((c) => c.path))));
+      void pruneTrims(root, new Set(library.games.flatMap((g) => g.clips.map((c) => c.path))));
       return library;
     },
     () => null,
@@ -130,10 +131,14 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.thumbGet, (_e, file: unknown) => ensureThumb(requireClip(file)));
 
-  ipcMain.handle(IPC.clipProbe, async (_e, file: unknown): Promise<ClipInfo> => {
-    const clip = requireClip(file);
-    const [info, trim] = await Promise.all([probe(clip), getTrim(clip)]);
-    return { ...info, trim };
+  ipcMain.handle(IPC.clipProbe, async (_e, file: unknown): Promise<ProbeResult> => {
+    try {
+      const clip = requireClip(file);
+      const [info, trim] = await Promise.all([probe(clip), getTrim(clip)]);
+      return { ok: true, info: { ...info, trim } };
+    } catch (e) {
+      return { ok: false, error: errorMessage(e) };
+    }
   });
 
   ipcMain.on(IPC.trimSet, (_e, file: unknown, trim: Trim | null) => {
