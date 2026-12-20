@@ -37,6 +37,12 @@ export interface AudioTrackInfo {
   mic: boolean;
 }
 
+/** The selected part of a clip, in seconds. */
+export interface Trim {
+  start: number;
+  end: number;
+}
+
 export interface ClipInfo {
   path: string;
   duration: number;
@@ -46,6 +52,8 @@ export interface ClipInfo {
   videoCodec: string;
   pixFmt: string;
   audio: AudioTrackInfo[];
+  /** The selection saved the last time this clip was open, if it was trimmed. */
+  trim?: Trim;
 }
 
 export interface TrackSetting {
@@ -121,6 +129,8 @@ export interface ClippetApi {
   scan(): Promise<Library | null>;
   thumb(path: string): Promise<ThumbResult>;
   probe(path: string): Promise<ClipInfo>;
+  /** Remembers a clip's selection. `null` forgets it (the whole clip is selected). */
+  setTrim(path: string, trim: Trim | null): void;
   encoder(): Promise<EncoderInfo>;
   exportClip(req: ExportRequest): Promise<ExportResult>;
   cancelExport(): void;

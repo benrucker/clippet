@@ -46,6 +46,7 @@ Your clips folder and navigation state is persisted across a relaunch.
 2. There is a timeline below the video
 3. You can set start/end on the timeline by dragging handles
 4. You can set start/end by clicking a button like "set start" or "set end"
+   - The start/end of each clip is remembered, across clips and relaunches, until the clip is exported
 5. You can drag the playhead of the video
 6. Hitting J/L skips backwards/forwawrds by 10 seconds, arrow keys by 5 seconds
 7. Hitting K plays/pauses

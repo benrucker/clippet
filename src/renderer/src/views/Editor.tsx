@@ -52,6 +52,29 @@ export function Editor({ clipPath, onBack, onExported }: Props): JSX.Element {
   settingsRef.current = settings;
   const busy = useRef(false);
   busy.current = exporting !== null;
+  /** Where to park the playhead once a restored selection has rendered. */
+  const restoreAt = useRef<number | null>(null);
+  const trimTimer = useRef<number | null>(null);
+
+  // ---- remembering the selection --------------------------------------------
+
+  const saveTrim = useCallback(() => {
+    if (trimTimer.current === null) return;
+    clearTimeout(trimTimer.current);
+    trimTimer.current = null;
+    const { start: s, end: e, duration: d } = trim.current;
+    if (!(d > 0)) return;
+    api.setTrim(clipPath, s <= 0.001 && e >= d - 0.001 ? null : { start: s, end: e });
+  }, [clipPath]);
+
+  /** Called on every change to the selection; a drag settles into one write. */
+  const trimChanged = useCallback(() => {
+    if (trimTimer.current !== null) clearTimeout(trimTimer.current);
+    trimTimer.current = window.setTimeout(saveTrim, 400);
+  }, [saveTrim]);
+
+  // Leaving the editor must not lose a change that is still waiting to be written.
+  useEffect(() => saveTrim, [saveTrim]);
 
   // ---- loading -------------------------------------------------------------
 
@@ -61,8 +84,12 @@ export function Editor({ clipPath, onBack, onExported }: Props): JSX.Element {
       (i) => {
         if (!live) return;
         setInfo(i);
-        setStart(0);
-        setEnd(i.duration);
+        // A selection left on this clip earlier comes back with it.
+        const e = Math.min(i.trim?.end ?? i.duration, i.duration);
+        const s = Math.min(i.trim?.start ?? 0, Math.max(0, e - MIN_SELECTION));
+        setStart(s);
+        setEnd(e);
+        if (s > 0) restoreAt.current = s;
         // The microphone records on one side only, so it starts in mono unless the
         // user has chosen otherwise for that track.
         setSettings(
@@ -159,14 +186,24 @@ export function Editor({ clipPath, onBack, onExported }: Props): JSX.Element {
     const s = Math.min(cur.current, d - MIN_SELECTION);
     setStart(Math.max(0, s));
     if (s > e - MIN_SELECTION) setEnd(d);
-  }, []);
+    trimChanged();
+  }, [trimChanged]);
 
   const markEnd = useCallback(() => {
     const { start: s } = trim.current;
     const e = Math.max(cur.current, MIN_SELECTION);
     setEnd(e);
     if (e < s + MIN_SELECTION) setStart(0);
-  }, []);
+    trimChanged();
+  }, [trimChanged]);
+
+  // Open a trimmed clip on the first frame of its selection, not of the file.
+  useEffect(() => {
+    const t = restoreAt.current;
+    if (!info || t === null) return;
+    restoreAt.current = null;
+    seekTo(t);
+  }, [info, seekTo]);
 
   // One loop drives the playhead, the meters, the waveforms and A/V sync.
   useEffect(() => {
@@ -299,6 +336,8 @@ export function Editor({ clipPath, onBack, onExported }: Props): JSX.Element {
   const runExport = async (): Promise<void> => {
     if (!info || nameProblem || busy.current) return;
     pause();
+    // Written now so nothing is still pending when the export replaces the file.
+    saveTrim();
     setExportError(null);
     setExporting({ fraction: 0, encoder: encoder?.label ?? '' });
     const off = api.onExportProgress((p) => setExporting(p));
@@ -416,6 +455,7 @@ export function Editor({ clipPath, onBack, onExported }: Props): JSX.Element {
           onTrim={(s, e, moved) => {
             setStart(s);
             setEnd(e);
+            trimChanged();
             // Show the frame under the handle while it is dragged.
             if (video.current?.paused !== false) seekTo(moved === 'in' ? s : e);
           }}

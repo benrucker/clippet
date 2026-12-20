@@ -1,12 +1,13 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, screen, shell } from 'electron';
 import path from 'node:path';
-import type { Config, ExportRequest, Library } from '@shared/types';
+import type { ClipInfo, Config, ExportRequest, Library, Trim } from '@shared/types';
 import { flushConfig, getConfig, loadConfig, updateConfig } from './config';
 import { bestEncoder, cancelExport, detectEncoders, exportClip } from './exporter';
 import { isInside, scanLibrary } from './library';
 import { probe } from './probe';
 import { installProtocol, registerScheme } from './protocol';
 import { ensureThumb } from './thumbs';
+import { flushTrims, forgetTrim, getTrim, pruneTrims, setTrim } from './trims';
 
 const PAPER = '#e9e2d0';
 const INK = '#1c1915';
@@ -22,7 +23,13 @@ let warmScan: Promise<Library | null> | null = null;
 function scan(): Promise<Library | null> {
   const root = getConfig().clipsDir;
   if (!root) return Promise.resolve(null);
-  return scanLibrary(root).catch(() => null);
+  return scanLibrary(root).then(
+    (library) => {
+      pruneTrims(root, new Set(library.games.flatMap((g) => g.clips.map((c) => c.path))));
+      return library;
+    },
+    () => null,
+  );
 }
 
 function restoredBounds(): Electron.BrowserWindowConstructorOptions {
@@ -126,18 +133,27 @@ function registerIpc(): void {
     return ensureThumb(file);
   });
 
-  ipcMain.handle('probe', (_e, file: string) => {
+  ipcMain.handle('probe', async (_e, file: string): Promise<ClipInfo> => {
     guard(file);
-    return probe(file);
+    const [info, trim] = await Promise.all([probe(file), getTrim(file)]);
+    return { ...info, trim };
+  });
+
+  ipcMain.on('trim:set', (_e, file: string, trim: Trim | null) => {
+    if (typeof file !== 'string' || !isInside(getConfig().clipsDir, file)) return;
+    void setTrim(file, trim && typeof trim === 'object' ? { start: Number(trim.start), end: Number(trim.end) } : null);
   });
 
   ipcMain.handle('encoder', () => bestEncoder());
 
-  ipcMain.handle('export:start', (e, req: ExportRequest) => {
+  ipcMain.handle('export:start', async (e, req: ExportRequest) => {
     guard(req.path);
-    return exportClip(req, (p) => {
+    const result = await exportClip(req, (p) => {
       if (!e.sender.isDestroyed()) e.sender.send('export:progress', p);
     });
+    // The export can take the original's path, and it is already trimmed.
+    if (result.ok) forgetTrim(req.path);
+    return result;
   });
 
   ipcMain.on('export:cancel', () => cancelExport());
@@ -171,6 +187,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on('before-quit', () => {
     cancelExport();
     flushConfig();
+    flushTrims();
   });
   app.on('window-all-closed', () => app.quit());
 }
