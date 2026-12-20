@@ -16,8 +16,12 @@ This builds, packages and silently installs over the existing copy. If the insta
 
 - `pnpm dev`: run with hot reload
 - `pnpm typecheck`: type-check main and renderer
-- `pnpm validate:levels`: check that preview and export audio levels match within 0.1 dB per track
+- `pnpm validate:levels`: check that preview and export audio levels match within 0.1 dB per track, ignoring moments that clip
 - `pnpm icon`: regenerate `build/icon.png`
+
+## Test clips
+
+`scripts/fixtures/just-volleyball.mp4` is a real 60 s capture (game and mic tracks, original audio, video scaled to 640x360) used by `pnpm validate:levels`. `scripts/fixtures/just-volleyball-full.mp4` is the same clip untouched at 1440p60, for performance tests. It is 290 MB, so it is git-ignored and exists only on this machine.
 
 ## Safety
 
