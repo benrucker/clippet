@@ -1,6 +1,14 @@
 # Working on clippet
 
-`README.md` is the spec. Keep it accurate when behaviour changes.
+`README.md` is the public overview. Keep intricate detail out of it.
+
+The spec lives in `docs/`, one file per area. Read the file for the area you are changing, and keep it accurate when behaviour changes.
+
+- `docs/library.md`: the games and clips pages
+- `docs/editor.md`: audio tracks, the timeline, trimming and keyboard
+- `docs/export.md`: rendering and archiving
+- `docs/audio-levels.md`: how closely the export must match the preview, and the test clip for it
+- `docs/performance.md`: responsiveness requirements, and the full-resolution test clip
 
 ## After finishing a feature
 
@@ -18,10 +26,6 @@ This builds, packages and silently installs over the existing copy. If the insta
 - `pnpm typecheck`: type-check main and renderer
 - `pnpm validate:levels`: check that preview and export audio levels match within 0.1 dB per track, ignoring moments that clip
 - `pnpm icon`: regenerate `build/icon.png`
-
-## Test clips
-
-`scripts/fixtures/just-volleyball.mp4` is a real 60 s capture (game and mic tracks, original audio, video scaled to 640x360) used by `pnpm validate:levels`. `scripts/fixtures/just-volleyball-full.mp4` is the same clip untouched at 1440p60, for performance tests. It is 290 MB, so it is git-ignored and exists only on this machine.
 
 ## Safety
 
