@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useSyncExternalStore, type RefObject } from "react";
 import { NO_THUMB, type Clip, type ThumbResult } from "@shared/types";
 import { api } from "./api";
 
@@ -6,6 +6,8 @@ import { api } from "./api";
 // for the session so returning to a grid paints instantly.
 
 const cache = new Map<string, ThumbResult>();
+/** Who to tell when a thumbnail lands in the cache, by cache key. */
+const listeners = new Map<string, Set<() => void>>();
 const inflight = new Map<string, Promise<ThumbResult>>();
 /** Latest known thumbnail per path, whatever its version: used as a video poster. */
 const byPath = new Map<string, string>();
@@ -13,6 +15,20 @@ const byPath = new Map<string, string>();
 const keyOf = (c: Clip): string => `${c.path}|${c.mtimeMs}|${c.size}`;
 
 export const posterFor = (path: string): string | undefined => byPath.get(path);
+
+function subscribe(key: string, onChange: () => void): () => void {
+  let set = listeners.get(key);
+  if (!set) {
+    set = new Set();
+    listeners.set(key, set);
+  }
+  const mine = set;
+  mine.add(onChange);
+  return () => {
+    mine.delete(onChange);
+    if (mine.size === 0 && listeners.get(key) === mine) listeners.delete(key);
+  };
+}
 
 function load(path: string, key: string): Promise<ThumbResult> {
   let p = inflight.get(key);
@@ -24,6 +40,7 @@ function load(path: string, key: string): Promise<ThumbResult> {
         cache.set(key, r);
         if (r.url) byPath.set(path, r.url);
         inflight.delete(key);
+        listeners.get(key)?.forEach((notify) => notify());
         return r;
       });
     inflight.set(key, p);
@@ -53,43 +70,28 @@ function useThumbResult(clip: Clip | undefined, target: RefObject<Element | null
   // The effect below goes by the path and the key, not the clip object: a rescan
   // hands every card a new object for the same file.
   const path = clip?.path;
-  const [state, setState] = useState<{ key: string; thumb: ThumbResult | undefined }>(() => ({
-    key,
-    thumb: cache.get(key),
-  }));
-
-  const thumb = state.key === key && state.thumb ? state.thumb : cache.get(key);
+  // The cache is the one source of truth: the card re-renders when its entry lands.
+  const subscribeToKey = useCallback((onChange: () => void) => subscribe(key, onChange), [key]);
+  const thumb = useSyncExternalStore(subscribeToKey, () => cache.get(key));
 
   useEffect(() => {
-    if (!path) return;
-    const cached = cache.get(key);
-    if (cached) {
-      // It arrived between the render above and this effect: nothing else would show it.
-      if (cached !== thumb) setState({ key, thumb: cached });
-      return;
-    }
-    let live = true;
+    if (!path || cache.has(key)) return;
     const request = (): void => {
-      void load(path, key).then((loaded) => {
-        if (live) setState({ key, thumb: loaded });
-      });
+      void load(path, key);
     };
     if (!target) {
       request();
-      return () => {
-        live = false;
-      };
+      return;
     }
     const el = target.current;
     if (!el) return;
     watchers.set(el, request);
     observer.observe(el);
     return () => {
-      live = false;
       watchers.delete(el);
       observer.unobserve(el);
     };
-  }, [key, path, target, thumb]);
+  }, [key, path, target]);
 
   return thumb;
 }

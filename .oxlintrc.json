@@ -42,8 +42,7 @@
     "react/no-array-index-key": "off",
     "eslint/no-await-in-loop": "off",
     "eslint/no-underscore-dangle": "off",
-    "react/refs": "off",
-    "react/set-state-in-effect": "off"
+    "react/refs": "off"
   },
   "overrides": [
     {

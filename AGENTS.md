@@ -38,7 +38,7 @@ ffmpeg argument lists keep each flag on the same line as its value, so they carr
 The lint rules are being rolled out in stages. These are off for now, because turning them on means reworking code that works:
 
 - `typescript/no-unnecessary-condition`. It needs `noUncheckedIndexedAccess` in the tsconfig to tell a real guard on an indexed read from a redundant one. Turning that on reports about 70 type errors, mostly in the audio loops.
-- `react/refs` and `react/set-state-in-effect`. The editor hooks keep the latest props in refs written during render, which these rules forbid.
+- `react/refs`. The editor hooks keep the latest props in refs written during render, which this rule forbids.
 
 ## Safety
 

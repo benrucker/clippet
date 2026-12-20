@@ -49,6 +49,7 @@ export function App(): JSX.Element {
 
   useEffect(() => {
     if (!clipsDir) return;
+    // oxlint-disable-next-line react/set-state-in-effect -- the state is set when the scan resolves, not during the effect
     void rescan();
     let last = Date.now();
     const onFocus = (): void => {
