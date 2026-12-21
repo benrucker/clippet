@@ -17,6 +17,7 @@ clippet is a Windows app for ShadowPlay captures. Open a clip, trim it, balance 
 - Plays the clip with a fader and a mono switch for every audio track. You hear changes as you make them.
 - Trims with handles on a timeline, buttons, or the keyboard.
 - Exports the trimmed clip with your mix, on the GPU when one is available. The export's audio levels match what you heard in the preview.
+- Renders in the background, with progress in the title bar, so you can open the next clip meanwhile.
 
 Exporting moves the original file into an `archived` folder beside it. clippet does not delete it.
 

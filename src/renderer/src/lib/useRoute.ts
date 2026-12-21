@@ -61,18 +61,19 @@ interface RouteNavigation extends RouteState {
 /**
  * The page the app is on, and the ways to change it: opening a page, and the
  * mouse's back and forward buttons. Until the library is `scanned`, no page
- * counts as gone. While `exporting`, the mouse buttons do nothing.
+ * counts as gone. `rendering` is the clip being exported, if one is. Its file
+ * is about to be replaced, so the mouse buttons pass over its editor.
  */
-export function useRoute(lib: Library | null, scanned: boolean, exporting: boolean): RouteNavigation {
+export function useRoute(lib: Library | null, scanned: boolean, rendering: string | null): RouteNavigation {
   const [state, setRoute] = useReducer(routeReducer, api.initialConfig.route, (initial) =>
     routeReducer({ lastGame: null, lastClip: null }, initial),
   );
   const { route } = state;
   const history = useRef(historyEndingAt(api.initialConfig.route));
-  const latest = useRef({ route, lib, scanned, exporting });
+  const latest = useRef({ route, lib, scanned, rendering });
   useLayoutEffect(() => {
-    latest.current = { route, lib, scanned, exporting };
-  }, [route, lib, scanned, exporting]);
+    latest.current = { route, lib, scanned, rendering };
+  }, [route, lib, scanned, rendering]);
 
   const transitionTo = useCallback((next: Route, kind?: NavKind) => {
     const from = latest.current.route;
@@ -95,15 +96,15 @@ export function useRoute(lib: Library | null, scanned: boolean, exporting: boole
     setRoute({ name: "games" });
   }, []);
 
-  /** Step back or forward through the visited pages, past any that are gone or would change nothing. */
+  /** Step back or forward through the visited pages, past any that are gone, closed or would change nothing. */
   const stepThroughHistory = useCallback(
     (step: -1 | 1) => {
       const now = latest.current;
-      if (now.exporting) return;
       const { entries } = history.current;
       for (let index = history.current.index + step; index >= 0 && index < entries.length; index += step) {
         const entry = entries[index]!;
         if (sameRoute(entry, now.route) || (now.scanned && !routeExists(entry, now.lib))) continue;
+        if (entry.name === "editor" && entry.clip === now.rendering) continue;
         history.current.index = index;
         transitionTo(entry);
         return;
@@ -124,14 +125,13 @@ export function useRoute(lib: Library | null, scanned: boolean, exporting: boole
   }, [stepThroughHistory]);
 
   // A restored route can point at something that has since been moved or deleted.
-  // Not during an export: that moves the open clip itself, and then leaves the editor on its own.
   useEffect(() => {
-    if (!scanned || exporting) return;
+    if (!scanned) return;
     // Fall back to the page above the first one that is gone.
     const pages = pathTo(route);
     const fallback = pages[pages.findIndex((r) => !routeExists(r, lib)) - 1];
     if (fallback) go(fallback, "fade");
-  }, [scanned, lib, route, exporting, go]);
+  }, [scanned, lib, route, go]);
 
   return { ...state, go, resetToGames };
 }

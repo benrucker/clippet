@@ -18,6 +18,12 @@ export const BackIcon = (p: SVGProps<SVGSVGElement>): JSX.Element => (
   </svg>
 );
 
+export const CloseIcon = (p: SVGProps<SVGSVGElement>): JSX.Element => (
+  <svg {...base(p)}>
+    <path d="m3.5 3.5 9 9M12.5 3.5l-9 9" />
+  </svg>
+);
+
 export const FolderIcon = (p: SVGProps<SVGSVGElement>): JSX.Element => (
   <svg {...base(p)}>
     <path d="M1.8 3.5h4.4l1.5 1.8h6.5v7.2H1.8z" />

@@ -1,4 +1,4 @@
-import { useEffect, type RefObject } from "react";
+import { useEffect } from "react";
 
 interface Actions {
   /** Jump by this many seconds from where the playhead is. */
@@ -6,18 +6,16 @@ interface Actions {
   toggle: () => void;
   markIn: () => void;
   markOut: () => void;
-  /** Keys do nothing while this is true. */
-  busy: RefObject<boolean>;
 }
 
 const isTyping = (t: EventTarget | null): boolean =>
   t instanceof HTMLElement && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable);
 
 /** The editor's keyboard shortcuts. Pass actions that keep their identity, or the listeners are re-attached on every render. */
-export function useShortcuts({ skip, toggle, markIn, markOut, busy }: Actions): void {
+export function useShortcuts({ skip, toggle, markIn, markOut }: Actions): void {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent): void => {
-      if (e.ctrlKey || e.metaKey || e.altKey || isTyping(e.target) || busy.current) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || isTyping(e.target)) return;
       let handled = true;
       switch (e.key.length === 1 ? e.key.toLowerCase() : e.key) {
         case "j":
@@ -57,5 +55,5 @@ export function useShortcuts({ skip, toggle, markIn, markOut, busy }: Actions): 
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
     };
-  }, [skip, toggle, markIn, markOut, busy]);
+  }, [skip, toggle, markIn, markOut]);
 }

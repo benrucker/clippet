@@ -1,11 +1,16 @@
 import type { JSX } from "react";
 import { MAX_NAME_LENGTH } from "@shared/fileName";
-import { Sheet } from "../../components/Sheet";
 import type { Export } from "./useExport";
 
 /** The name field and Export button beside the mixer. */
 export function ExportPanel({ exporter }: { exporter: Export }): JSX.Element {
-  const { name, setName, nameProblem, encoder, error, canSubmit, run } = exporter;
+  const { name, setName, nameProblem, encoder, waitingFor, error, canSubmit, run } = exporter;
+  // Said only when it changes what the button will do.
+  const note = waitingFor
+    ? `Waiting for ${waitingFor}.mp4 to finish rendering.`
+    : encoder && !encoder.gpu
+      ? "No GPU encoder was found, so this renders on the CPU. It will be slow."
+      : null;
   return (
     <section className="export">
       <label htmlFor="export-name">Export as</label>
@@ -18,44 +23,17 @@ export function ExportPanel({ exporter }: { exporter: Export }): JSX.Element {
           maxLength={MAX_NAME_LENGTH}
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter") void run();
+            if (e.key === "Enter") run();
             if (e.key === "Escape") e.currentTarget.blur();
           }}
         />
         <span>.mp4</span>
       </div>
       {(nameProblem || error) && <p className="export-error">{nameProblem ?? error}</p>}
-      <button type="button" className="btn btn-primary" onClick={() => void run()} disabled={!canSubmit}>
+      <button type="button" className="btn btn-primary" onClick={run} disabled={!canSubmit}>
         Export
       </button>
-      <p className="export-note">
-        {encoder && <span className={`enc${encoder.gpu ? " is-gpu" : ""}`}>{encoder.gpu ? "GPU" : "CPU"}</span>}
-        {encoder ? `${encoder.label} · ` : ""}original moves to <b>archived</b>
-      </p>
+      {note && <p className="export-note">{note}</p>}
     </section>
-  );
-}
-
-/** Covers the editor while a render runs. */
-export function RenderOverlay({ exporter, seed }: { exporter: Export; seed: string }): JSX.Element | null {
-  const { progress, fileName, cancel } = exporter;
-  if (!progress) return null;
-  return (
-    <div className="render" role="dialog" aria-label="Rendering">
-      <Sheet seed={`render:${seed}`} tear={{ top: 6, bottom: 8, left: 4, right: 4 }} className="render-sheet">
-        <p className="kicker">Rendering · {progress.encoder || "starting"}</p>
-        <p className="render-pct">
-          {Math.round(progress.fraction * 100)}
-          <small>%</small>
-        </p>
-        <div className="render-bar">
-          <i style={{ transform: `scaleX(${Math.min(1, Math.max(0, progress.fraction)).toFixed(4)})` }} />
-        </div>
-        <p className="render-name">{fileName}.mp4</p>
-        <button type="button" className="btn" onClick={() => cancel()}>
-          Cancel
-        </button>
-      </Sheet>
-    </div>
   );
 }

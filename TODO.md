@@ -35,6 +35,17 @@ Then:
 - swap the full-resolution copy that `docs/performance.md` describes, which git ignores
 - run `pnpm validate:levels`
 
+## Queue exports
+
+Only one export runs at a time. While a clip renders, the Export button is off in every other clip's editor.
+
+Let the user hit Export on a second clip and have it wait its turn:
+
+- the main process keeps a queue in `src/main/exporter.ts`, where `exportClip` now refuses a second job
+- the title bar readout says how many are waiting, and Cancel says which one it stops
+- every queued clip is marked on the clips page and stays closed, as the rendering one does now
+- a failure does not stop the exports behind it
+
 ## Make the repo public
 
 Do these in order.

@@ -120,6 +120,19 @@ button:disabled {
 .bar button {
   -webkit-app-region: no-drag;
 }
+/* While an export shows, it has the middle of the window, and the breadcrumbs keep to the left of it.
+   The third column is empty and runs under the window's buttons, which makes the middle one central. */
+.bar.has-job {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  padding-right: 16px;
+}
+.bar-left {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-width: 0;
+}
 
 .bar-logo {
   font: 21px/1 var(--display);
@@ -133,7 +146,7 @@ button:disabled {
     transform 0.25s var(--ease),
     background-color 0.15s;
 }
-.bar-logo:hover:not(:disabled) {
+.bar-logo:hover {
   transform: rotate(1deg);
   background: var(--red);
 }
@@ -165,12 +178,108 @@ button:disabled {
   padding: 4px 0;
   border-bottom: 1.5px solid transparent;
 }
-.crumbs button:hover:not(:disabled) {
+.crumbs button:hover {
   color: var(--red);
   border-color: currentColor;
 }
-.crumbs button:disabled {
-  opacity: 0.45;
+/* The export, in the middle of the title bar: its progress, then how it ended. */
+.job {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  /* Never so wide that it reaches the window's buttons. */
+  max-width: min(520px, 100vw - 300px);
+  font: 500 11px/1 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  white-space: nowrap;
+  animation: vt-fade 0.25s ease-out both;
+}
+/* The readout is a handle for the window like the bar around it, but for the parts with a tooltip. */
+.job-meter,
+.job-error {
+  -webkit-app-region: no-drag;
+}
+.job-state {
+  flex: none;
+  padding: 4px 6px 3px;
+  letter-spacing: 0.1em;
+  border: 1.5px solid var(--ink-3);
+}
+.job.is-done .job-state {
+  color: var(--fiber);
+  background: var(--ink);
+  border-color: var(--ink);
+}
+.job.is-failed .job-state {
+  color: var(--fiber);
+  background: var(--red);
+  border-color: var(--red);
+}
+.job-name {
+  flex: 0 1 auto;
+  min-width: 6ch;
+  max-width: 24ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ink);
+}
+.job-meter {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.job-bar {
+  width: 96px;
+  height: 9px;
+  border: 1.5px solid var(--ink);
+  background-image: radial-gradient(circle, rgba(28, 25, 21, 0.4) 0.9px, transparent 1.2px);
+  background-size: 4px 4px;
+  overflow: hidden;
+}
+.job-bar i {
+  display: block;
+  height: 100%;
+  background: var(--red);
+  transform-origin: left;
+  transition: transform 0.25s linear;
+}
+.job-pct {
+  /* Wide enough for 100%, so the readout does not shift as the number grows. */
+  min-width: 4ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.job-error {
+  flex: 0 100 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+.job button {
+  flex: none;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  padding: 4px 0;
+  border-bottom: 1.5px solid transparent;
+}
+.job button:hover {
+  color: var(--red);
+  border-color: currentColor;
+}
+.job .job-x {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
 }
 
 .view {
@@ -708,6 +817,27 @@ button:disabled {
   box-shadow: 2px 2px 0 var(--ink);
 }
 
+/* A clip that is being exported. It cannot be opened until the render is over. */
+.card.is-rendering {
+  pointer-events: none;
+}
+.card.is-rendering .thumb::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-color: rgba(233, 226, 208, 0.6);
+  background-image: radial-gradient(circle, rgba(28, 25, 21, 0.5) 0.9px, transparent 1.25px);
+  background-size: 4px 4px;
+}
+.card.is-rendering .card-body {
+  opacity: 0.5;
+}
+.stamp-ink {
+  background: var(--ink);
+  color: var(--paper-hi);
+  box-shadow: 2px 2px 0 var(--red);
+}
+
 /* A slip pinned above the games: something about recent clips needs attention. */
 .notice {
   display: flex;
@@ -768,45 +898,6 @@ button:disabled {
   color: var(--red);
   font-weight: 700;
   font-size: 9px;
-}
-
-/* ---- toast ------------------------------------------------------------- */
-
-.toast {
-  position: fixed;
-  left: 50%;
-  bottom: 26px;
-  z-index: 20;
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  max-width: min(720px, 90vw);
-  padding: 13px 26px;
-  background: var(--ink);
-  color: var(--paper-hi);
-  font-size: 13px;
-  translate: -50% 0;
-  animation: toast-in 0.45s var(--ease) both;
-}
-.toast span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.toast button {
-  flex: none;
-  font: 500 11px/1 var(--mono);
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: var(--tape);
-  padding: 4px 0;
-  border-bottom: 1.5px solid currentColor;
-}
-@keyframes toast-in {
-  from {
-    opacity: 0;
-    transform: translateY(18px) rotate(1.5deg);
-  }
 }
 
 /* ---- page turns -------------------------------------------------------- */

@@ -9,6 +9,8 @@ import { torn } from "../lib/torn";
 interface Props {
   game: Game;
   heroClip: string | null;
+  /** The clip being exported, if it is one of this game's. It cannot be opened until the render is over. */
+  renderingClip: string | null;
   onBack: () => void;
   onOpen: (game: Game, clip: Clip) => void;
 }
@@ -16,14 +18,21 @@ interface Props {
 const ClipCard = memo(function ClipCard({
   clip,
   hero,
+  rendering,
   onOpen,
 }: {
   clip: Clip;
   hero: boolean;
+  rendering: boolean;
   onOpen: (clip: Clip) => void;
 }): JSX.Element {
   return (
-    <button type="button" className="card clip-card" onClick={() => onOpen(clip)}>
+    <button
+      type="button"
+      className={`card clip-card${rendering ? " is-rendering" : ""}`}
+      onClick={() => onOpen(clip)}
+      disabled={rendering}
+    >
       <span className="card-face">
         <Thumb clip={clip} style={{ viewTransitionName: hero ? "hero-clip" : undefined }}>
           {(thumb) => (
@@ -37,7 +46,11 @@ const ClipCard = memo(function ClipCard({
             </>
           )}
         </Thumb>
-        {clip.edited && <span className="stamp">Trimmed</span>}
+        {rendering ? (
+          <span className="stamp stamp-ink">Rendering</span>
+        ) : (
+          clip.edited && <span className="stamp">Trimmed</span>
+        )}
         <span className="card-body">
           <span className="clip-name">{clip.name}</span>
           <span className="card-meta">
@@ -50,7 +63,7 @@ const ClipCard = memo(function ClipCard({
   );
 });
 
-export function Clips({ game, heroClip, onBack, onOpen }: Props): JSX.Element {
+export function Clips({ game, heroClip, renderingClip, onBack, onOpen }: Props): JSX.Element {
   const scroller = useScrollMemory<HTMLElement>(`clips:${game.name}`);
   const tear = torn(`banner:${game.name}`, { bottom: 10, steps: 60 });
 
@@ -86,7 +99,7 @@ export function Clips({ game, heroClip, onBack, onOpen }: Props): JSX.Element {
 
         <div className="grid grid-clips">
           {game.clips.map((c) => (
-            <ClipCard key={c.path} clip={c} hero={c.path === hero} onOpen={open} />
+            <ClipCard key={c.path} clip={c} hero={c.path === hero} rendering={c.path === renderingClip} onOpen={open} />
           ))}
         </div>
       </div>

@@ -91,6 +91,13 @@ function createWindow(): void {
   else void win.loadFile(path.join(__dirname, "../renderer/index.html"));
 }
 
+/** Shows a render's progress on the taskbar button, where it can be seen with the window minimised. */
+function showTaskbarProgress(fraction: number | null): void {
+  if (!win || win.isDestroyed()) return;
+  // Below zero takes the bar away. Above one makes it pulse, for a render that has not reported yet.
+  win.setProgressBar(fraction === null ? -1 : fraction > 0 ? fraction : 2);
+}
+
 function registerIpc(): void {
   ipcMain.on(IPC.configGet, (e) => {
     e.returnValue = getConfig();
@@ -152,7 +159,9 @@ function registerIpc(): void {
     requireClip(req.path);
     const result = await exportClip(req, (p) => {
       if (!e.sender.isDestroyed()) e.sender.send(IPC.exportProgress, p);
+      showTaskbarProgress(p.fraction);
     });
+    showTaskbarProgress(null);
     // The export can take the original's path, and it is already trimmed.
     if (result.ok) forgetTrim(req.path);
     return result;

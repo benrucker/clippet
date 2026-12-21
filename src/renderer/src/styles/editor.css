@@ -613,6 +613,9 @@
   display: flex;
   flex-direction: column;
   gap: 9px;
+  /* As wide as the mixer makes the column, and no wider: a long message wraps. */
+  width: 0;
+  min-width: 100%;
 }
 .export label {
   font: 500 10px/1 var(--mono);
@@ -668,80 +671,4 @@
   font: 10px/1.5 var(--mono);
   letter-spacing: 0.04em;
   color: var(--ink-2);
-}
-.export-note b {
-  font-weight: 500;
-  color: var(--ink);
-}
-.enc {
-  display: inline-block;
-  margin-right: 7px;
-  padding: 0 5px;
-  font-weight: 500;
-  letter-spacing: 0.1em;
-  border: 1.5px solid var(--ink-3);
-}
-.enc.is-gpu {
-  color: var(--fiber);
-  background: var(--ink);
-  border-color: var(--ink);
-}
-
-/* ---- rendering --------------------------------------------------------- */
-
-.render {
-  position: absolute;
-  inset: 0;
-  z-index: 10;
-  display: grid;
-  place-items: center;
-  background-color: rgba(233, 226, 208, 0.8);
-  background-image: radial-gradient(circle, rgba(28, 25, 21, 0.34) 1px, transparent 1.5px);
-  background-size: 6px 6px;
-  animation: vt-fade 0.2s ease-out both;
-}
-.render-sheet {
-  width: 400px;
-  transform: rotate(-1deg);
-  animation: settle 0.45s var(--ease) both;
-}
-.render-sheet .sheet-face {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 34px 34px 32px;
-}
-.render-pct {
-  font: 120px/0.84 var(--display);
-  font-variant-numeric: tabular-nums;
-}
-.render-pct small {
-  font-size: 44px;
-  margin-left: 4px;
-  color: var(--red);
-}
-.render-bar {
-  width: 100%;
-  height: 14px;
-  border: 1.5px solid var(--ink);
-  background-image: radial-gradient(circle, rgba(28, 25, 21, 0.4) 0.9px, transparent 1.2px);
-  background-size: 4px 4px;
-  overflow: hidden;
-}
-.render-bar i {
-  display: block;
-  height: 100%;
-  background: var(--red);
-  transform-origin: left;
-  transition: transform 0.25s linear;
-}
-.render-name {
-  font: 12px/1.3 var(--mono);
-  color: var(--ink-2);
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  margin-bottom: 6px;
 }

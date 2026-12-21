@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type JSX } from "react";
-import type { ClipInfo, ExportResult } from "@shared/types";
+import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from "react";
+import type { ClipInfo, ExportRequest } from "@shared/types";
 import { mediaUrl } from "@shared/urls";
 import { BackIcon, PauseIcon, PlayIcon, SpinnerIcon } from "../components/Icons";
 import { MixerPanel, type MixerPanelHandle } from "../components/MixerPanel";
@@ -8,9 +8,9 @@ import { api } from "../lib/api";
 import { clock } from "../lib/format";
 import { isWholeClip } from "../lib/selection";
 import { posterFor } from "../lib/thumbs";
-import { ExportPanel, RenderOverlay } from "./editor/ExportPanel";
+import { ExportPanel } from "./editor/ExportPanel";
 import { useAudio } from "./editor/useAudio";
-import { useExport } from "./editor/useExport";
+import { useExport, type ExportFailure } from "./editor/useExport";
 import { useSelection } from "./editor/useSelection";
 import { useShortcuts } from "./editor/useShortcuts";
 import { useTransport } from "./editor/useTransport";
@@ -18,15 +18,18 @@ import { useTransport } from "./editor/useTransport";
 interface Props {
   clipPath: string;
   onBack: () => void;
-  /** Told when an export starts, and again when it is over or the editor closes. */
-  onExporting: (active: boolean) => void;
-  onExported: (result: ExportResult & { ok: true }) => void | Promise<void>;
+  /** The name of the export that is running, if one is. It is never this clip's: that one cannot be opened. */
+  rendering: string | null;
+  /** The last export of this clip, if it failed and has not been dismissed. */
+  failure: ExportFailure | null;
+  /** Runs the export and leaves the editor. */
+  onExport: (req: ExportRequest) => void;
 }
 
 /** What the meters are fed while there is no mixer to read. */
 const NO_LEVELS = new Float32Array(2);
 
-export function Editor({ clipPath, onBack, onExporting, onExported }: Props): JSX.Element {
+export function Editor({ clipPath, onBack, rendering, failure, onExport }: Props): JSX.Element {
   const [info, setInfo] = useState<ClipInfo | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [decoded, setDecoded] = useState(false);
@@ -36,8 +39,6 @@ export function Editor({ clipPath, onBack, onExporting, onExported }: Props): JS
   const panel = useRef<MixerPanelHandle>(null);
   const timeText = useRef<HTMLSpanElement>(null);
   const lastWaveform = useRef(0);
-  /** An export is running: playback and the keyboard are held. */
-  const busy = useRef(false);
 
   useEffect(() => {
     let live = true;
@@ -75,7 +76,7 @@ export function Editor({ clipPath, onBack, onExporting, onExported }: Props): JS
     [mixer],
   );
 
-  const transport = useTransport({ video, mixer, selection: selection.latest, busy, onTime: showTime, onFrame });
+  const transport = useTransport({ video, mixer, selection: selection.latest, onTime: showTime, onFrame });
   const { seekTo, pause, toggle, time } = transport;
 
   // Open a trimmed clip on the first frame of its selection, not of the file.
@@ -88,29 +89,22 @@ export function Editor({ clipPath, onBack, onExporting, onExported }: Props): JS
   const markIn = useCallback(() => markSelectionIn(time.current), [markSelectionIn, time]);
   const markOut = useCallback(() => markSelectionOut(time.current), [markSelectionOut, time]);
   const skip = useCallback((seconds: number) => seekTo(time.current + seconds), [seekTo, time]);
-  useShortcuts({ skip, toggle, markIn, markOut, busy });
+  useShortcuts({ skip, toggle, markIn, markOut });
 
   const exporter = useExport({
     clipPath,
     info,
     trim: selection.trim,
     settings: audio.settings,
-    onStart: () => {
+    rendering,
+    failure,
+    onExport: (req) => {
       pause();
       // Written now so nothing is still pending when the export replaces the file.
       selection.flush();
+      onExport(req);
     },
-    onExported,
   });
-  const exporting = exporter.progress !== null;
-  useLayoutEffect(() => {
-    busy.current = exporting;
-  }, [exporting]);
-  useEffect(() => {
-    if (!exporting) return;
-    onExporting(true);
-    return () => onExporting(false);
-  }, [exporting, onExporting]);
 
   const trackNames = useMemo(() => info?.audio.map((a) => a.name) ?? [], [info]);
   const duration = info?.duration ?? 0;
@@ -234,8 +228,6 @@ export function Editor({ clipPath, onBack, onExporting, onExported }: Props): JS
         />
         <ExportPanel exporter={exporter} />
       </div>
-
-      <RenderOverlay exporter={exporter} seed={clipPath} />
     </main>
   );
 }

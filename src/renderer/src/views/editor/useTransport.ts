@@ -7,8 +7,6 @@ interface Options {
   mixer: RefObject<Mixer | null>;
   /** The selection and the clip's length, read as playback runs. */
   selection: RefObject<Trim & { duration: number }>;
-  /** Playback cannot start while this is true. */
-  busy: RefObject<boolean>;
   /** The playhead moved. Called from the animation loop, so it must not go through React state. */
   onTime: (time: number) => void;
   /** Called once per animation frame, after the transport has been brought up to date. */
@@ -52,7 +50,7 @@ export interface Transport {
  * have to keep their identity between renders, because the one animation loop
  * is built around them.
  */
-export function useTransport({ video, mixer, selection, busy, onTime, onFrame }: Options): Transport {
+export function useTransport({ video, mixer, selection, onTime, onFrame }: Options): Transport {
   const [playing, setPlaying] = useState(false);
   const [waiting, setWaiting] = useState(false);
   const time = useRef(0);
@@ -94,11 +92,11 @@ export function useTransport({ video, mixer, selection, busy, onTime, onFrame }:
   const play = useCallback(() => {
     const v = video.current;
     const { start, end, duration } = selection.current;
-    if (!v || !(duration > 0) || busy.current) return;
+    if (!v || !(duration > 0)) return;
     // Sitting on the out point (or the very end) means "play the selection again".
     if (Math.abs(time.current - end) < 0.05 || time.current >= duration - 0.05) seekTo(start);
     void v.play().catch(() => undefined);
-  }, [video, selection, busy, seekTo]);
+  }, [video, selection, seekTo]);
 
   const toggle = useCallback(() => {
     if (video.current?.paused === false) pause();
