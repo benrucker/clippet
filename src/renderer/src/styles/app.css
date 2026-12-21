@@ -14,6 +14,8 @@
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   /* The space a page keeps clear on its left and right. */
   --gutter: 36px;
+  /* The height of the title bar. The main process gives the window's own buttons the same height. */
+  --bar-h: 40px;
   /* How long a page turn takes, and how it moves. */
   --turn-time: 0.3s;
   --turn-ease: cubic-bezier(0.3, 0.2, 0.15, 1);
@@ -95,19 +97,24 @@ button:disabled {
 /* ---- shell ------------------------------------------------------------- */
 
 .app {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
 }
 
+/* The title bar lies over the top of the page and has no paper of its own. */
 .bar {
-  flex: none;
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 10;
   display: flex;
   align-items: center;
   gap: 18px;
-  height: 40px;
+  height: var(--bar-h);
   padding: 0 150px 0 16px;
   -webkit-app-region: drag;
+  view-transition-name: bar;
 }
 
 .bar button {
@@ -170,14 +177,51 @@ button:disabled {
   flex: 1;
   min-height: 0;
   position: relative;
+  /* The view fills the window. This border keeps its contents below the title bar. */
+  border-top: var(--bar-h) solid transparent;
   /* Its own paper, so a page snapshot is opaque when it is torn away. */
   background: var(--paper) var(--grain);
+  /* The paper runs up behind the title bar, with its grain in step with the window's. */
+  background-origin: border-box;
   view-transition-name: page;
 }
 
+/* A scrolling page starts below the title bar and scrolls up behind it. */
 .scroll {
   overflow-y: auto;
   overflow-x: hidden;
+  border-top-width: 0;
+  padding-top: var(--bar-h);
+}
+/* The window's buttons cover the top right corner, so the scrollbar starts below them. */
+.scroll::-webkit-scrollbar-track {
+  margin-top: var(--bar-h);
+}
+/* A strip of paper behind the title bar, which stays at the top of the page.
+   A scrolled page is cut off at the bar's lower edge. At the top of the page
+   the strip is clear, so the burst on the games page shows whole. */
+.scroll::before {
+  content: "";
+  display: block;
+  position: sticky;
+  /* Measured from below the page's top padding, so this is the top of the window. */
+  top: calc(-1 * var(--bar-h));
+  z-index: 5;
+  height: var(--bar-h);
+  /* It takes up no room: it lies over the page's top padding. */
+  margin-top: calc(-1 * var(--bar-h));
+  background: var(--paper) var(--grain);
+  pointer-events: none;
+  opacity: 0;
+  animation: bar-solid linear both;
+  animation-timeline: scroll();
+  /* Solid before anything but the burst has scrolled up to the bar. */
+  animation-range: 0 12px;
+}
+@keyframes bar-solid {
+  to {
+    opacity: 1;
+  }
 }
 
 .page {
@@ -770,6 +814,14 @@ button:disabled {
 
 ::view-transition-old(root),
 ::view-transition-new(root) {
+  animation: none;
+}
+
+/* The title bar lies over the pages, so it has a layer of its own above them. It changes at once. */
+::view-transition-old(bar) {
+  display: none;
+}
+::view-transition-new(bar) {
   animation: none;
 }
 

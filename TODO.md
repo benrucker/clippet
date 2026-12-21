@@ -1,5 +1,21 @@
 # Todo
 
+## Check the title bar change in the app
+
+The title bar now lies over the page, so the red burst on the games page shows whole. Nobody has looked at this in the app yet. It was checked only in an offscreen copy of the pages, built from the real stylesheet with stand-in cards. The rules are `.bar`, `.view` and `.scroll` in `src/renderer/src/styles/app.css`.
+
+Run the app and check that:
+
+- at the top of the games page, the burst is whole and runs up behind the title bar
+- on a scrolled games or clips page, the title bar's lower edge cuts the page off, and nothing shows behind the logo or the breadcrumbs
+- over the first 12px of scroll, the paper behind the title bar comes in without a visible jump
+- the scrollbar starts below the window's buttons
+- during a page turn in either direction, the title bar stays on top of the tear
+- the editor and the setup page look as they did
+- scrolling a full library is as smooth as before
+
+Delete this section once that is done.
+
 ## Find a new test clip
 
 `scripts/fixtures/just-volleyball.mp4` has a live microphone track, so it can't go public. Replace it with a clip that is fine to publish.
