@@ -1,0 +1,34 @@
+# Todo
+
+## Find a new test clip
+
+`scripts/fixtures/just-volleyball.mp4` has a live microphone track, so it can't go public. Replace it with a clip that is fine to publish.
+
+The new clip should be:
+
+- a real ShadowPlay capture, about 60 seconds long
+- two audio tracks, system audio first and microphone second, both with sound
+- loud enough in places that a mix clips, because `pnpm validate:levels` tests the clipping exemption on it
+- free of other people's voices and anything else private
+
+Keep the original audio and scale the video down to 640x360, as the current fixture does. That keeps the file near 5 MB.
+
+Then:
+
+- update the file name in `scripts/validate-levels.ts`, `docs/audio-levels.md` and `docs/performance.md`
+- swap the full-resolution copy that `docs/performance.md` describes, which git ignores
+- run `pnpm validate:levels`
+
+## Make the repo public
+
+Do these in order.
+
+1. Replace the test clip, as above.
+2. Clean the history. The old clip stays in commit `9ddca1c` after it is deleted, and 39 commits carry a personal email address as author. Either rewrite history to drop the file and map the address to the GitHub noreply one, or publish a fresh repo with one squashed commit.
+3. Set `git config user.email` to the GitHub noreply address, and turn on "Keep my email addresses private" in GitHub settings.
+4. Choose a licence and add a `LICENSE` file.
+5. Add ffmpeg's licence text and a link to its source to the release, because the installer bundles a GPL build of ffmpeg.
+6. Delete the stale remote branch `claude/init-electron-video-editor-7cBMr`.
+7. Change the repo's visibility to public.
+
+Once it is public, add auto-update with `electron-updater`, publishing installers to this repo's GitHub releases.
