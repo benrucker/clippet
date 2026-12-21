@@ -10,6 +10,7 @@ import {
 import { MAX_DB, MIN_DB } from "@shared/mix";
 import { DEFAULT_TRACK, type AudioTrackInfo, type TrackSetting } from "@shared/types";
 import { ampToPos, dbToPos, FADER_TICKS, formatDb, posToDb } from "../lib/fader";
+import type { AudioFallback } from "../lib/mixer";
 
 export interface MixerPanelHandle {
   /** Feed the latest post-fader peaks; called once per animation frame. */
@@ -20,13 +21,29 @@ interface Props {
   /** `null` while the clip is still being read. */
   tracks: AudioTrackInfo[] | null;
   settings: TrackSetting[];
-  /** Shown under the strips when the preview cannot play this clip's audio. */
-  note?: string;
+  /** Set when the preview is not playing this clip's audio the usual way. The panel says so. */
+  fallback?: AudioFallback;
   onChange: (track: number, patch: Partial<TrackSetting>) => void;
 }
 
 /** Where unity sits on the fader's travel, for the stylesheet's unity mark and meter colours. */
 const UNITY = { "--unity": `${(dbToPos(0) * 100).toFixed(2)}%` } as CSSProperties;
+
+/**
+ * What the panel says about each fallback: a flag for the header with a tooltip,
+ * and for one that changes what is heard, a note under the strips.
+ */
+const FALLBACKS: Record<AudioFallback, { flag: string; tip?: string; title?: string; note?: string }> = {
+  streamed: {
+    flag: "Streamed",
+    tip: "This clip is too long to load whole, so its audio plays from disk. After a far jump, playback waits a moment for it. The export comes out the same.",
+  },
+  video: {
+    flag: "No mixer",
+    title: "Mixer unavailable",
+    note: "You are hearing the video’s own audio, which is its first track as recorded. The faders do nothing to it, but they still set the export.",
+  },
+};
 
 const clampDb = (db: number): number => Math.min(MAX_DB, Math.max(MIN_DB, Math.round(db * 10) / 10));
 
@@ -118,7 +135,7 @@ const Scale = (): JSX.Element => (
 );
 
 export const MixerPanel = forwardRef<MixerPanelHandle, Props>(function MixerPanel(
-  { tracks: loaded, settings, note, onChange },
+  { tracks: loaded, settings, fallback, onChange },
   ref,
 ): JSX.Element {
   const covers = useRef<(HTMLElement | null)[]>([]);
@@ -126,6 +143,7 @@ export const MixerPanel = forwardRef<MixerPanelHandle, Props>(function MixerPane
   const lamp = useRef<HTMLSpanElement>(null);
   const over = useRef(0);
   const tracks = loaded ?? [];
+  const said = fallback && tracks.length > 0 ? FALLBACKS[fallback] : null;
 
   useImperativeHandle(ref, () => ({
     tick(levels, dt) {
@@ -168,10 +186,13 @@ export const MixerPanel = forwardRef<MixerPanelHandle, Props>(function MixerPane
     <aside className="mixer" style={UNITY}>
       <header className="mixer-head">
         <h2>Mix</h2>
-        <span className="mixer-sub">{tracks.length === 1 ? "1 track" : `${tracks.length} tracks`}</span>
+        <span className="mixer-sub">
+          {said && <b title={said.tip}>{said.flag}</b>}
+          {tracks.length === 1 ? "1 track" : `${tracks.length} tracks`}
+        </span>
       </header>
       {tracks.length === 0 ? (
-        <p className="mixer-empty">{loaded && (note ?? "This clip has no audio tracks.")}</p>
+        <p className="mixer-empty">{loaded && "This clip has no audio tracks."}</p>
       ) : (
         <div className="strips">
           {tracks.map((t, i) => {
@@ -219,7 +240,12 @@ export const MixerPanel = forwardRef<MixerPanelHandle, Props>(function MixerPane
           </div>
         </div>
       )}
-      {note && tracks.length > 0 && <p className="mixer-note">{note}</p>}
+      {said?.note && (
+        <p className="mixer-note" role="status">
+          <b>{said.title}</b>
+          {said.note}
+        </p>
+      )}
     </aside>
   );
 });

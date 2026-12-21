@@ -26,12 +26,17 @@ const MONO = "pan=stereo|c0=0.5*c0+0.5*c1|c1=0.5*c0+0.5*c1";
  * Decode one audio track to raw interleaved stereo f32le @ 48 kHz on stdout.
  * Float, like the export's own filter graph, so peaks a recording carries above
  * full scale reach the preview mix exactly as they reach the export mix.
+ *
+ * `start` begins that many whole seconds into the clip instead, for a clip too
+ * long to decode whole. ffmpeg lands the seek on the sample, so the first frame
+ * out is the one stamped `start`.
  */
-export function pcmArgs(input: string, track: number, channels: number): string[] {
+export function pcmArgs(input: string, track: number, channels: number, start = 0): string[] {
   const chain = [...toStereo(channels), `aresample=${RATE}:async=1:first_pts=0`].join(",");
   // oxfmt-ignore
   return [
     "-v", "error", "-nostdin",
+    ...(start > 0 ? ["-ss", String(Math.floor(start))] : []),
     "-i", input,
     "-map", `0:a:${track}`,
     "-af", chain,

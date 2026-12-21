@@ -19,6 +19,8 @@ type VideoEvent = SyntheticEvent<HTMLVideoElement>;
 
 export interface Transport {
   playing: boolean;
+  /** Playing, but the picture is being held until the audio there has loaded. */
+  waiting: boolean;
   /** Where the playhead is, in seconds. */
   time: RefObject<number>;
   seekTo: (time: number) => void;
@@ -41,6 +43,10 @@ export interface Transport {
 /**
  * Playback of the picture and the mixer as one transport.
  *
+ * Either side can keep the other waiting. When the video stalls, its events
+ * pause the mixer. When a streamed clip's audio is not loaded yet, as after a
+ * far jump, the loop below holds the picture until it is.
+ *
  * Everything that changes per frame lives in refs and is pushed out through
  * `onTime` and `onFrame`: it must never wait on React. `onTime` and `onFrame`
  * have to keep their identity between renders, because the one animation loop
@@ -48,8 +54,11 @@ export interface Transport {
  */
 export function useTransport({ video, mixer, selection, busy, onTime, onFrame }: Options): Transport {
   const [playing, setPlaying] = useState(false);
+  const [waiting, setWaiting] = useState(false);
   const time = useRef(0);
   const pendingSeek = useRef<number | null>(null);
+  /** Where the picture is being held for audio that has been asked for. */
+  const awaited = useRef<number | null>(null);
   const resumeAfterScrub = useRef(false);
 
   const seekTo = useCallback(
@@ -64,13 +73,21 @@ export function useTransport({ video, mixer, selection, busy, onTime, onFrame }:
       else v.currentTime = t;
       const m = mixer.current;
       if (m?.playing) m.seek(t);
+      else m?.cue(t, !v.paused);
       onTime(t);
     },
     [video, mixer, selection, onTime],
   );
 
   const pause = useCallback(() => {
-    video.current?.pause();
+    const v = video.current;
+    if (v) {
+      v.pause();
+      // A picture held for audio is let go, so that it is not still held at the next play.
+      if (v.playbackRate === 0) v.playbackRate = 1;
+    }
+    awaited.current = null;
+    setWaiting(false);
     mixer.current?.pause();
   }, [video, mixer]);
 
@@ -100,6 +117,7 @@ export function useTransport({ video, mixer, selection, busy, onTime, onFrame }:
   const videoEvents = useMemo(() => {
     const stopped = (): void => {
       setPlaying(false);
+      setWaiting(false);
       mixer.current?.pause();
     };
     return {
@@ -137,7 +155,26 @@ export function useTransport({ video, mixer, selection, busy, onTime, onFrame }:
         } else {
           time.current = t;
           onTime(t);
-          if (m?.playing && v.readyState >= 3) {
+          if (m && !m.ready(t)) {
+            // The audio here is not loaded yet. Hold the picture for it at rate
+            // zero, which stops it without making it count as paused.
+            if (v.playbackRate !== 0) {
+              v.playbackRate = 0;
+              setWaiting(true);
+            }
+            if (m.playing) m.pause();
+            if (awaited.current !== t) {
+              awaited.current = t;
+              m.cue(t, true);
+            }
+          } else if (v.playbackRate === 0) {
+            awaited.current = null;
+            v.playbackRate = 1;
+            setWaiting(false);
+            steer = 0;
+            // A video that is itself stalled starts the mixer from its own event.
+            if (v.readyState >= 3) m?.play(t);
+          } else if (m?.playing && v.readyState >= 3) {
             // The audio clock is the reference. The (muted) picture is steered onto it
             // with a small rate change, engaged only when it has wandered and released
             // once it is back: rate changes are not free, so they must be rare.
@@ -161,5 +198,5 @@ export function useTransport({ video, mixer, selection, busy, onTime, onFrame }:
     return () => cancelAnimationFrame(raf);
   }, [video, mixer, selection, pause, seekTo, onTime, onFrame]);
 
-  return { playing, time, seekTo, pause, toggle, scrubStart, scrubEnd, videoEvents };
+  return { playing, waiting, time, seekTo, pause, toggle, scrubStart, scrubEnd, videoEvents };
 }

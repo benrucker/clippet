@@ -30,6 +30,13 @@ export const PlayIcon = (p: SVGProps<SVGSVGElement>): JSX.Element => (
   </svg>
 );
 
+/** Three quarters of a ring, which the stylesheet turns. */
+export const SpinnerIcon = (p: SVGProps<SVGSVGElement>): JSX.Element => (
+  <svg {...base(p)} className="spinner" strokeWidth={2.2}>
+    <path d="M8 2.2a5.8 5.8 0 1 1-5.8 5.8" />
+  </svg>
+);
+
 export const PauseIcon = (p: SVGProps<SVGSVGElement>): JSX.Element => (
   <svg {...base(p)} fill="currentColor" stroke="none">
     <path d="M3.5 2.5h3.2v11H3.5zM9.3 2.5h3.2v11H9.3z" />

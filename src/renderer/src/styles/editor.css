@@ -69,6 +69,20 @@
 .play:disabled {
   opacity: 0.5;
 }
+/* Shown in place of the pause icon while the picture waits for streamed audio. */
+.spinner {
+  animation: spin 0.7s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}
 
 .time {
   display: flex;
@@ -342,16 +356,39 @@
   text-transform: uppercase;
   color: var(--ink-2);
 }
+/* The flag that the preview is on a fallback, like a strip of tape on the panel. */
+.mixer-sub b {
+  margin-right: 8px;
+  padding: 3px 6px 2px;
+  font-weight: 500;
+  color: var(--ink);
+  background: var(--tape);
+  border: 1.5px solid var(--ink);
+}
 
-.mixer-empty,
-.mixer-note {
+.mixer-empty {
   font-size: 12.5px;
   color: var(--ink-2);
   max-width: 30ch;
 }
 .mixer-note {
   flex: none;
-  margin-top: 12px;
+  /* As wide as the strips make the panel, without widening it. */
+  width: 0;
+  min-width: 100%;
+  margin-top: 14px;
+  padding: 9px 11px 10px;
+  font-size: 12px;
+  line-height: 1.4;
+  background: var(--tape);
+  border: 1.5px solid var(--ink);
+}
+.mixer-note b {
+  display: block;
+  margin-bottom: 5px;
+  font: 500 10px/1 var(--mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
 }
 
 .strips {

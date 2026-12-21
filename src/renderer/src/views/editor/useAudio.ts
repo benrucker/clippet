@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import type { ClipInfo, TrackSetting } from "@shared/types";
 import { pcmUrl } from "@shared/urls";
 import { api } from "../../lib/api";
-import { ClipTooLongError, Mixer } from "../../lib/mixer";
+import { Mixer, type AudioFallback } from "../../lib/mixer";
 import { rememberTrack, resolveTrackSettings, type TrackPrefs } from "../../lib/trackPrefs";
 
 // What is remembered about the mix, for the session. It lives outside the hook
@@ -13,15 +13,15 @@ export interface Audio {
   /** The preview mixer, once this clip's audio has started loading into it. */
   mixer: RefObject<Mixer | null>;
   settings: TrackSetting[];
-  /** Set when the preview cannot play this clip's audio. The settings still apply to the export. */
-  note: string | undefined;
+  /** Set when the preview is not playing this clip's audio the usual way. */
+  fallback: AudioFallback | undefined;
   change: (track: number, patch: Partial<TrackSetting>) => void;
 }
 
 /** The clip's audio: the preview mixer and the per-track settings that drive it. */
 export function useAudio(info: ClipInfo | null, video: RefObject<HTMLVideoElement | null>): Audio {
   const mixer = useRef<Mixer | null>(null);
-  const [note, setNote] = useState<string | undefined>();
+  const [fallback, setFallback] = useState<AudioFallback | undefined>();
 
   const remembered = useMemo(() => (info ? resolveTrackSettings(info.audio, prefs) : []), [info]);
   const [changed, setChanged] = useState<TrackSetting[] | null>(null);
@@ -38,24 +38,21 @@ export function useAudio(info: ClipInfo | null, video: RefObject<HTMLVideoElemen
     const start = async (): Promise<void> => {
       const m = await Mixer.get();
       if (!live) return;
+      const v = video.current;
       m.load(
-        info.audio.map((a) => pcmUrl(info.path, a.index, a.channels)),
+        info.audio.map((a) => (from: number) => pcmUrl(info.path, a.index, a.channels, from)),
         info.duration,
         latest.current,
+        v?.currentTime,
       );
       loaded = mixer.current = m;
+      if (m.streamed) setFallback("streamed");
       // The picture may already be playing by the time the audio engine is up.
-      const v = video.current;
       if (v && !v.paused && v.readyState >= 3) m.play(v.currentTime);
     };
-    // Whether the engine would not start or the clip would not load, the mix still applies to the export.
-    start().catch((e: unknown) => {
-      if (!live) return;
-      setNote(
-        e instanceof ClipTooLongError
-          ? "This clip is too long to preview its audio. The mix below still applies to the export."
-          : "Audio preview is unavailable. The mix below still applies to the export.",
-      );
+    // Without the engine there is still the video's own audio.
+    start().catch(() => {
+      if (live) setFallback("video");
     });
     return () => {
       live = false;
@@ -77,5 +74,5 @@ export function useAudio(info: ClipInfo | null, video: RefObject<HTMLVideoElemen
     api.setConfig(prefs);
   }, []);
 
-  return { mixer, settings, note, change };
+  return { mixer, settings, fallback, change };
 }

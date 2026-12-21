@@ -8,13 +8,27 @@ Clips have multiple audio tracks, one for the microphone and one for system audi
 - Every track has a fader for volume control and a mono toggle.
 - Volume and mono status persist across reloads and clips.
 - Changing the volume or mono affects the preview in real time, with no buffer.
-- The preview holds every track's decoded audio in memory, which limits how long a clip it can play.
-  - A track can be at most about 86 minutes long.
-  - All the tracks together can take at most half of the machine's memory. A minute of one track takes 23 MB.
-  - Past either limit the video plays without sound and the mix panel says so. The faders and mono toggles still apply to the export.
 - The microphone track is made mono automatically.
   - The editor detects it by its name. For ShadowPlay's untitled pair of tracks, it is the second one.
   - Toggling mono by hand overrides this, and the editor remembers that choice.
+
+### Long clips
+
+The preview decodes every track's audio into memory, which is what makes seeking and fader moves instant. That limits how long a clip it can hold.
+
+- A track can be at most about 86 minutes long.
+- All the tracks together can take at most half of the machine's memory. A minute of one track takes 23 MB.
+
+A clip past either limit is streamed instead. The mixer reads each track from disk around the playhead, 60 seconds either side, and starts again from the new place after a jump further than that.
+
+- Every track still plays, with its fader, mono toggle, meter and waveform.
+- After a far jump the picture waits for the audio, so the two always start together. The wait is about a tenth of a second on an SSD.
+- While it waits, the play button shows a spinner in place of its icon. Pressing it still pauses.
+- The mix panel shows a "Streamed" flag, with a tooltip saying why. Nothing else about the editor changes.
+
+### No mixer
+
+If the audio engine cannot start, the video plays its own audio, which is the clip's first track as recorded. The faders and meters do nothing to it, and the mix panel says so. The export still uses the faders.
 
 ## Video
 

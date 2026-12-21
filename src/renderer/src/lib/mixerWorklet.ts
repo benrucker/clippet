@@ -4,12 +4,20 @@ import { mixTrack } from "@shared/mix";
 // track and mixes straight from memory, so tracks stay sample-locked to each
 // other and a fader move is audible within one 128-frame quantum (2.7 ms).
 //
+// A clip too long to hold whole is streamed: each track is then a short run of
+// blocks around the playhead, which the main thread keeps topped up and
+// replaces when playback jumps somewhere else. Everything downstream of the
+// PCM is the same either way.
+//
 // `processor` is shipped to the worklet as source text (see `workletSource`),
 // so it may only reference its own parameter and worklet globals.
 
 export type ToWorklet =
-  | { type: "init"; gen: number; frames: number; gains: number[]; monos: number[] }
-  | { type: "chunk"; gen: number; track: number; frame: number; length: number; buffer: ArrayBuffer }
+  | { type: "init"; gen: number; frames: number; streamed: boolean; gains: number[]; monos: number[] }
+  /** `drop`, for a streamed clip: the track's blocks that end at or before this frame are let go. */
+  | { type: "chunk"; gen: number; track: number; frame: number; length: number; buffer: ArrayBuffer; drop?: number }
+  /** A streamed clip is about to be sent from somewhere else: forget every block. */
+  | { type: "flush" }
   | { type: "params"; track: number; gain: number; mono: number }
   | { type: "play"; seq: number; frame: number }
   | { type: "seek"; seq: number; frame: number }
@@ -30,9 +38,19 @@ export interface FromWorklet {
 }
 
 function processor(mix: typeof mixTrack): void {
+  interface Block {
+    /** The clip frame its first sample belongs to. */
+    frame: number;
+    frames: number;
+    pcm: Float32Array;
+  }
+
   interface Track {
+    /** The whole track, filled from the start, when the clip is held in memory. */
     pcm: Float32Array;
     loaded: number;
+    /** A streamed clip's blocks, in order; `null` when the clip is held in memory. */
+    blocks: Block[] | null;
     g: number;
     gTarget: number;
     m: number;
@@ -62,8 +80,9 @@ function processor(mix: typeof mixTrack): void {
           this.gen = d.gen;
           this.frames = d.frames;
           this.tracks = d.gains.map((g, i) => ({
-            pcm: new Float32Array(d.frames * 2),
+            pcm: new Float32Array(d.streamed ? 0 : d.frames * 2),
             loaded: 0,
+            blocks: d.streamed ? [] : null,
             g,
             gTarget: g,
             m: d.monos[i] ?? 0,
@@ -78,6 +97,12 @@ function processor(mix: typeof mixTrack): void {
         case "chunk": {
           const t = this.tracks[d.track];
           if (!t || d.gen !== this.gen) break;
+          if (t.blocks) {
+            const drop = d.drop ?? 0;
+            for (let b = t.blocks[0]; b && b.frame + b.frames <= drop; b = t.blocks[0]) t.blocks.shift();
+            t.blocks.push({ frame: d.frame, frames: d.length / 2, pcm: new Float32Array(d.buffer, 0, d.length) });
+            break;
+          }
           const room = t.pcm.length - d.frame * 2;
           const n = Math.min(d.length, room);
           if (n > 0) {
@@ -86,6 +111,9 @@ function processor(mix: typeof mixTrack): void {
           }
           break;
         }
+        case "flush":
+          for (const t of this.tracks) if (t.blocks) t.blocks.length = 0;
+          break;
         case "params": {
           const t = this.tracks[d.track];
           if (t) {
@@ -143,7 +171,17 @@ function processor(mix: typeof mixTrack): void {
       const peaks = this.peaks;
       for (let i = 0; i < tracks.length; i++) {
         const t = tracks[i]!;
-        mix(t.pcm, t.loaded, this.pos, n, L, R, t.g, t.gTarget, t.m, t.mTarget, peaks, i * 2);
+        if (t.blocks) {
+          // A quantum can straddle two blocks; each mixes its own part of it.
+          for (const k of t.blocks) {
+            const at = this.pos - k.frame;
+            if (at < k.frames && at + n > 0) {
+              mix(k.pcm, k.frames, at, n, L, R, t.g, t.gTarget, t.m, t.mTarget, peaks, i * 2);
+            }
+          }
+        } else {
+          mix(t.pcm, t.loaded, this.pos, n, L, R, t.g, t.gTarget, t.m, t.mTarget, peaks, i * 2);
+        }
         t.g = t.gTarget;
         t.m = t.mTarget;
       }

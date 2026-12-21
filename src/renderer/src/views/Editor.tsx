@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type JSX } from "react";
 import type { ClipInfo, ExportResult } from "@shared/types";
 import { mediaUrl } from "@shared/urls";
-import { BackIcon, PauseIcon, PlayIcon } from "../components/Icons";
+import { BackIcon, PauseIcon, PlayIcon, SpinnerIcon } from "../components/Icons";
 import { MixerPanel, type MixerPanelHandle } from "../components/MixerPanel";
 import { Timeline, type TimelineHandle } from "../components/Timeline";
 import { api } from "../lib/api";
@@ -140,7 +140,8 @@ export function Editor({ clipPath, onBack, onExporting, onExported }: Props): JS
             // The thumbnail stands in only until the first real frame is ready.
             poster={decoded ? undefined : posterFor(clipPath)}
             onLoadedData={() => setDecoded(true)}
-            muted
+            // Silent, because the mixer plays the audio. Without a mixer the video plays its own.
+            muted={audio.fallback !== "video"}
             playsInline
             preload="auto"
             disablePictureInPicture
@@ -151,8 +152,21 @@ export function Editor({ clipPath, onBack, onExporting, onExported }: Props): JS
         </div>
 
         <div className="transport">
-          <button type="button" className="play" onClick={toggle} disabled={!info} title="Play / pause (K)">
-            {transport.playing ? <PauseIcon width={20} height={20} /> : <PlayIcon width={20} height={20} />}
+          <button
+            type="button"
+            className="play"
+            onClick={toggle}
+            disabled={!info}
+            title="Play / pause (K)"
+            aria-busy={transport.waiting}
+          >
+            {transport.waiting ? (
+              <SpinnerIcon width={20} height={20} />
+            ) : transport.playing ? (
+              <PauseIcon width={20} height={20} />
+            ) : (
+              <PlayIcon width={20} height={20} />
+            )}
           </button>
           <div className="time">
             <span ref={timeText}>0:00.00</span>
@@ -215,7 +229,7 @@ export function Editor({ clipPath, onBack, onExporting, onExported }: Props): JS
           ref={panel}
           tracks={info?.audio ?? null}
           settings={audio.settings}
-          note={audio.note}
+          fallback={audio.fallback}
           onChange={audio.change}
         />
         <ExportPanel exporter={exporter} />
