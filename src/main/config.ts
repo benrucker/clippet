@@ -1,31 +1,29 @@
-import fs from "node:fs";
+import { configSchema } from "@shared/configSchema";
 import type { Config } from "@shared/types";
 import { jsonWriter, userFile } from "./jsonFile";
 import { isInside } from "./library";
+import { loadVersioned, serialize, type Format } from "./versioned";
 
 const FILE = "config.json";
 const DEFAULTS: Config = { clipsDir: null, route: { name: "games" }, tracks: [] };
 
+const FORMAT: Format<Config> = {
+  version: 2,
+  steps: {
+    // `clipsFolder` is what the first version of the app called the clips folder.
+    1: ({ clipsFolder, ...rest }) => ({ ...rest, clipsDir: rest.clipsDir ?? clipsFolder }),
+  },
+  schema: configSchema,
+  fallback: () => DEFAULTS,
+  indent: 2,
+};
+
 let config: Config = DEFAULTS;
-const writer = jsonWriter(FILE, () => JSON.stringify(config, null, 2));
+const writer = jsonWriter(FILE, () => serialize(FORMAT, config));
 
 /** Synchronous on purpose: it is one tiny file and the first paint depends on it. */
 export function loadConfig(): Config {
-  try {
-    const raw = JSON.parse(fs.readFileSync(userFile(FILE), "utf-8")) as Partial<Config> & {
-      clipsFolder?: string;
-    };
-    config = {
-      ...DEFAULTS,
-      ...raw,
-      // `clipsFolder` is what the first version of the app called it.
-      clipsDir: raw.clipsDir ?? raw.clipsFolder ?? null,
-      tracks: Array.isArray(raw.tracks) ? raw.tracks : [],
-    };
-    delete (config as { clipsFolder?: string }).clipsFolder;
-  } catch {
-    config = DEFAULTS;
-  }
+  config = loadVersioned(userFile(FILE), FORMAT);
   return config;
 }
 

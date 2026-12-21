@@ -1,6 +1,6 @@
-import fs from "node:fs";
 import path from "node:path";
 import { app } from "electron";
+import { writeAtomic } from "./versioned";
 
 export const userFile = (name: string): string => path.join(app.getPath("userData"), name);
 
@@ -11,11 +11,7 @@ export interface JsonWriter {
   flush: () => void;
 }
 
-/**
- * Saves a small JSON file in the app's data folder. The write goes to a
- * temporary file that then replaces the real one, so a crash mid-write cannot
- * leave it half written.
- */
+/** Saves a small JSON file in the app's data folder. */
 export function jsonWriter(name: string, serialize: () => string): JsonWriter {
   let timer: NodeJS.Timeout | null = null;
 
@@ -24,10 +20,7 @@ export function jsonWriter(name: string, serialize: () => string): JsonWriter {
     clearTimeout(timer);
     timer = null;
     try {
-      const file = userFile(name);
-      const tmp = file + ".tmp";
-      fs.writeFileSync(tmp, serialize());
-      fs.renameSync(tmp, file);
+      writeAtomic(userFile(name), serialize());
     } catch (e) {
       console.error(`could not save ${name}`, e);
     }

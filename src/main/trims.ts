@@ -1,34 +1,54 @@
 import fs from "node:fs";
+import { z } from "zod";
 import type { Trim } from "@shared/types";
 import { jsonWriter, userFile } from "./jsonFile";
 import { isInside } from "./library";
+import { loadVersioned, serialize, type Format } from "./versioned";
 
 // The in and out points of clips that have been trimmed but not exported yet.
 // Each entry remembers the file's mtime and size, so a different file that
 // later takes the same path does not inherit a selection made for another clip.
 
-interface Entry {
-  s: number;
-  e: number;
-  m: number;
-  z: number;
+const entrySchema = z.object({ s: z.number(), e: z.number(), m: z.number(), z: z.number() });
+type Entry = z.infer<typeof entrySchema>;
+
+interface Saved {
+  /** By the clip's path. */
+  clips: Record<string, Entry>;
 }
 
 const FILE = "trims.json";
 
-let trims: Record<string, Entry> | null = null;
-const writer = jsonWriter(FILE, () => JSON.stringify(trims));
+const FORMAT: Format<Saved> = {
+  version: 2,
+  steps: {
+    // Version 1 was the entries alone, with nowhere to put a version.
+    1: (clips) => ({ clips }),
+  },
+  schema: z.object({
+    clips: z
+      .record(z.string(), z.unknown())
+      .catch({})
+      // An entry that does not fit is dropped by itself. Its clip opens untrimmed.
+      .transform((all) => {
+        const clips: Saved["clips"] = {};
+        for (const [clip, saved] of Object.entries(all)) {
+          const entry = entrySchema.safeParse(saved);
+          if (entry.success) clips[clip] = entry.data;
+        }
+        return clips;
+      }),
+  }),
+  fallback: () => ({ clips: {} }),
+};
+
+let trims: Saved["clips"] | null = null;
+const writer = jsonWriter(FILE, () => serialize(FORMAT, { clips: trims ?? {} }));
 
 export const flushTrims = writer.flush;
 
-function load(): Record<string, Entry> {
-  if (trims) return trims;
-  try {
-    const raw: unknown = JSON.parse(fs.readFileSync(userFile(FILE), "utf-8"));
-    trims = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, Entry>) : {};
-  } catch {
-    trims = {};
-  }
+function load(): Saved["clips"] {
+  trims ??= loadVersioned(userFile(FILE), FORMAT).clips;
   return trims;
 }
 

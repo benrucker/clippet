@@ -1,3 +1,6 @@
+import type { z } from "zod";
+import type { configSchema, routeSchema, windowBoundsSchema } from "./configSchema";
+
 export interface Clip {
   /** Absolute path. */
   path: string;
@@ -59,31 +62,10 @@ export interface TrackSetting {
 
 export const DEFAULT_TRACK: Readonly<TrackSetting> = { db: 0, mono: false };
 
-export type Route =
-  | { name: "games" }
-  | { name: "clips"; game: string }
-  | { name: "editor"; game: string; clip: string };
-
-export interface WindowBounds {
-  width: number;
-  height: number;
-  x?: number;
-  y?: number;
-  maximized?: boolean;
-}
-
-export interface Config {
-  clipsDir: string | null;
-  route: Route;
-  /** Fader levels by audio track index; shared by every clip. */
-  tracks: { db: number }[];
-  /**
-   * Mono toggles the user set by hand, by track index. Until one is set, the
-   * microphone track plays in mono and every other track in stereo.
-   */
-  monoChoice?: (boolean | null)[];
-  window?: WindowBounds;
-}
+// The config's shape is defined once, as the schemas a saved file is checked against.
+export type Route = z.infer<typeof routeSchema>;
+export type WindowBounds = z.infer<typeof windowBoundsSchema>;
+export type Config = z.infer<typeof configSchema>;
 
 /** The part of the config the renderer may change. The rest belongs to the main process. */
 export type RendererConfig = Pick<Config, "route" | "tracks" | "monoChoice">;

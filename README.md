@@ -50,3 +50,4 @@ The exact rules live in `docs/`, one file per area.
 - [Export](docs/export.md): rendering and archiving
 - [Audio levels](docs/audio-levels.md): how closely the export must match the preview
 - [Performance](docs/performance.md): responsiveness requirements
+- [Saved data](docs/saved-data.md): the app's own files and how their formats change

@@ -9,6 +9,7 @@ The spec lives in `docs/`, one file per area. Read the file for the area you are
 - `docs/export.md`: rendering and archiving
 - `docs/audio-levels.md`: how closely the export must match the preview, and the test clip for it
 - `docs/performance.md`: responsiveness requirements, and the full-resolution test clip
+- `docs/saved-data.md`: the files in the app's data folder, their versions and how to change a format
 
 ## After finishing a feature
 
@@ -38,6 +39,8 @@ ffmpeg argument lists keep each flag on the same line as its value, so they carr
 An indexed read is typed as possibly missing (`noUncheckedIndexedAccess`). Guard it, or give it a default. Use `!` only where the bounds are certain: the per-sample audio loops, and reads the loop condition already bounds.
 
 Code that runs outside render (timers, the animation loop, pointer handlers) reads the latest props through a ref. Write that ref in a `useLayoutEffect`, never during render.
+
+A change to the shape of `config.json` or `trims.json` needs a new version and an upgrade step. Never edit a step that has shipped: installed copies have already run it. `docs/saved-data.md` has the rules.
 
 ## Safety
 
