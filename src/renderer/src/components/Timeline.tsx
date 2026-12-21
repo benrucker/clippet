@@ -62,9 +62,9 @@ export const Timeline = forwardRef<TimelineHandle, Props>(function Timeline(prop
   const body = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const playhead = useRef<HTMLDivElement>(null);
-  const labelLanes = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
-  const [knockouts, setKnockouts] = useState<Box[]>([]);
+  /** The box of halftone each track label clears, by lane. */
+  const [knockouts, setKnockouts] = useState<(Box | undefined)[]>([]);
   const latest = useRef(props);
   useLayoutEffect(() => {
     latest.current = props;
@@ -150,26 +150,32 @@ export const Timeline = forwardRef<TimelineHandle, Props>(function Timeline(prop
   // only those repaint it. Waveform data arriving is announced through `redraw`.
   useEffect(draw, [draw, trackNames, settings]);
 
-  // Each label clears the halftone behind it.
-  useLayoutEffect(() => {
-    const el = labelLanes.current;
-    if (!el) return;
-    const labels = Array.from(el.querySelectorAll<HTMLElement>("span"));
-    const measure = (): void => {
-      const next = labels.map((l) => {
-        const [left, right] = wholeDots(l.offsetLeft, l.offsetLeft + l.offsetWidth);
-        const [top, bottom] = wholeDots(l.offsetTop, l.offsetTop + l.offsetHeight);
-        return { left, top, width: right - left, height: bottom - top };
-      });
-      setKnockouts((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
-    };
-    // The labels change size when the font arrives.
-    const ro = new ResizeObserver(measure);
-    for (const l of labels) ro.observe(l);
-    measure();
-    return () => ro.disconnect();
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the labels it reads from the page are rendered from the track names
-  }, [trackNames]);
+  // Each label clears the halftone behind it. One observer watches them all.
+  // It reports a label when the label appears and whenever its size changes,
+  // which is a new name or the font arriving.
+  const [labelObserver] = useState(
+    () =>
+      new ResizeObserver((entries) => {
+        const measured = entries.map(({ target }) => {
+          const l = target as HTMLElement;
+          const [left, right] = wholeDots(l.offsetLeft, l.offsetLeft + l.offsetWidth);
+          const [top, bottom] = wholeDots(l.offsetTop, l.offsetTop + l.offsetHeight);
+          return { lane: Number(l.dataset.lane), box: { left, top, width: right - left, height: bottom - top } };
+        });
+        setKnockouts((prev) => {
+          const next = [...prev];
+          for (const { lane, box } of measured) next[lane] = box;
+          return JSON.stringify(next) === JSON.stringify(prev) ? prev : next;
+        });
+      }),
+  );
+  const observeLabel = useCallback(
+    (label: HTMLElement) => {
+      labelObserver.observe(label);
+      return () => labelObserver.unobserve(label);
+    },
+    [labelObserver],
+  );
 
   const timeAt = (clientX: number): number => {
     const rect = body.current!.getBoundingClientRect();
@@ -241,10 +247,12 @@ export const Timeline = forwardRef<TimelineHandle, Props>(function Timeline(prop
         onPointerCancel={onPointerUp}
       >
         <canvas ref={canvas} />
-        <div className="tl-lanes" ref={labelLanes} aria-hidden>
+        <div className="tl-lanes" aria-hidden>
           {trackNames.map((n, i) => (
             <div key={i}>
-              <span>{n}</span>
+              <span ref={observeLabel} data-lane={i}>
+                {n}
+              </span>
             </div>
           ))}
         </div>
@@ -252,9 +260,7 @@ export const Timeline = forwardRef<TimelineHandle, Props>(function Timeline(prop
         <div className="tl-shade" style={{ left: pct(end), right: 0 }} />
         <div className="tl-dots" style={{ backgroundSize: `${PITCH}px ${PITCH}px` }}>
           <i style={{ left: pct(start), width: pct(end - start) }} />
-          {knockouts.map((k, i) => (
-            <i key={i} style={k} />
-          ))}
+          {knockouts.slice(0, trackNames.length).map((k, i) => k && <i key={i} style={k} />)}
         </div>
         <div className="tl-sel" style={{ left: pct(start), width: pct(end - start) }} />
         <div className="tl-handle tl-in" data-handle="in" style={{ left: pct(start) }} title="Drag to set the start">
