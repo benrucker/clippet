@@ -28,7 +28,9 @@ const FREE_HEADROOM_BYTES = 2e9;
 /** Room kept after the clip's length, for audio that runs a little past the picture. */
 const TAIL_FRAMES = SAMPLE_RATE / 2;
 
-// A streamed clip keeps only the audio around the playhead, about 46 MB a track.
+// A stream brings the audio around the playhead, about 46 MB a track. It is all
+// a clip that does not fit in memory ever has. A clip that fits uses one only until its
+// whole tracks have come in, so that sound never waits on them.
 /** How far past the playhead a stream is read before it is held back. */
 const AHEAD_FRAMES = 60 * SAMPLE_RATE;
 /** How much audio is kept behind the playhead, so that skipping back needs no new stream. */
@@ -47,7 +49,13 @@ const REACH_FRAMES = (LEAD_IN_SECONDS + 5) * SAMPLE_RATE;
  * stream follows it, since a scrub passes through many places it will not stay.
  */
 const RESTREAM_MS = 250;
-/** A streamed clip is ready to play somewhere once every track has this much audio from there on. */
+/**
+ * A jump that lands this close past the whole tracks' decode is left to it. The
+ * decode covers a minute of audio in about the time a new stream takes to bring
+ * its first, so within a minute it gets there sooner.
+ */
+const WHOLE_REACH_FRAMES = 60 * SAMPLE_RATE;
+/** A clip is ready to play somewhere once every track has this much audio from there on. */
 const READY_FRAMES = SAMPLE_RATE / 2;
 
 /**
@@ -69,7 +77,7 @@ export type AudioFallback = "streamed" | "video";
 /** Where to fetch a track's decoded audio from, beginning `start` whole seconds into the clip. */
 export type TrackSource = (start: number) => string;
 
-/** The audio being streamed for a clip that does not fit in memory. */
+/** The audio being streamed around the playhead. */
 interface Stream {
   sources: TrackSource[];
   /** Stops the decoders now running. */
@@ -78,10 +86,8 @@ interface Stream {
   start: number;
   /** The worklet may have let go of everything before this frame. */
   kept: number;
-  /** Frames handed to the worklet since `start`, per track. */
+  /** Frames handed to the worklet since `start`, per track. Infinity once the track's decoder has no more to give. */
   fed: number[];
-  /** The track's decoder has nothing more to give. */
-  done: boolean[];
   /** When the decoders were started, by `performance.now()`. */
   startedAt: number;
   /** A new stream waiting to start. */
@@ -152,6 +158,14 @@ export class Mixer {
   private pos = 0;
   private posTime = 0;
   private abort: AbortController | null = null;
+  /** The clip fits in memory, and its tracks are being decoded into it whole, or have been. */
+  private whole = false;
+  /**
+   * Frames of each track its whole decode has read so far. Infinity once that
+   * decode is over, whether or not it got to the end.
+   */
+  private filled: number[] = [];
+  /** Set until the whole tracks are in, and for good when the clip does not fit in memory. */
   private stream: Stream | null = null;
   /** Streams held back until the playhead moves on. */
   private held: (() => void)[] = [];
@@ -179,14 +193,14 @@ export class Mixer {
     this.node.port.postMessage(msg, transfer ?? []);
   }
 
-  /** The clip does not fit in memory, so its audio is streamed around the playhead. */
+  /** The clip does not fit in memory, so its audio is streamed for as long as it is open. */
   get streamed(): boolean {
-    return this.stream !== null;
+    return this.stream !== null && !this.whole;
   }
 
   /**
    * Start bringing a clip's tracks in. Playback can begin before this finishes.
-   * `at` is where the playhead is, in seconds. A streamed clip starts there.
+   * `at` is where the playhead is, in seconds, which is where sound is wanted first.
    */
   load(sources: TrackSource[], duration: number, settings: TrackSetting[], at = 0): void {
     this.unload();
@@ -194,32 +208,30 @@ export class Mixer {
     const frames = clipFrames + TAIL_FRAMES;
     const trackBytes = frames * BYTES_PER_FRAME;
     const allBytes = trackBytes * sources.length;
-    const streamed =
-      trackBytes > MAX_TRACK_BYTES ||
-      allBytes > api.memoryBytes * MEMORY_SHARE ||
-      allBytes > api.freeMemoryBytes() - FREE_HEADROOM_BYTES;
+    const whole =
+      trackBytes <= MAX_TRACK_BYTES &&
+      allBytes <= api.memoryBytes * MEMORY_SHARE &&
+      allBytes <= api.freeMemoryBytes() - FREE_HEADROOM_BYTES;
 
     void this.ctx.resume();
     const gen = ++this.gen;
     this.peaks = sources.map(() => new Float32Array(PEAK_BUCKETS * 2));
     this.loaded = sources.map(() => 0);
     this.levels = new Float32Array(sources.length * 2 + 2);
-    this.pos = streamed ? Math.max(0, Math.round(at * SAMPLE_RATE)) : 0;
+    this.whole = whole;
+    this.filled = sources.map(() => 0);
     this.playing = false;
     this.post({
       type: "init",
       gen,
       frames,
-      streamed,
+      whole,
       gains: settings.map((s) => dbToGain(s.db)),
       monos: settings.map((s) => (s.mono ? 1 : 0)),
     });
-    // The worklet starts every clip at frame 0 and reports that back. A streamed
-    // clip is read around the playhead, so both sides have to agree where it is.
-    if (streamed) this.post({ type: "seek", seq: ++this.seq, frame: this.pos });
 
-    // One pass over each whole track. It always draws the waveform; unless the
-    // clip is streamed, it is also what fills the worklet.
+    // One pass over each whole track. It always draws the waveform, and when
+    // the clip fits in memory it is also what fills the worklet.
     const { signal } = (this.abort = new AbortController());
     const scale = PEAK_BUCKETS / clipFrames;
     sources.forEach((source, track) => {
@@ -227,48 +239,69 @@ export class Mixer {
       if (!peaks) return;
       const loaded = this.loaded;
       let frame = 0;
+      // Over, whether it reached the end or could not be decoded. A track that
+      // could not be simply stays silent from there.
+      const settle = (): void => {
+        if (signal.aborted) return;
+        this.filled[track] = Infinity;
+        this.wholeIn();
+      };
       this.read(source(0), signal, (pcm) => {
         addPeaks(peaks, pcm, frame, scale);
         const length = pcm.length;
-        if (!streamed) this.post({ type: "chunk", gen, track, frame, length, buffer: pcm.buffer }, [pcm.buffer]);
+        if (whole) this.post({ type: "chunk", gen, track, frame, length, buffer: pcm.buffer }, [pcm.buffer]);
         frame += length / 2;
+        this.filled[track] = frame;
         loaded[track] = Math.min(1, frame / clipFrames);
         this.peaksDirty = true;
-      }).then(
-        () => {
-          loaded[track] = 1;
-          this.peaksDirty = true;
-        },
-        () => {
-          /* aborted, or the track could not be decoded: it simply stays silent */
-        },
-      );
+      }).then(() => {
+        loaded[track] = 1;
+        this.peaksDirty = true;
+        settle();
+      }, settle);
     });
 
-    if (streamed) {
-      this.stream = {
-        sources,
-        abort: null,
-        start: 0,
-        kept: 0,
-        fed: sources.map(() => 0),
-        done: sources.map(() => false),
-        startedAt: 0,
-        timer: undefined,
-      };
-      this.restream(this.stream);
-    }
+    // Not started yet, so it holds nothing: `kept` is past every frame.
+    this.stream = {
+      sources,
+      abort: null,
+      start: 0,
+      kept: Infinity,
+      fed: sources.map(() => 0),
+      startedAt: 0,
+      timer: undefined,
+    };
+    // The worklet starts every clip at frame 0. Audio is fetched around the
+    // playhead, so both sides have to agree where it is. This also starts the
+    // stream, if the whole tracks will not reach the playhead in time.
+    this.moveTo(Math.max(0, at), true);
+  }
+
+  /**
+   * Called as each whole track's decode ends. Once they all have, the clip is
+   * in memory and the stream that stood in for it is done with.
+   */
+  private wholeIn(): void {
+    if (!this.whole || !this.filled.every((filled) => filled === Infinity)) return;
+    this.endStream();
+    // Soft, so that a track still playing from the stream crosses over first.
+    this.post({ type: "flush", soft: true });
+  }
+
+  private endStream(): void {
+    const s = this.stream;
+    if (!s) return;
+    clearTimeout(s.timer);
+    s.abort?.abort();
+    this.stream = null;
+    // Wakes the readers being held back, so that they see the abort.
+    this.release();
   }
 
   unload(): void {
     this.abort?.abort();
     this.abort = null;
-    if (this.stream) {
-      clearTimeout(this.stream.timer);
-      this.stream.abort?.abort();
-      this.stream = null;
-    }
-    this.release();
+    this.endStream();
     this.gen++;
     this.playing = false;
     this.peaks = [];
@@ -346,7 +379,6 @@ export class Mixer {
     const seconds = Math.max(0, Math.floor(this.frameNow() / SAMPLE_RATE) - LEAD_IN_SECONDS);
     s.start = s.kept = seconds * SAMPLE_RATE;
     s.fed.fill(0);
-    s.done.fill(false);
     s.startedAt = performance.now();
     // The old streams stop on their abort before posting anything more, so
     // nothing of theirs can reach the worklet after this.
@@ -356,7 +388,7 @@ export class Mixer {
     const gen = this.gen;
     s.sources.forEach((source, track) => {
       const ended = (): void => {
-        if (!signal.aborted) s.done[track] = true;
+        if (!signal.aborted) s.fed[track] = Infinity;
       };
       const fed = (): number => s.fed[track] ?? 0;
       this.read(source(seconds), signal, async (pcm) => {
@@ -369,33 +401,36 @@ export class Mixer {
         if (drop > s.kept) s.kept = drop;
         const frame = s.start + fed();
         const length = pcm.length;
-        this.post({ type: "chunk", gen, track, frame, length, buffer: pcm.buffer, drop }, [pcm.buffer]);
+        this.post({ type: "block", gen, track, frame, length, buffer: pcm.buffer, drop }, [pcm.buffer]);
         s.fed[track] = fed() + length / 2;
       }).then(ended, ended);
     });
   }
 
   /**
-   * Called when the playhead of a streamed clip has jumped. If the audio there
-   * is not held and not about to arrive, a new stream is started from there.
-   * When playback is waiting on it (`urgent`) that happens as soon as it may.
+   * Called when the playhead has jumped while a stream is in use. If the audio
+   * there is not held and not about to arrive, a new stream is started from
+   * there. When playback is waiting on it (`urgent`) that happens as soon as it may.
    */
   private follow(urgent: boolean): void {
     const s = this.stream;
     if (!s) return;
-    let head = Infinity;
-    s.fed.forEach((fed, track) => {
-      if (!s.done[track]) head = Math.min(head, s.start + fed);
-    });
     clearTimeout(s.timer);
     s.timer = undefined;
-    if (this.pos >= s.kept && this.pos <= head + REACH_FRAMES) {
-      // In reach. A stream held back behind the old playhead may now have room.
+    if (this.inReach(s)) {
+      // A stream held back behind the old playhead may now have room.
       this.release();
       return;
     }
     const wait = urgent ? Math.max(0, s.startedAt + RESTREAM_MS - performance.now()) : RESTREAM_MS;
     s.timer = window.setTimeout(() => this.restream(s), wait);
+  }
+
+  /** Whether the audio at the playhead is held already, or will be sooner than a new stream could bring it. */
+  private inReach(s: Stream): boolean {
+    // Each is as far along as its slowest track. A finished track holds nothing back.
+    if (this.pos >= s.kept && this.pos <= s.start + Math.min(...s.fed) + REACH_FRAMES) return true;
+    return this.whole && this.pos <= Math.min(...this.filled) + WHOLE_REACH_FRAMES;
   }
 
   setTrack(track: number, s: TrackSetting): void {
@@ -421,9 +456,10 @@ export class Mixer {
   }
 
   /**
-   * Tells a paused mixer where playback will pick up. A clip held in memory
-   * needs no notice. A streamed one uses it to get the audio there, at once if
-   * playback is `waiting` on it, and otherwise when the playhead has settled.
+   * Tells a paused mixer where playback will pick up. A clip that is in memory
+   * needs no notice. One that is streamed, or still coming in, uses it to get
+   * the audio there, at once if playback is `waiting` on it, and otherwise
+   * when the playhead has settled.
    */
   cue(time: number, waiting = false): void {
     if (this.stream) this.moveTo(time, waiting);
@@ -437,17 +473,21 @@ export class Mixer {
   }
 
   /**
-   * Whether the audio at `time` is loaded and can play. A clip held in memory
-   * always says yes, since what has not arrived yet soon will. A streamed clip
-   * says no just after a far jump, or if the disk falls behind, and the picture
-   * should wait for it.
+   * Whether the audio at `time` is loaded and can play. A clip that is in
+   * memory always says yes. One that is streamed, or still coming in, says no
+   * just after a jump to somewhere it has no audio for yet, or if the disk
+   * falls behind, and the picture should wait for it.
    */
   ready(time: number): boolean {
     const s = this.stream;
     if (!s) return true;
     const frame = Math.round(time * SAMPLE_RATE);
-    if (frame < s.kept) return false;
-    return s.fed.every((fed, track) => s.done[track] === true || s.start + fed >= frame + READY_FRAMES);
+    const need = frame + READY_FRAMES;
+    const streaming = frame >= s.kept;
+    // Each track plays from whichever of the two has it.
+    return s.fed.every(
+      (fed, track) => (streaming && s.start + fed >= need) || (this.whole && (this.filled[track] ?? 0) >= need),
+    );
   }
 
   pause(): void {

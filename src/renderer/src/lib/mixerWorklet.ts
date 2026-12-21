@@ -4,20 +4,28 @@ import { mixTrack } from "@shared/mix";
 // track and mixes straight from memory, so tracks stay sample-locked to each
 // other and a fader move is audible within one 128-frame quantum (2.7 ms).
 //
-// A clip too long to hold whole is streamed: each track is then a short run of
-// blocks around the playhead, which the main thread keeps topped up and
-// replaces when playback jumps somewhere else. Everything downstream of the
-// PCM is the same either way.
+// A track's audio comes from one of two places. A clip that fits in memory is
+// decoded into it whole, from the start. Where that has not reached the
+// playhead yet, and for a clip that does not fit at all, the track plays from
+// a short run of streamed blocks around the playhead, which the main thread
+// keeps topped up and replaces when playback jumps somewhere else. Everything
+// downstream of the PCM is the same either way.
 //
 // `processor` is shipped to the worklet as source text (see `workletSource`),
 // so it may only reference its own parameter and worklet globals.
 
 export type ToWorklet =
-  | { type: "init"; gen: number; frames: number; streamed: boolean; gains: number[]; monos: number[] }
-  /** `drop`, for a streamed clip: the track's blocks that end at or before this frame are let go. */
-  | { type: "chunk"; gen: number; track: number; frame: number; length: number; buffer: ArrayBuffer; drop?: number }
-  /** A streamed clip is about to be sent from somewhere else: forget every block. */
-  | { type: "flush" }
+  /** `whole` makes room for every track in full. */
+  | { type: "init"; gen: number; frames: number; whole: boolean; gains: number[]; monos: number[] }
+  /** The next piece of a whole track. */
+  | { type: "chunk"; gen: number; track: number; frame: number; length: number; buffer: ArrayBuffer }
+  /** A block of streamed audio. The track's blocks that end at or before `drop` are let go. */
+  | { type: "block"; gen: number; track: number; frame: number; length: number; buffer: ArrayBuffer; drop: number }
+  /**
+   * Forget every streamed block. `soft` waits until no track is playing from
+   * one, for when the whole tracks have come in and the blocks are done with.
+   */
+  | { type: "flush"; soft?: boolean }
   | { type: "params"; track: number; gain: number; mono: number }
   | { type: "play"; seq: number; frame: number }
   | { type: "seek"; seq: number; frame: number }
@@ -46,11 +54,13 @@ function processor(mix: typeof mixTrack): void {
   }
 
   interface Track {
-    /** The whole track, filled from the start, when the clip is held in memory. */
+    /** The whole track, filled from the start. Empty when the clip does not fit in memory. */
     pcm: Float32Array<ArrayBuffer>;
     loaded: number;
-    /** A streamed clip's blocks, in order; `null` when the clip is held in memory. */
-    blocks: Block[] | null;
+    /** Streamed audio around the playhead, in order. */
+    blocks: Block[];
+    /** The last quantum played from `blocks`. */
+    live: boolean;
     g: number;
     gTarget: number;
     m: number;
@@ -68,6 +78,8 @@ function processor(mix: typeof mixTrack): void {
     peaks = new Float32Array(2);
     sinceReport = 0;
     idleReported = false;
+    /** A soft flush is waiting for the tracks to come off their blocks. */
+    letGo = false;
 
     constructor() {
       super();
@@ -80,9 +92,10 @@ function processor(mix: typeof mixTrack): void {
           this.gen = d.gen;
           this.frames = d.frames;
           this.tracks = d.gains.map((g, i) => ({
-            pcm: new Float32Array(d.streamed ? 0 : d.frames * 2),
+            pcm: new Float32Array(d.whole ? d.frames * 2 : 0),
             loaded: 0,
-            blocks: d.streamed ? [] : null,
+            blocks: [],
+            live: false,
             g,
             gTarget: g,
             m: d.monos[i] ?? 0,
@@ -93,16 +106,18 @@ function processor(mix: typeof mixTrack): void {
           this.playing = false;
           this.fade = 0;
           this.idleReported = false;
+          this.letGo = false;
           break;
+        case "block": {
+          const t = this.tracks[d.track];
+          if (!t || d.gen !== this.gen) break;
+          for (let b = t.blocks[0]; b && b.frame + b.frames <= d.drop; b = t.blocks[0]) t.blocks.shift();
+          t.blocks.push({ frame: d.frame, frames: d.length / 2, pcm: new Float32Array(d.buffer, 0, d.length) });
+          break;
+        }
         case "chunk": {
           const t = this.tracks[d.track];
           if (!t || d.gen !== this.gen) break;
-          if (t.blocks) {
-            const drop = d.drop ?? 0;
-            for (let b = t.blocks[0]; b && b.frame + b.frames <= drop; b = t.blocks[0]) t.blocks.shift();
-            t.blocks.push({ frame: d.frame, frames: d.length / 2, pcm: new Float32Array(d.buffer, 0, d.length) });
-            break;
-          }
           const room = t.pcm.length - d.frame * 2;
           const n = Math.min(d.length, room);
           if (n > 0) {
@@ -112,7 +127,8 @@ function processor(mix: typeof mixTrack): void {
           break;
         }
         case "flush":
-          for (const t of this.tracks) if (t.blocks) t.blocks.length = 0;
+          if (d.soft) this.letGo = true;
+          else this.drop();
           break;
         case "params": {
           const t = this.tracks[d.track];
@@ -126,27 +142,63 @@ function processor(mix: typeof mixTrack): void {
           this.seq = d.seq;
           this.pos = d.frame;
           this.playing = true;
+          this.landed();
           break;
         case "seek":
           this.seq = d.seq;
           this.pos = d.frame;
           this.idleReported = false;
+          this.landed();
           break;
         case "pause":
           this.seq = d.seq;
           this.playing = false;
           break;
         case "reset":
-          // The whole tracks' memory is handed back now, by emptying their
-          // buffers. Left to the collector it would stay taken until the next
-          // clip, since an idle audio thread has no reason to collect.
-          for (const t of this.tracks) t.pcm.buffer.transfer(0);
-          this.tracks = [];
+          this.release();
           this.frames = 0;
           this.playing = false;
           this.fade = 0;
           break;
       }
+    }
+
+    /**
+     * Lets go of every track. The whole tracks' memory is handed back now, by
+     * emptying their buffers. Left to the collector it would stay taken until
+     * the next clip, since an idle audio thread has no reason to collect.
+     */
+    release(): void {
+      for (const t of this.tracks) t.pcm.buffer.transfer(0);
+      this.tracks = [];
+    }
+
+    /** Forgets every streamed block. */
+    drop(): void {
+      for (const t of this.tracks) {
+        t.blocks.length = 0;
+        t.live = false;
+      }
+      this.letGo = false;
+    }
+
+    /** The playhead has jumped, so what plays next does not carry on from what played last. */
+    landed(): void {
+      for (const t of this.tracks) t.live = false;
+    }
+
+    /** Mixes whatever of a track's streamed blocks falls in the next `n` frames. Says whether any did. */
+    stream(t: Track, n: number, L: Float32Array, R: Float32Array, g0: number, g1: number, pi: number): boolean {
+      let any = false;
+      // A quantum can straddle two blocks; each mixes its own part of it.
+      for (const k of t.blocks) {
+        const at = this.pos - k.frame;
+        if (at < k.frames && at + n > 0) {
+          mix(k.pcm, k.frames, at, n, L, R, g0, g1, t.m, t.mTarget, this.peaks, pi);
+          any = true;
+        }
+      }
+      return any;
     }
 
     process(_inputs: Float32Array[][], outputs: Float32Array[][]): boolean {
@@ -165,6 +217,7 @@ function processor(mix: typeof mixTrack): void {
           t.g = t.gTarget;
           t.m = t.mTarget;
         }
+        if (this.letGo) this.drop();
         if (!this.idleReported) {
           this.idleReported = true;
           this.report(0);
@@ -173,22 +226,29 @@ function processor(mix: typeof mixTrack): void {
       }
 
       const peaks = this.peaks;
+      let live = false;
       for (let i = 0; i < tracks.length; i++) {
         const t = tracks[i]!;
-        if (t.blocks) {
-          // A quantum can straddle two blocks; each mixes its own part of it.
-          for (const k of t.blocks) {
-            const at = this.pos - k.frame;
-            if (at < k.frames && at + n > 0) {
-              mix(k.pcm, k.frames, at, n, L, R, t.g, t.gTarget, t.m, t.mTarget, peaks, i * 2);
-            }
-          }
+        const whole = this.pos + n <= t.loaded;
+        if (whole && t.live) {
+          // The whole track has just reached the playhead. A stream is decoded
+          // from a seek and can sit a few ms off it, so cross from one to the
+          // other over this quantum instead of cutting.
+          this.stream(t, n, L, R, t.g, 0, i * 2);
+          mix(t.pcm, t.loaded, this.pos, n, L, R, 0, t.gTarget, t.m, t.mTarget, peaks, i * 2);
+          t.live = false;
         } else {
-          mix(t.pcm, t.loaded, this.pos, n, L, R, t.g, t.gTarget, t.m, t.mTarget, peaks, i * 2);
+          // From the whole track where it has loaded, and from the stream where
+          // it has not. With nothing streamed there either, what is left of the
+          // whole track plays: its last few frames.
+          t.live = !whole && this.stream(t, n, L, R, t.g, t.gTarget, i * 2);
+          if (!t.live) mix(t.pcm, t.loaded, this.pos, n, L, R, t.g, t.gTarget, t.m, t.mTarget, peaks, i * 2);
         }
+        live ||= t.live;
         t.g = t.gTarget;
         t.m = t.mTarget;
       }
+      if (this.letGo && !live) this.drop();
 
       // A one-quantum fade on start and stop keeps transport changes click-free.
       const df = (f1 - f0) / n;

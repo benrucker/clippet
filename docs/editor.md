@@ -20,16 +20,24 @@ The preview decodes every track's audio into memory, which is what makes seeking
 - All the tracks together take at most half of the machine's memory. A minute of one track takes 23 MB.
 - Loading them would leave at least 2 GB of the memory that is free when the clip opens.
 
+The decode runs from the start of the clip and takes a few seconds on a long one. Sound does not wait for it. Where the playhead is more than a minute ahead of the decode, as when a long clip opens on a saved selection or the user jumps far ahead, the mixer streams the audio there from disk until the whole tracks are in. It then moves over to them without a click. Within a minute the decode arrives as soon as a stream could, so the mixer waits for it.
+
 Closing the clip hands its memory back at once.
 
 ### Streamed clips
 
-A clip that does not fit in memory is streamed instead. The mixer reads each track from disk around the playhead, 60 seconds either side, and starts again from the new place after a jump further than that.
+A clip that does not fit in memory is streamed for as long as it is open. The mixer reads each track from disk around the playhead, 60 seconds either side, and starts again from the new place after a jump further than that.
 
 - Every track still plays, with its fader, mono toggle, meter and waveform.
-- After a far jump the picture waits for the audio, so the two always start together. The wait is about a tenth of a second on an SSD.
-- While it waits, the play button shows a spinner in place of its icon. Pressing it still pauses.
 - The mix panel shows a "Streamed" flag, with a tooltip saying why. Nothing else about the editor changes.
+
+### Waiting for audio
+
+The picture never plays ahead of the sound. After a jump to somewhere no audio is loaded yet, the picture waits for it, so the two always start together.
+
+- This can happen on a streamed clip at any time, and on any other clip in the first seconds after it opens.
+- The wait is between a tenth and a quarter of a second on an SSD.
+- While it waits, the play button shows a spinner in place of its icon. Pressing it still pauses.
 
 ### No mixer
 
