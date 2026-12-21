@@ -92,6 +92,6 @@ Test it before anyone gets a link. Publish `0.9.0` and `0.9.1`, install the firs
 
 Each release freezes the upgrade steps in `config.json` and `trims.json` as they were shipped. `docs/saved-data.md` has the rules.
 
-### Optional: look into a signing certificate
+### Not in this plan: signing the installer
 
-A signed installer does not trigger the SmartScreen warning. Find out what one costs and what an individual can get. Places to look: Azure Trusted Signing, SignPath's free plan for open source, and a certificate from a certificate authority.
+The first releases go out unsigned. `notes/code-signing.md` has what was found about the options, and which one to pick when this comes back.
