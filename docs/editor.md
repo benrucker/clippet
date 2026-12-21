@@ -5,9 +5,11 @@
 Clips have multiple audio tracks, one for the microphone and one for system audio. The microphone track probably has all its audio in the left channel.
 
 - The editor shows and plays every audio track, with its name.
-- Every track has a fader for volume control and a mono toggle.
+- Every track has a fader for volume control and a mono toggle. The toggle sits above the fader, under the track's name.
+- The panel does not print a fader's level. A scale runs beside each fader, and hovering a fader gives its exact level. Double-clicking a fader resets it to 0 dB.
 - Volume and mono status persist across reloads and clips.
 - Changing the volume or mono affects the preview in real time, with no buffer.
+- An Out meter shows the level of the mix. It stands apart from the tracks, behind a solid rule, because it is not one of them. Its Clip light is level with the mono toggles. It turns red when the mix passes full scale, which clips in the preview and in the export alike. The light stays red until it is clicked.
 - The microphone track is made mono automatically.
   - The editor detects it by its name. For ShadowPlay's untitled pair of tracks, it is the second one.
   - Toggling mono by hand overrides this, and the editor remembers that choice.

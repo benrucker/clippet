@@ -428,16 +428,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.strip-label small {
-  font: 9px/1 var(--mono);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--ink-2);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .strip-body {
   flex: 1;
   min-height: 120px;
@@ -542,21 +532,6 @@
   will-change: transform;
 }
 
-.readout {
-  flex: none;
-  font: 500 13px/1 var(--mono);
-  font-variant-numeric: tabular-nums;
-  padding: 3px 4px;
-  white-space: nowrap;
-}
-.readout small {
-  font-size: 9px;
-  color: var(--ink-2);
-}
-.readout:hover {
-  color: var(--red);
-}
-
 .mono {
   flex: none;
   width: 68px;
@@ -580,30 +555,43 @@
   transform: translate(2px, 2px);
 }
 
+/* The mix as a whole, which is not one of the tracks: a solid rule and more room set it apart from them. */
 .strip.strip-out {
-  width: 56px;
+  width: 65px;
+  margin-left: 8px;
+  padding-left: 16px;
+  border-left: 2px solid var(--ink);
 }
-.lamp {
+/* A light that comes on when the mix clips, and stays on until it is clicked.
+   It takes the row the mono buttons have, so every meter starts at the same height. */
+.clip-light {
   flex: none;
-  margin-top: auto;
-  width: 44px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
   height: 26px;
-  display: grid;
-  place-items: center;
-  font: 500 9px/1 var(--mono);
-  letter-spacing: 0.1em;
+  padding: 0 2px;
+  font: 10px/1 var(--mono);
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--ink-3);
+  color: var(--ink-2);
+}
+.clip-light::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
   border: 1.5px solid var(--ink-3);
 }
-.lamp.is-lit {
-  color: var(--fiber);
-  background: var(--red);
-  border-color: var(--ink);
+.clip-light.is-lit {
+  color: var(--ink);
 }
-.strip-out .strip-body + .lamp {
-  /* Sits level with the mono buttons; the readout row above it is empty. */
-  margin-top: 29px;
+.clip-light.is-lit::before {
+  background: var(--red);
+  border-color: var(--red);
+}
+.clip-light:not(.is-lit) {
+  cursor: default;
 }
 
 /* ---- export ------------------------------------------------------------ */

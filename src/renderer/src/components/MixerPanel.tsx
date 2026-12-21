@@ -108,6 +108,8 @@ function Fader({ db, label, onChange }: { db: number; label: string; onChange: (
       aria-valuemax={MAX_DB}
       aria-valuenow={db}
       aria-valuetext={`${formatDb(db)} dB`}
+      // The one place the exact level is written out.
+      title={`${formatDb(db)} dB. Double-click to reset to 0 dB.`}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
@@ -140,8 +142,13 @@ export const MixerPanel = forwardRef<MixerPanelHandle, Props>(function MixerPane
 ): JSX.Element {
   const covers = useRef<(HTMLElement | null)[]>([]);
   const shown = useRef<number[]>([]);
-  const lamp = useRef<HTMLSpanElement>(null);
-  const over = useRef(0);
+  const clipLight = useRef<HTMLButtonElement>(null);
+  /** The mix has clipped since the light was last cleared. */
+  const clipped = useRef(false);
+  const showClipped = (on: boolean): void => {
+    clipped.current = on;
+    clipLight.current?.classList.toggle("is-lit", on);
+  };
   const tracks = loaded ?? [];
   const said = fallback && tracks.length > 0 ? FALLBACKS[fallback] : null;
 
@@ -160,10 +167,9 @@ export const MixerPanel = forwardRef<MixerPanelHandle, Props>(function MixerPane
         el.style.transform = `scaleY(${(1 - next).toFixed(4)})`;
       }
       // Anything past full scale will clip, in the preview and in the export alike.
+      // The light stays on once that has happened, until it is clicked.
       const bus = levels.length - 2;
-      if (Math.max(levels[bus] ?? 0, levels[bus + 1] ?? 0) > 1) over.current = 1.5;
-      else if (over.current > 0) over.current -= dt;
-      lamp.current?.classList.toggle("is-lit", over.current > 0);
+      if (!clipped.current && Math.max(levels[bus] ?? 0, levels[bus + 1] ?? 0) > 1) showClipped(true);
       levels.fill(0);
     },
   }));
@@ -201,21 +207,7 @@ export const MixerPanel = forwardRef<MixerPanelHandle, Props>(function MixerPane
               <div className="strip" key={t.index}>
                 <div className="strip-label" title={`${t.name} — ${t.hint}`}>
                   <b>{t.name}</b>
-                  <small>{t.hint}</small>
                 </div>
-                <div className="strip-body">
-                  <Scale />
-                  <Fader db={s.db} label={t.name} onChange={(db) => onChange(i, { db })} />
-                  {meter(i)}
-                </div>
-                <button
-                  type="button"
-                  className="readout"
-                  onClick={() => onChange(i, { db: 0 })}
-                  title="Click to reset to 0 dB"
-                >
-                  {formatDb(s.db)} <small>dB</small>
-                </button>
                 <button
                   type="button"
                   className="mono"
@@ -225,18 +217,28 @@ export const MixerPanel = forwardRef<MixerPanelHandle, Props>(function MixerPane
                 >
                   Mono
                 </button>
+                <div className="strip-body">
+                  <Scale />
+                  <Fader db={s.db} label={t.name} onChange={(db) => onChange(i, { db })} />
+                  {meter(i)}
+                </div>
               </div>
             );
           })}
           <div className="strip strip-out">
             <div className="strip-label">
               <b>Out</b>
-              <small>Mix</small>
             </div>
+            <button
+              type="button"
+              className="clip-light"
+              ref={clipLight}
+              onClick={() => showClipped(false)}
+              title="Turns red when the mix passes full scale and clips. Click to clear it."
+            >
+              Clip
+            </button>
             <div className="strip-body">{meter(tracks.length)}</div>
-            <span className="lamp" ref={lamp} title="The mix is exceeding full scale and will clip">
-              Over
-            </span>
           </div>
         </div>
       )}
