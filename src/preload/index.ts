@@ -7,6 +7,7 @@ const api: ClippetApi = {
   initialConfig: ipcRenderer.sendSync(IPC.configGet) as Config,
   // Reported in kilobytes.
   memoryBytes: process.getSystemMemoryInfo().total * 1024,
+  freeMemoryBytes: () => process.getSystemMemoryInfo().free * 1024,
   setConfig: (patch) => ipcRenderer.send(IPC.configSet, patch),
   chooseClipsDir: () => ipcRenderer.invoke(IPC.clipsDirChoose),
   scan: () => ipcRenderer.invoke(IPC.libraryScan),

@@ -36,7 +36,7 @@ const UNITY = { "--unity": `${(dbToPos(0) * 100).toFixed(2)}%` } as CSSPropertie
 const FALLBACKS: Record<AudioFallback, { flag: string; tip?: string; title?: string; note?: string }> = {
   streamed: {
     flag: "Streamed",
-    tip: "This clip is too long to load whole, so its audio plays from disk. After a far jump, playback waits a moment for it. The export comes out the same.",
+    tip: "This clip does not fit in free memory, so its audio plays from disk. After a far jump, playback waits a moment for it. The export comes out the same.",
   },
   video: {
     flag: "No mixer",

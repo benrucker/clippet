@@ -126,6 +126,11 @@ export interface ClippetApi {
   initialConfig: Config;
   /** Physical memory installed in this machine. */
   memoryBytes: number;
+  /**
+   * Physical memory that is free right now. On Windows that counts what the
+   * system would give back at once, such as its file cache.
+   */
+  freeMemoryBytes: () => number;
   setConfig: (patch: Partial<RendererConfig>) => void;
   chooseClipsDir: () => Promise<string | null>;
   scan: () => Promise<Library | null>;

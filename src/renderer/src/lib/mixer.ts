@@ -19,6 +19,12 @@ const MAX_TRACK_BYTES = 2e9;
  * preview never pushes it into paging. A clip that needs more is streamed too.
  */
 const MEMORY_SHARE = 0.5;
+/**
+ * How much of the memory that is free when a clip opens must stay free once
+ * its tracks are in. A clip that would leave less is streamed as well, which
+ * is what keeps a small or busy machine out of trouble.
+ */
+const FREE_HEADROOM_BYTES = 2e9;
 /** Room kept after the clip's length, for audio that runs a little past the picture. */
 const TAIL_FRAMES = SAMPLE_RATE / 2;
 
@@ -47,9 +53,10 @@ const READY_FRAMES = SAMPLE_RATE / 2;
 /**
  * How the preview plays a clip's audio when it cannot do it the usual way.
  *
- * `streamed` means the clip is too long to hold in memory, so the mixer reads
- * its audio from disk around the playhead. Everything still works, but after a
- * far jump playback waits a moment for the audio there.
+ * `streamed` means the clip does not fit in memory, because it is too long or
+ * too little memory is free, so the mixer reads its audio from disk around the
+ * playhead. Everything still works, but after a far jump playback waits a
+ * moment for the audio there.
  *
  * `video` means the mixer could not start, so the video element plays its own
  * audio. That is the clip's first track as recorded, and the faders do not
@@ -62,7 +69,7 @@ export type AudioFallback = "streamed" | "video";
 /** Where to fetch a track's decoded audio from, beginning `start` whole seconds into the clip. */
 export type TrackSource = (start: number) => string;
 
-/** The audio being streamed for a clip too long to hold in memory. */
+/** The audio being streamed for a clip that does not fit in memory. */
 interface Stream {
   sources: TrackSource[];
   /** Stops the decoders now running. */
@@ -172,7 +179,7 @@ export class Mixer {
     this.node.port.postMessage(msg, transfer ?? []);
   }
 
-  /** The clip is too long to hold in memory, so its audio is streamed around the playhead. */
+  /** The clip does not fit in memory, so its audio is streamed around the playhead. */
   get streamed(): boolean {
     return this.stream !== null;
   }
@@ -186,7 +193,11 @@ export class Mixer {
     const clipFrames = Math.ceil(duration * SAMPLE_RATE);
     const frames = clipFrames + TAIL_FRAMES;
     const trackBytes = frames * BYTES_PER_FRAME;
-    const streamed = trackBytes > MAX_TRACK_BYTES || trackBytes * sources.length > api.memoryBytes * MEMORY_SHARE;
+    const allBytes = trackBytes * sources.length;
+    const streamed =
+      trackBytes > MAX_TRACK_BYTES ||
+      allBytes > api.memoryBytes * MEMORY_SHARE ||
+      allBytes > api.freeMemoryBytes() - FREE_HEADROOM_BYTES;
 
     void this.ctx.resume();
     const gen = ++this.gen;
