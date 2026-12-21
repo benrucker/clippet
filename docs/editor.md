@@ -19,6 +19,8 @@ The preview decodes every track's audio into memory, which is what makes seeking
 - A track can be at most about 86 minutes long.
 - All the tracks together can take at most half of the machine's memory. A minute of one track takes 23 MB.
 
+Closing the clip hands that memory back at once.
+
 A clip past either limit is streamed instead. The mixer reads each track from disk around the playhead, 60 seconds either side, and starts again from the new place after a jump further than that.
 
 - Every track still plays, with its fader, mono toggle, meter and waveform.

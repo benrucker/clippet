@@ -47,7 +47,7 @@ function processor(mix: typeof mixTrack): void {
 
   interface Track {
     /** The whole track, filled from the start, when the clip is held in memory. */
-    pcm: Float32Array;
+    pcm: Float32Array<ArrayBuffer>;
     loaded: number;
     /** A streamed clip's blocks, in order; `null` when the clip is held in memory. */
     blocks: Block[] | null;
@@ -137,6 +137,10 @@ function processor(mix: typeof mixTrack): void {
           this.playing = false;
           break;
         case "reset":
+          // The whole tracks' memory is handed back now, by emptying their
+          // buffers. Left to the collector it would stay taken until the next
+          // clip, since an idle audio thread has no reason to collect.
+          for (const t of this.tracks) t.pcm.buffer.transfer(0);
           this.tracks = [];
           this.frames = 0;
           this.playing = false;
