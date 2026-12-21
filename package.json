@@ -1,6 +1,6 @@
 {
   "name": "clippet",
-  "version": "1.0.0",
+  "version": "0.9.0",
   "private": true,
   "description": "Mix and trim clips",
   "author": "Ben Rucker",

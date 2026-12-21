@@ -69,12 +69,11 @@ Everything here becomes visible, or goes stale, once the repo is public.
 
 ### 4. Cut releases
 
-- Step the version in `package.json` down to `0.9.0`. Nothing has been released yet, so test releases can be `0.9.x` and the first one friends get is `1.0.0`.
 - Add a `publish` entry to the `build` config in `package.json` that names the GitHub repo. Set `releaseType` to `release`, because electron-builder makes drafts by default and the updater ignores drafts.
 - Add `.github/workflows/release.yml`. It runs on a `v*` tag on `windows-latest`, builds, and runs `electron-builder --win nsis --publish always` with `contents: write` permission.
 - Write release notes that a friend can read. The updater can show them.
 
-The copy installed on this machine is `1.0.0`. The updater only moves to a higher version, so uninstall it before testing with `0.9.x`.
+The version in `package.json` is `0.9.0`, because nothing has been released yet. Test releases are `0.9.x`, and the first one friends get is `1.0.0`.
 
 How versions are bumped after `1.0.0` can wait until then.
 
