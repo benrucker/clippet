@@ -16,6 +16,13 @@ The user configures a clips directory. clippet expects ShadowPlay's layout: one 
 - If a clip's microphone track has no audio for its whole duration, the clip gets an error tag.
 - Clicking a clip opens the [editor](editor.md).
 
+## Back and forward
+
+- The mouse's back and forward buttons step through the pages visited, as they do in a browser.
+- After a relaunch, Back walks up from the restored page: editor, then clips, then games.
+- A page whose clip or game no longer exists is skipped.
+- Neither button does anything while an export is running.
+
 ## Persistence
 
 The clips folder and the navigation state persist across a relaunch.

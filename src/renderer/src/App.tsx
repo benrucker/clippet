@@ -1,51 +1,24 @@
-import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState, type JSX } from "react";
-import type { Clip, Game, Library, Route } from "@shared/types";
+import { useCallback, useEffect, useRef, useState, type JSX } from "react";
+import type { Clip, Game, Library } from "@shared/types";
 import { Toast, type ToastData } from "./components/Toast";
 import { api } from "./lib/api";
 import { baseName } from "./lib/format";
-import { withTransition, type NavKind } from "./lib/nav";
+import { withTransition } from "./lib/nav";
+import { useRoute } from "./lib/useRoute";
 import { Clips } from "./views/Clips";
 import { Editor } from "./views/Editor";
 import { Games } from "./views/Games";
 import { Setup } from "./views/Setup";
 
-const DEPTH: Record<Route["name"], number> = { games: 0, clips: 1, editor: 2 };
-
-interface Nav {
-  route: Route;
-  // Where the user just was, so the page they return to can land its card under the picture.
-  lastGame: string | null;
-  lastClip: string | null;
-}
-
-const visit = (from: Pick<Nav, "lastGame" | "lastClip">, route: Route): Nav => ({
-  route,
-  lastGame: route.name !== "games" ? route.game : from.lastGame,
-  lastClip: route.name === "editor" ? route.clip : from.lastClip,
-});
-
 export function App(): JSX.Element {
   const [clipsDir, setClipsDir] = useState(api.initialConfig.clipsDir);
-  const [{ route, lastGame, lastClip }, setRoute] = useReducer(visit, api.initialConfig.route, (initial) =>
-    visit({ lastGame: null, lastClip: null }, initial),
-  );
   const [lib, setLib] = useState<Library | null>(null);
   const [scanned, setScanned] = useState(false);
   const [toast, setToast] = useState<ToastData | null>(null);
   /** An export is running: the title bar stops navigating until it is over. */
   const [exporting, setExporting] = useState(false);
   const libJson = useRef("");
-  const routeRef = useRef(route);
-  useLayoutEffect(() => {
-    routeRef.current = route;
-  }, [route]);
-
-  const go = useCallback((next: Route, kind?: NavKind) => {
-    const from = routeRef.current;
-    const k = kind ?? (DEPTH[next.name] >= DEPTH[from.name] ? "forward" : "back");
-    api.setConfig({ route: next });
-    withTransition(k, () => setRoute(next));
-  }, []);
+  const { route, lastGame, lastClip, go, resetToGames } = useRoute(lib, scanned, exporting);
 
   const rescan = useCallback(async (): Promise<Library | null> => {
     const next = await api.scan();
@@ -73,17 +46,6 @@ export function App(): JSX.Element {
     return () => window.removeEventListener("focus", onFocus);
   }, [clipsDir, rescan]);
 
-  // A restored route can point at something that has since been moved or deleted.
-  // Not during an export: that moves the open clip itself, and then leaves the editor on its own.
-  useEffect(() => {
-    if (!scanned || route.name === "games" || exporting) return;
-    const game = lib?.games.find((g) => g.name === route.game);
-    if (!game) go({ name: "games" }, "fade");
-    else if (route.name === "editor" && !game.clips.some((c) => c.path === route.clip)) {
-      go({ name: "clips", game: game.name }, "fade");
-    }
-  }, [scanned, lib, route, exporting, go]);
-
   const chooseFolder = useCallback(() => {
     void (async () => {
       const dir = await api.chooseClipsDir();
@@ -93,12 +55,12 @@ export function App(): JSX.Element {
         setScanned(false);
         setLib(null);
         setClipsDir(dir);
-        setRoute({ name: "games" });
+        resetToGames();
         // A new folder is scanned by the effect above; the same one again changes nothing it watches.
         if (dir === clipsDir) void rescan();
       });
     })();
-  }, [clipsDir, rescan]);
+  }, [clipsDir, rescan, resetToGames]);
 
   const dismissToast = useCallback(() => setToast(null), []);
 
