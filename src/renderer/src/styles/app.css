@@ -469,11 +469,20 @@ button:disabled {
   gap: 30px 22px;
 }
 
+/* The button stays put and takes the pointer. Only the face inside it lifts, so a card
+   never slides out from under the cursor that is hovering it. */
 .card {
-  position: relative;
   display: flex;
   flex-direction: column;
   text-align: left;
+}
+.card-face {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  pointer-events: none;
   background: var(--paper-hi);
   border: 1.5px solid var(--ink);
   box-shadow: 4px 4px 0 var(--ink);
@@ -483,16 +492,16 @@ button:disabled {
   content-visibility: auto;
   contain-intrinsic-size: auto 250px auto 230px;
 }
-.card:hover,
-.card:focus-visible {
+.card:hover .card-face,
+.card:focus-visible .card-face {
   transform: translate(-3px, -3px) rotate(-0.35deg);
   box-shadow: 8px 8px 0 var(--ink);
 }
-.card:nth-child(even):hover,
-.card:nth-child(even):focus-visible {
+.card:nth-child(even):hover .card-face,
+.card:nth-child(even):focus-visible .card-face {
   transform: translate(-3px, -3px) rotate(0.35deg);
 }
-.card:active {
+.card:active .card-face {
   transform: translate(1px, 1px);
   box-shadow: 2px 2px 0 var(--ink);
   transition-duration: 0.06s;
@@ -701,6 +710,8 @@ button:disabled {
   text-transform: uppercase;
   background: var(--red);
   color: var(--fiber);
+  /* The face ignores the pointer. The tag takes it back so its tooltip still shows. */
+  pointer-events: auto;
 }
 .tag-error::before {
   content: "!";

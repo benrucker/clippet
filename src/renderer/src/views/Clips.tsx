@@ -24,24 +24,26 @@ const ClipCard = memo(function ClipCard({
 }): JSX.Element {
   return (
     <button type="button" className="card clip-card" onClick={() => onOpen(clip)}>
-      <Thumb clip={clip} style={{ viewTransitionName: hero ? "hero-clip" : undefined }}>
-        {(thumb) => (
-          <>
-            {thumb?.mic === "silent" && (
-              <span className="tag-error" title="The microphone track is silent for the whole clip">
-                No mic audio
-              </span>
-            )}
-            {thumb?.duration ? <span className="badge">{shortTime(thumb.duration)}</span> : null}
-          </>
-        )}
-      </Thumb>
-      {clip.edited && <span className="stamp">Trimmed</span>}
-      <span className="card-body">
-        <span className="clip-name">{clip.name}</span>
-        <span className="card-meta">
-          <span>{relativeDate(clip.mtimeMs)}</span>
-          <span>{fileSize(clip.size)}</span>
+      <span className="card-face">
+        <Thumb clip={clip} style={{ viewTransitionName: hero ? "hero-clip" : undefined }}>
+          {(thumb) => (
+            <>
+              {thumb?.mic === "silent" && (
+                <span className="tag-error" title="The microphone track is silent for the whole clip">
+                  No mic audio
+                </span>
+              )}
+              {thumb?.duration ? <span className="badge">{shortTime(thumb.duration)}</span> : null}
+            </>
+          )}
+        </Thumb>
+        {clip.edited && <span className="stamp">Trimmed</span>}
+        <span className="card-body">
+          <span className="clip-name">{clip.name}</span>
+          <span className="card-meta">
+            <span>{relativeDate(clip.mtimeMs)}</span>
+            <span>{fileSize(clip.size)}</span>
+          </span>
         </span>
       </span>
     </button>

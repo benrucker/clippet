@@ -27,16 +27,18 @@ const GameCard = memo(function GameCard({
   const tear = torn(game.name, { bottom: 7 });
   return (
     <button type="button" className="card game-card" onClick={() => onOpen(game)}>
-      <Thumb
-        clip={game.clips[0]}
-        className="thumb-print"
-        style={{ clipPath: tear.outer, viewTransitionName: hero ? "hero-game" : undefined }}
-      />
-      <span className="card-body">
-        <span className="card-title">{game.name}</span>
-        <span className="card-meta">
-          <span>{plural(game.clips.length, "clip")}</span>
-          <span>{relativeDate(game.latestMs)}</span>
+      <span className="card-face">
+        <Thumb
+          clip={game.clips[0]}
+          className="thumb-print"
+          style={{ clipPath: tear.outer, viewTransitionName: hero ? "hero-game" : undefined }}
+        />
+        <span className="card-body">
+          <span className="card-title">{game.name}</span>
+          <span className="card-meta">
+            <span>{plural(game.clips.length, "clip")}</span>
+            <span>{relativeDate(game.latestMs)}</span>
+          </span>
         </span>
       </span>
     </button>
