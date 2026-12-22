@@ -47,6 +47,6 @@ test("a scan drops the thumbnails of files that are gone or changed, and keeps a
   await expect(gameCards(second.page)).toHaveCount(1);
   // The recording that changed has a new thumbnail, and neither of the old ones is left.
   await expect.poll(() => images().filter((name) => !firstFolders.has(name)).length).toBe(1);
-  expect(images().filter((name) => others.has(name))).toEqual([]);
+  await expect.poll(() => images().filter((name) => others.has(name))).toEqual([]);
   expect(images()).toEqual(expect.arrayContaining([...firstFolders]));
 });
