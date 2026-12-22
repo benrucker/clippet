@@ -141,13 +141,9 @@ button:disabled {
   padding: 2px 9px 3px;
   background: var(--ink);
   color: var(--paper-hi);
-  transform: rotate(-2deg);
-  transition:
-    transform 0.25s var(--ease),
-    background-color 0.15s;
+  transition: background-color 0.15s;
 }
 .bar-logo:hover {
-  transform: rotate(1deg);
   background: var(--red);
 }
 
@@ -647,12 +643,8 @@ button:disabled {
 }
 .card:hover .card-face,
 .card:focus-visible .card-face {
-  transform: translate(-3px, -3px) rotate(-0.35deg);
+  transform: translate(-3px, -3px);
   box-shadow: 8px 8px 0 var(--ink);
-}
-.card:nth-child(even):hover .card-face,
-.card:nth-child(even):focus-visible .card-face {
-  transform: translate(-3px, -3px) rotate(0.35deg);
 }
 .card:active .card-face {
   transform: translate(1px, 1px);
