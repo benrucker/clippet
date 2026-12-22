@@ -123,3 +123,22 @@ Each release freezes the upgrade steps in `config.json` and `trims.json` as they
 ### Not in this plan: signing the installer
 
 The first releases go out unsigned. `notes/code-signing.md` has what was found about the options, and which one to pick when this comes back.
+
+## Wishlist
+
+Ideas that nobody has designed yet. One that gets picked up moves into a section of its own above.
+
+- Change the playback speed.
+- Show the date of a recording somewhere in the UI.
+- An option on a track for a highpass filter that takes out 60 Hz hum.
+- A settings menu for changing how the app works.
+- A scrollbar that lies over the content instead of pushing it to the side.
+- An "all clips" view: every clip inline, newest first.
+- An option to export two files at once: a more compressed one for Discord, and one closer to full quality to keep.
+- Controls to delete a recording and to delete a clip. "Delete a recording from the editor" above covers one of the places.
+- A way to see a video's metadata, such as its frame rate and resolution.
+- A quick way to step between recordings or clips, such as Previous and Next buttons.
+- Link the clips that were trimmed and exported by hand, before clippet, to the recordings they came from, as well as that can be done.
+  - This is a one-off for one library, so it stays out of the repo, unless it becomes a wizard in the setup page or the settings menu.
+  - Finding a clip's recording probably means comparing frames.
+  - The other way is to make linking by hand quick: the app proposes a match and the user answers yes or no.
