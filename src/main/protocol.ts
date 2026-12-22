@@ -6,6 +6,7 @@ import type { Readable } from "node:stream";
 import { protocol } from "electron";
 import { pcmArgs } from "@shared/ffgraph";
 import { SCHEME } from "@shared/urls";
+import { audioStamps } from "./audioStamps";
 import { isClipPath } from "./config";
 import { FFMPEG } from "./ffmpeg";
 import { VIDEO_MIME } from "./library";
@@ -100,8 +101,10 @@ async function serveMedia(req: Request, file: string): Promise<Response> {
   });
 }
 
-function servePcm(file: string, track: number, channels: number, start: number): Response {
-  const child = spawn(FFMPEG, pcmArgs(file, track, channels, start), {
+async function servePcm(file: string, track: number, channels: number, start: number): Promise<Response> {
+  // A decode of the whole track needs no seek, so it does not wait for the stamps to be read.
+  const stamps = start > 0 ? (await audioStamps(file))[track] : null;
+  const child = spawn(FFMPEG, pcmArgs(file, track, channels, start, stamps), {
     windowsHide: true,
     stdio: ["ignore", "pipe", "ignore"],
   });
@@ -144,7 +147,7 @@ export function installProtocol(): void {
         const track = Number(url.searchParams.get("t")) || 0;
         const channels = Number(url.searchParams.get("c")) || 2;
         const start = Number(url.searchParams.get("s")) || 0;
-        return servePcm(file, track, channels, start);
+        return await servePcm(file, track, channels, start);
       }
       return new Response(null, { status: 404 });
     } catch {

@@ -2,7 +2,8 @@
 //
 //   clippet://media/?p=<path>          the clip itself, with Range support for seeking
 //   clippet://pcm/?p=<path>&t=N&c=N    one audio track decoded to f32le stereo 48 kHz;
-//                                      &s=N starts it N whole seconds in
+//                                      &s=N starts it N whole seconds in, on the
+//                                      sample the whole track has there
 //   clippet://thumb/<name>             a cached thumbnail
 
 export const SCHEME = "clippet";

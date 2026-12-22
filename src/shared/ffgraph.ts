@@ -22,21 +22,142 @@ function toStereo(channels: number): string[] {
 
 const MONO = "pan=stereo|c0=0.5*c0+0.5*c1|c1=0.5*c0+0.5*c1";
 
+// Where a track's audio sits in time.
+//
+// ShadowPlay stamps a packet of audio with about when it was captured, not with
+// how many samples came before it. On a real capture the mic's stamps step by
+// 544 or 1264 samples where every packet holds 1024, and the game's sit 10 ms
+// after the count. Playing each packet at its stamp would tear the audio 47
+// times a second, so nothing does. The preview, whether it holds a track whole
+// or streams it, and the export all place audio by this one rule instead:
+//
+//   A track's samples play back to back from the start of the recording. A
+//   packet stamped more than a tenth of a second from where that puts it moves
+//   the track onto its stamp: silence fills the gap, or the overlap is dropped.
+//
+// So the audio is never more than a tenth of a second from the picture, which
+// follows its own stamps, and is otherwise left as it was recorded.
+//
+// ffmpeg's resampler applies the rule to what it is given (`placed`), so a
+// decode from the start of the recording follows it as it is. A decode from
+// partway does not. ffmpeg seeks to a stamp, and would count from wherever that
+// one packet's stamp happens to be: up to 11 ms out on the real capture, and
+// differently for each track. `audioStart` works out from the stamps where to
+// seek so that the decode begins on a sample whose place is known.
+
+/** How many samples a packet of AAC holds. */
+const PACKET = 1024;
+/** How far a packet's stamp may be from where the count puts the packet, in seconds, before the track moves onto it. */
+const STRAY_SECONDS = 0.1;
+const STRAY = STRAY_SECONDS * RATE;
+/**
+ * How long before the sample wanted a decode has to begin, in samples. A
+ * packet of AAC needs the one before it to decode, so the first out is wrong.
+ */
+const WARM_UP = 2 * PACKET;
+
+/** Where to begin decoding a track so that it is placed as the rule says. Places are in samples. */
+export interface AudioStart {
+  /** Where ffmpeg seeks to before it decodes, as it stamps the track. Null to decode from the start of the recording. */
+  seek: number | null;
+  /** Where the first sample decoded sits, counted from the seek. */
+  origin: number;
+  /** How many samples are decoded before the one wanted. */
+  skip: number;
+}
+
+/**
+ * Where to begin decoding a track to have its audio from `frame` on, counted in
+ * samples from the start of the recording. `stamps` is when each of its
+ * packets is stamped, as `readAudioStamps` gives it. Without them the decode
+ * begins at the start of the recording, which is always right and takes longer.
+ */
+export function audioStart(stamps: Float64Array | null | undefined, frame: number): AudioStart {
+  let best: AudioStart = { seek: null, origin: 0, skip: frame };
+  if (!stamps) return best;
+  // Follows the rule packet by packet, as the resampler does. `cursor` is where
+  // the next sample goes, and `drop` how many samples of an overlap are still
+  // to be left out.
+  let cursor = 0;
+  let drop = 0;
+  for (let p = 0; p < stamps.length; p++) {
+    const stamp = stamps[p]!;
+    const stray = stamp - cursor + drop;
+    if (stray > STRAY) {
+      // Silence fills a gap, less what an overlap still had to leave out.
+      const eaten = Math.min(drop, stray);
+      drop -= eaten;
+      cursor += stray - eaten;
+    } else if (stray < -STRAY) {
+      drop -= stray;
+    }
+    if (cursor + WARM_UP > frame) break;
+
+    // ffmpeg decodes every packet and then cuts at the seek by the stamps: it
+    // leaves out a packet stamped to end by then, and the part before the seek
+    // of any other. Between the end of the packet before and the stamp of the
+    // packet after, that makes this packet the first out and cuts nothing from
+    // a later one. The middle of that stretch is furthest from both. The first
+    // packet has none before it, and is reached without a seek.
+    const before = stamps[p - 1];
+    if (before !== undefined && drop === 0) {
+      const from = before + PACKET;
+      const to = Math.min(stamps[p + 1] ?? Infinity, stamp + PACKET - 1);
+      if (to - from >= 2) {
+        const seek = Math.floor((from + to) / 2);
+        const first = cursor + Math.max(0, seek - stamp);
+        best = { seek, origin: first - seek, skip: frame - first };
+      }
+    }
+
+    const dropped = Math.min(drop, PACKET);
+    drop -= dropped;
+    cursor += PACKET - dropped;
+  }
+  return best;
+}
+
+/** The seek that begins a decode at `at`, as an option for the input it comes before. */
+const seekArgs = (at: AudioStart): string[] => (at.seek === null ? [] : ["-ss", (at.seek / RATE).toFixed(6)]);
+
+/**
+ * The filters that place a decoded track by the rule and leave its audio from
+ * the sample wanted on: `frames` samples of it, or all there is.
+ *
+ * The resampler is told where the first sample sits, and moves the track only
+ * for a stamp that is more than `STRAY_SECONDS` out. What comes out is then
+ * counted, not stamped, so the samples before the one wanted are cut by number.
+ */
+function placed(at: AudioStart, frames?: number): string[] {
+  const place = `aresample=${RATE}:min_comp=${STRAY_SECONDS}:min_hard_comp=${STRAY_SECONDS}:first_pts=${at.origin}`;
+  if (at.skip === 0 && frames === undefined) return [place];
+  const end = frames === undefined ? "" : `:end_sample=${at.skip + frames}`;
+  // The cut leaves each sample stamped as it was. The first one left is the start of what is made.
+  return [place, `atrim=start_sample=${at.skip}${end}`, "asetpts=N/SR/TB"];
+}
+
 /**
  * Decode one audio track to raw interleaved stereo f32le @ 48 kHz on stdout.
  * Float, like the export's own filter graph, so peaks a recording carries above
  * full scale reach the preview mix exactly as they reach the export mix.
  *
- * `start` begins that many whole seconds into the clip instead, for a clip too
- * long to decode whole. ffmpeg lands the seek on the sample, so the first frame
- * out is the one stamped `start`.
+ * `start` begins that many seconds into the clip instead, for a clip too long
+ * to decode whole. The first sample out is the one a decode of the whole track
+ * has there. `stamps` is the track's, and saves decoding everything before it.
  */
-export function pcmArgs(input: string, track: number, channels: number, start = 0): string[] {
-  const chain = [...toStereo(channels), `aresample=${RATE}:async=1:first_pts=0`].join(",");
+export function pcmArgs(
+  input: string,
+  track: number,
+  channels: number,
+  start = 0,
+  stamps?: Float64Array | null,
+): string[] {
+  const at = audioStart(stamps, Math.round(start * RATE));
+  const chain = [...toStereo(channels), ...placed(at)].join(",");
   // oxfmt-ignore
   return [
     "-v", "error", "-nostdin",
-    ...(start > 0 ? ["-ss", String(Math.floor(start))] : []),
+    ...seekArgs(at),
     "-i", input,
     "-map", `0:a:${track}`,
     "-af", chain,
@@ -45,15 +166,19 @@ export function pcmArgs(input: string, track: number, channels: number, start = 
   ];
 }
 
-/** The export mix: per track stereo -> (mono) -> gain, then an unnormalised sum. */
-export function mixGraph(tracks: GraphTrack[]): { graph: string; out: string } {
+/**
+ * The export mix: per track stereo -> placed -> (mono) -> gain, then an
+ * unnormalised sum. Each track is read from an input of its own, after the
+ * video's, which begins where `starts` says. `frames` is how long the mix is.
+ */
+function mixGraph(tracks: GraphTrack[], starts: AudioStart[], frames: number): { graph: string; out: string } {
   const parts: string[] = [];
   const labels: string[] = [];
   tracks.forEach((t, i) => {
-    const chain = [...toStereo(t.channels), `aresample=${RATE}`];
+    const chain = [...toStereo(t.channels), ...placed(starts[i]!, frames)];
     if (t.mono) chain.push(MONO);
     chain.push(`volume=${t.gain.toFixed(8)}`);
-    parts.push(`[0:a:${i}]${chain.join(",")}[t${i}]`);
+    parts.push(`[${i + 1}:a:${i}]${chain.join(",")}[t${i}]`);
     labels.push(`[t${i}]`);
   });
   const only = tracks.length === 1 ? parts[0] : undefined;
@@ -108,6 +233,12 @@ export interface ExportArgs {
   encoder: EncoderId;
   /** The recording's file name, for the export's source tag. */
   source: string;
+  /**
+   * When the packets of each track are stamped, by track, as `readAudioStamps`
+   * gives them. A track without them is decoded from the start of the
+   * recording, which makes the same clip and takes longer.
+   */
+  stamps?: readonly (Float64Array | null)[];
 }
 
 export function exportArgs(o: ExportArgs): string[] {
@@ -115,7 +246,12 @@ export function exportArgs(o: ExportArgs): string[] {
   if (o.encoder === "nvenc-cuda") args.push("-hwaccel", "cuda", "-hwaccel_output_format", "cuda");
   args.push("-ss", o.start.toFixed(6), "-t", o.duration.toFixed(6), "-i", o.input);
   if (o.tracks.length) {
-    const { graph, out } = mixGraph(o.tracks);
+    // The video is cut by its stamps. A track of audio is cut by the count of
+    // its samples, and from a seek of its own, so each is an input by itself.
+    const frames = Math.round(o.duration * RATE);
+    const starts = o.tracks.map((_, i) => audioStart(o.stamps?.[i], Math.round(o.start * RATE)));
+    for (const at of starts) args.push(...seekArgs(at), "-i", o.input);
+    const { graph, out } = mixGraph(o.tracks, starts, frames);
     args.push("-filter_complex", graph, "-map", "0:v:0", "-map", out);
   } else {
     args.push("-map", "0:v:0", "-an");

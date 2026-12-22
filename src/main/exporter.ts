@@ -6,6 +6,7 @@ import { encoderLadder, exportArgs, type EncoderId, type ExportArgs } from "@sha
 import { sanitizeName } from "@shared/fileName";
 import { dbToGain } from "@shared/mix";
 import { DEFAULT_TRACK, type ExportProgress, type ExportRequest, type ExportResult } from "@shared/types";
+import { audioStamps } from "./audioStamps";
 import { detectEncoders, ENCODER_LABELS } from "./encoders";
 import { FFMPEG } from "./ffmpeg";
 import { CLIPS_DIR } from "./library";
@@ -143,7 +144,12 @@ export async function exportClip(req: ExportRequest, onProgress: (p: ExportProgr
     if (!name) return fail("That file name is not valid");
     await fs.mkdir(clipsFolder, { recursive: true });
 
-    const [info, stat, available] = await Promise.all([probe(req.path), fs.stat(req.path), detectEncoders()]);
+    const [info, stat, available, stamps] = await Promise.all([
+      probe(req.path),
+      fs.stat(req.path),
+      detectEncoders(),
+      audioStamps(req.path),
+    ]);
     const start = Math.max(0, Math.min(req.start, info.duration));
     const end = Math.max(start, Math.min(req.end, info.duration));
     const duration = end - start;
@@ -156,7 +162,7 @@ export async function exportClip(req: ExportRequest, onProgress: (p: ExportProgr
     }));
 
     const rendered = await render(
-      { input: req.path, output: tmp, start, duration, tracks, source: path.basename(req.path) },
+      { input: req.path, output: tmp, start, duration, tracks, source: path.basename(req.path), stamps },
       encoderLadder(available, info.pixFmt),
       signal,
       onProgress,

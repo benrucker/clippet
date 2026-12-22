@@ -16,13 +16,14 @@
 // at 293 MB it is too big for git, so it is ignored and local only.
 
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { exportArgs, pcmArgs, type EncoderId } from "../src/shared/ffgraph.ts";
 import { dbToGain, mixTrack, MIN_DB, SAMPLE_RATE } from "../src/shared/mix.ts";
+import { readAudioStamps } from "../src/shared/mp4box.ts";
 
 const require = createRequire(import.meta.url);
 const FFMPEG = require("ffmpeg-static") as string;
@@ -39,6 +40,12 @@ function decode(file: string, track: number, channels: number): Float32Array {
   const buf = ffmpeg(pcmArgs(file, track, channels));
   // Copied, because a Buffer's bytes need not start on a 4-byte boundary.
   return new Float32Array(buf.buffer.slice(buf.byteOffset, buf.byteOffset + (buf.byteLength & ~3)));
+}
+
+/** When the packets of each of a clip's audio tracks are stamped, which the app reads before it exports. */
+function stampsOf(file: string): Promise<(Float64Array | null)[]> {
+  const bytes = new Uint8Array(readFileSync(file));
+  return readAudioStamps((from, length) => Promise.resolve(bytes.slice(from, from + length)));
 }
 
 // Clipping is left out of the comparison.
@@ -156,6 +163,7 @@ function preview(pcm: Float32Array[], settings: Setting[], start: number, end: n
 
 function exported(
   src: string,
+  stamps: (Float64Array | null)[],
   sources: Source[],
   settings: Setting[],
   start: number,
@@ -171,6 +179,7 @@ function exported(
       duration: end - start,
       encoder,
       source: basename(src),
+      stamps,
       tracks: settings.map((s, i) => ({
         channels: sources[i]!.channels,
         gain: dbToGain(s.db),
@@ -241,9 +250,10 @@ let failures = 0;
 let ignored = 0;
 try {
   console.log(`encoder: ${encoder}`);
-  CLIPS.forEach((clip, ki) => {
+  for (const [ki, clip] of CLIPS.entries()) {
     console.log(`\n=== ${clip.name} ===`);
     const src = clip.file();
+    const stamps = await stampsOf(src);
     const pcm = clip.sources.map((source, i) => decode(src, i, source.channels));
 
     clip.cases.forEach((c, ci) => {
@@ -261,7 +271,7 @@ try {
       ];
       runs.forEach((r, ri) => {
         const pre = preview(pcm, r.settings, c.start, c.end);
-        const exp = exported(src, clip.sources, r.settings, c.start, c.end, `${ki}-${ci}-${ri}`);
+        const exp = exported(src, stamps, clip.sources, r.settings, c.start, c.end, `${ki}-${ci}-${ri}`);
         // The export runs a few samples long (AAC frame padding); compare the shared span.
         const n = Math.min(pre.L.length, exp.L.length);
         const cols = (["L", "R"] as const).map((ch) => {
@@ -282,7 +292,7 @@ try {
         console.log(`  ${r.label.padEnd(34)} ${cols.join("   |   ")}`);
       });
     });
-  });
+  }
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }

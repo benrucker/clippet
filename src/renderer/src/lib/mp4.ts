@@ -3,9 +3,9 @@
 // what a ShadowPlay recording holds: H.264, stored in the order it is shown.
 // ffprobe can list the same, but it reads through the whole recording to do it.
 //
-// An mp4 file is a tree of boxes. Each has a four-letter type and a length, and
-// holds data or more boxes. The `moov` box holds the tables that say where every
-// frame is.
+// mp4box.ts has what an mp4 file is made of, and reads its boxes.
+
+import { childBoxes, findBox, readMoov, sampleTicks, tracksOf, type ReadBytes } from "@shared/mp4box";
 
 /** What it takes to fetch and decode any frame. Frames are numbered from 0 in the order they are shown. */
 export interface FrameTable {
@@ -24,73 +24,21 @@ export interface FrameTable {
   keyFrames: Uint32Array;
 }
 
-interface Box {
-  type: string;
-  /** What the box holds, after its header. */
-  body: DataView;
-}
-
-const typeAt = (view: DataView, at: number): string =>
-  String.fromCharCode(view.getUint8(at), view.getUint8(at + 1), view.getUint8(at + 2), view.getUint8(at + 3));
-
-/** The type of the box at `at`, its whole length in bytes, and the length of its header. */
-function boxHeader(view: DataView, at: number): { type: string; size: number; header: number } {
-  const size = view.getUint32(at);
-  return size === 1
-    ? { type: typeAt(view, at + 4), size: Number(view.getBigUint64(at + 8)), header: 16 }
-    : { type: typeAt(view, at + 4), size, header: 8 };
-}
-
-/** The boxes that follow one another in `view`, starting at `from`. */
-function childBoxes(view: DataView, from = 0): Box[] {
-  const found: Box[] = [];
-  let at = from;
-  while (at + 8 <= view.byteLength) {
-    const { type, size, header } = boxHeader(view, at);
-    if (size < header || at + size > view.byteLength) break;
-    found.push({ type, body: new DataView(view.buffer, view.byteOffset + at + header, size - header) });
-    at += size;
-  }
-  return found;
-}
-
-/** The first box down `path`, one level per name. */
-function findBox(view: DataView, ...path: string[]): DataView | null {
-  let inside: DataView | undefined = view;
-  for (const type of path) inside = inside && childBoxes(inside).find((b) => b.type === type)?.body;
-  return inside ?? null;
-}
-
 const hex = (n: number): string => n.toString(16).padStart(2, "0");
 
 /**
  * `readBytes` reads `length` bytes of the file, starting at `from`. Null when
  * the video is not laid out the way ShadowPlay does it.
  */
-export async function readFrameTable(
-  readBytes: (from: number, length: number) => Promise<Uint8Array<ArrayBuffer>>,
-): Promise<FrameTable | null> {
-  const viewOf = async (from: number, length: number): Promise<DataView> =>
-    new DataView((await readBytes(from, length)).buffer);
-  // `moov` is one of the file's outermost boxes. ShadowPlay writes it last.
-  for (let at = 0; ;) {
-    const { type, size, header } = boxHeader(await viewOf(at, 16), 0);
-    if (type === "moov") return parseFrameTable(await viewOf(at + header, size - header));
-    if (size < header) return null;
-    at += size;
-  }
+export async function readFrameTable(readBytes: ReadBytes): Promise<FrameTable | null> {
+  const moov = await readMoov(readBytes);
+  return moov && parseFrameTable(moov);
 }
 
 /** `moov` is what the box of that name holds. */
 function parseFrameTable(moov: DataView): FrameTable | null {
-  // A file has a `trak` box for each video and audio track. `hdlr` says which it is.
-  const mdia = childBoxes(moov)
-    .filter((b) => b.type === "trak")
-    .map((b) => findBox(b.body, "mdia"))
-    .find((m) => {
-      const hdlr = m && findBox(m, "hdlr");
-      return hdlr && typeAt(hdlr, 8) === "vide";
-    });
+  // The first track that holds video.
+  const mdia = tracksOf(moov, "vide")[0]?.mdia;
   const mdhd = mdia && findBox(mdia, "mdhd");
   const stbl = mdia && findBox(mdia, "minf", "stbl");
   if (!mdhd || !stbl) return null;
@@ -124,15 +72,7 @@ function parseFrameTable(moov: DataView): FrameTable | null {
 
   // Times are in ticks, and `timescale` is how many there are to a second.
   const timescale = mdhd.getUint32(mdhd.getUint8(0) === 1 ? 20 : 12);
-  const time = new Float64Array(frameCount);
-  let ticks = 0;
-  for (let e = 0, i = 0; e < stts.getUint32(4); e++) {
-    const duration = stts.getUint32(12 + 8 * e);
-    for (let n = stts.getUint32(8 + 8 * e); n > 0 && i < frameCount; n--, i++) {
-      time[i] = ticks / timescale;
-      ticks += duration;
-    }
-  }
+  const time = sampleTicks(stts, frameCount).map((ticks) => ticks / timescale);
 
   // Frames are stored in chunks, one after another. `stco` or `co64` says where
   // each chunk starts. `stsc` lists runs of chunks that hold the same number of
