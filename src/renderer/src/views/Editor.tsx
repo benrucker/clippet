@@ -78,7 +78,7 @@ export function Editor({ recordingPath, opened, cuts, onBack, rendering, failure
     onTime: showTime,
     onFrame,
   });
-  const { seekTo, dragTo, pause, toggle, time } = transport;
+  const { seekTo, dragTo, pause, toggle, timeNow } = transport;
 
   // Open a trimmed recording on the first frame of its selection, not of the file.
   useEffect(() => {
@@ -87,9 +87,9 @@ export function Editor({ recordingPath, opened, cuts, onBack, rendering, failure
   }, [info, selection.latest, seekTo]);
 
   const { markIn: markSelectionIn, markOut: markSelectionOut } = selection;
-  const markIn = useCallback(() => markSelectionIn(time.current), [markSelectionIn, time]);
-  const markOut = useCallback(() => markSelectionOut(time.current), [markSelectionOut, time]);
-  const skip = useCallback((seconds: number) => seekTo(time.current + seconds), [seekTo, time]);
+  const markIn = useCallback(() => markSelectionIn(timeNow()), [markSelectionIn, timeNow]);
+  const markOut = useCallback(() => markSelectionOut(timeNow()), [markSelectionOut, timeNow]);
+  const skip = useCallback((seconds: number) => seekTo(timeNow() + seconds), [seekTo, timeNow]);
   useShortcuts({ skip, toggle, markIn, markOut });
 
   const exporter = useExport({

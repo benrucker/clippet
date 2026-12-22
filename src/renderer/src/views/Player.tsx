@@ -7,7 +7,6 @@ import { PlayButton, PlayFromStartButton } from "../components/PlayButton";
 import { Screen } from "../components/Screen";
 import { api } from "../lib/api";
 import { baseName, clock, rangeText } from "../lib/format";
-import type { Mixer } from "../lib/mixer";
 import { readAhead } from "../lib/readAhead";
 import { useShortcuts } from "./editor/useShortcuts";
 import { useTransport } from "./editor/useTransport";
@@ -23,16 +22,12 @@ interface Props {
   onOpenRecording: (recording: string, part: Trim | null) => void;
 }
 
-const nothingPerFrame = (): void => {};
-
 /** Plays one clip. There is nothing to set here: a clip is a finished file. */
 export function Player({ clipPath, clip, autoPlay, onBack, onOpenRecording }: Props): JSX.Element {
   const [duration, setDuration] = useState(0);
   const [failed, setFailed] = useState(false);
 
   const video = useRef<HTMLVideoElement>(null);
-  // A clip has one audio track, already mixed, so the video plays its own sound and there is no mixer.
-  const mixer = useRef<Mixer | null>(null);
   /** The whole clip, in the shape the transport plays a selection in. */
   const whole = useRef({ start: 0, end: 0, duration: 0 });
   const bar = useRef<HTMLDivElement>(null);
@@ -47,9 +42,10 @@ export function Player({ clipPath, clip, autoPlay, onBack, onOpenRecording }: Pr
     if (timeText.current && timeText.current.textContent !== text) timeText.current.textContent = text;
   }, []);
 
-  const transport = useTransport({ video, mixer, selection: whole, onTime: showTime, onFrame: nothingPerFrame });
-  const { seekTo, dragTo, toggle, time } = transport;
-  const skip = useCallback((seconds: number) => seekTo(time.current + seconds), [seekTo, time]);
+  // A clip has one audio track, already mixed, so the video plays its own sound and the transport gets no mixer.
+  const transport = useTransport({ video, selection: whole, onTime: showTime });
+  const { seekTo, dragTo, toggle, timeNow } = transport;
+  const skip = useCallback((seconds: number) => seekTo(timeNow() + seconds), [seekTo, timeNow]);
   useShortcuts({ skip, toggle });
 
   const timeAt = (clientX: number): number => {

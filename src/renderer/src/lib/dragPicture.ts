@@ -21,11 +21,16 @@ const PAINT_WAIT_MS = 100;
  */
 export interface DragPicture {
   /**
-   * Shows the frame at `time`, in seconds, as soon as it is decoded. The first
-   * call after a drag has ended begins another. False if the picture cannot
-   * show it, and the video has to seek there.
+   * Whether it can show a drag's frames. False while the worker is still
+   * opening the recording, and for good if it cannot read it: the video then
+   * has to seek instead.
    */
-  showAt: (time: number) => boolean;
+  canShow: () => boolean;
+  /**
+   * Shows the frame at `time`, in seconds, as soon as it is decoded. The first
+   * call after a drag has ended begins another. Does nothing when it cannot show.
+   */
+  showAt: (time: number) => void;
   /** Stops decoding. The last picture stays up until the video has sought to the playhead. */
   endDrag: () => void;
   /** The video has finished a seek. After a drag, that takes the canvas away once the frame is painted. */
@@ -39,11 +44,10 @@ export function openDragPicture(path: string, canvas: HTMLCanvasElement, video: 
   /** The one thing here that changes, and only `dispatch` changes it. */
   let state: State = OFF;
 
-  function dispatch(event: Event): State {
+  function dispatch(event: Event): void {
     const outcome = reduce(state, event);
     state = outcome.state;
     outcome.effects.forEach(perform);
-    return state;
   }
 
   function post(message: ToDragWorker): void {
@@ -75,7 +79,7 @@ export function openDragPicture(path: string, canvas: HTMLCanvasElement, video: 
         canvas.getContext("bitmaprenderer")?.transferFromImageBitmap(null);
         return;
       case "awaitVideoPaint": {
-        const painted = (): State => dispatch({ type: "videoPainted", dragId: effect.dragId });
+        const painted = (): void => dispatch({ type: "videoPainted", dragId: effect.dragId });
         video.requestVideoFrameCallback(painted);
         setTimeout(painted, PAINT_WAIT_MS);
         return;
@@ -99,13 +103,14 @@ export function openDragPicture(path: string, canvas: HTMLCanvasElement, video: 
   post({ type: "open", url: mediaUrl(path) });
 
   return {
+    canShow: () => state.phase !== "off",
     showAt(time) {
       // Measured once a drag, as measuring can make the page lay itself out.
       const size = state.phase === "dragging" ? state.size : videoSize();
-      return dispatch({ type: "showAt", time, size }).phase === "dragging";
+      dispatch({ type: "showAt", time, size });
     },
-    endDrag: () => void dispatch({ type: "endDrag" }),
-    videoSeeked: () => void dispatch({ type: "videoSeeked" }),
+    endDrag: () => dispatch({ type: "endDrag" }),
+    videoSeeked: () => dispatch({ type: "videoSeeked" }),
     close() {
       // Turns it off for good, so that nothing still on its way can touch the canvas.
       dispatch({ type: "failed" });
