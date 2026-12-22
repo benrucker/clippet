@@ -1,7 +1,7 @@
 // Setting a recording's start and end: docs/editor.md, "Trimming" and "Keyboard".
 
 import type { Locator, Page } from "@playwright/test";
-import { card, crumb, editorReady, expect, openRecording, selection, test } from "./app.ts";
+import { clockSeconds, crumb, expect, openCard, openRecording, selection, test } from "./app.ts";
 import { CUT, ROCKET_LEAGUE, SECONDS, UNCUT } from "./library.ts";
 
 /** Drags a handle of the timeline by `seconds` of the recording. Negative is to the left. */
@@ -20,15 +20,8 @@ async function dragHandle(page: Page, handle: Locator, seconds: number): Promise
 
 /** The selection as the editor writes it out, in seconds. */
 async function selected(page: Page): Promise<{ start: number; end: number }> {
-  const [start, end] = (await selection(page).innerText())
-    .split(" · ", 1)
-    .join("")
-    .split(" → ")
-    .map((clock) => {
-      const [minutes, seconds] = clock.split(":").map(Number);
-      return (minutes ?? 0) * 60 + (seconds ?? 0);
-    });
-  return { start: start ?? NaN, end: end ?? NaN };
+  const [start = "", end = ""] = (await selection(page).innerText()).split(/ → | · /);
+  return { start: clockSeconds(start), end: clockSeconds(end) };
 }
 
 test("the keys, the buttons and the handles set the selection, and the recording keeps it", async ({ launch }) => {
@@ -57,15 +50,13 @@ test("the keys, the buttons and the handles set the selection, and the recording
 
   await test.step("another recording has its own selection", async () => {
     await crumb(page, ROCKET_LEAGUE).click();
-    await card(page, CUT).click();
-    await editorReady(page);
+    await openCard(page, CUT);
     await expect(selection(page)).toHaveText("0:00.00 → 0:12.00 · 12.0 s");
   });
 
   await test.step("the first recording opens as it was left", async () => {
     await crumb(page, ROCKET_LEAGUE).click();
-    await card(page, UNCUT).click();
-    await editorReady(page);
+    await openCard(page, UNCUT);
     await expect(selection(page)).toHaveText(left);
   });
 });

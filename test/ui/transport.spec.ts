@@ -3,31 +3,22 @@
 
 import type { Page } from "@playwright/test";
 import {
-  card,
+  clockSeconds,
   crumb,
   expect,
   gameCard,
   keyLegend,
+  openClip,
   openRecording,
   playhead,
   select5To10,
   selection,
   test,
 } from "./app.ts";
-import { CLIP, ROCKET_LEAGUE, UNCUT } from "./library.ts";
+import { ROCKET_LEAGUE, UNCUT } from "./library.ts";
 
 /** Where the playhead is, in seconds. */
-async function playheadSeconds(page: Page): Promise<number> {
-  const [minutes, seconds] = (await playhead(page).innerText()).split(":").map(Number);
-  return (minutes ?? NaN) * 60 + (seconds ?? NaN);
-}
-
-/** Opens the clip from its game's page. */
-async function openClip(page: Page): Promise<void> {
-  await page.getByRole("tab", { name: "Clips" }).click();
-  await card(page, CLIP).click();
-  await expect(page.getByText("/ 0:03.00")).toBeVisible();
-}
+const playheadSeconds = async (page: Page): Promise<number> => clockSeconds(await playhead(page).innerText());
 
 test("Play from start plays the selection from its start", async ({ launch }) => {
   const { page } = await launch();

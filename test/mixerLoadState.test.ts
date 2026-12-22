@@ -211,8 +211,7 @@ test("only the last place the playhead jumped to gets a stream", () => {
 });
 
 test("a jump back to where the stream is calls off the stream that was to follow the playhead", () => {
-  const steps = story(false, [...streamingFrom5Min(20), rest(900), rest(300), waited(2, 300)]);
-  assert.deepEqual(steps.at(-1)!.effects, []);
+  assert.deepEqual(ending(false, [...streamingFrom5Min(20), rest(900), rest(300), waited(2, 300)]).effects, []);
 });
 
 test("a new stream starts from nothing, and a decoder of the one before has nothing to hand over", () => {
@@ -230,14 +229,13 @@ test("a new stream starts from nothing, and a decoder of the one before has noth
 
 test("a track whose decoder has no more to give holds nothing back", () => {
   // The first track ends 3 s into the stream. The second has 20 s.
-  const steps = story(false, [
+  const { state } = ending(false, [
     jump(300),
     waited(1, 300),
     block(1, 0, 3, 300),
     { type: "streamOver", run: 1, track: 0 },
     block(1, 1, 20, 300),
   ]);
-  const { state } = steps.at(-1)!;
   assert.equal(isReady(state, s(310)), true);
   assert.deepEqual(reduce(state, jump(320)).effects, []);
   // The end of a stream that has been stopped means nothing.
@@ -245,8 +243,7 @@ test("a track whose decoder has no more to give holds nothing back", () => {
 });
 
 test("until the whole decode reaches it, a track plays from the stream", () => {
-  const steps = story(true, [...streamingFrom5Min(20), wholeRead(0, 400), wholeRead(1, 100)]);
-  const { state } = steps.at(-1)!;
+  const { state } = ending(true, [...streamingFrom5Min(20), wholeRead(0, 400), wholeRead(1, 100)]);
   // At 310 s the first track has both, and the second only the stream.
   assert.equal(isReady(state, s(310)), true);
   // At 50 s, before what the stream keeps, the first track's whole decode has it too, and so has the second's.
@@ -270,8 +267,7 @@ test("once every whole track is in, the stream is done with and everywhere is re
 });
 
 test("a wait that ends after the whole tracks are in starts no stream", () => {
-  const steps = story(true, [jump(300), wholeOver(0), wholeOver(1), waited(1, 300)]);
-  assert.deepEqual(steps.at(-1)!.effects, []);
+  assert.deepEqual(ending(true, [jump(300), wholeOver(0), wholeOver(1), waited(1, 300)]).effects, []);
 });
 
 test("a recording that does not fit in memory is streamed for as long as it is open", () => {

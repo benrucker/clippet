@@ -45,6 +45,9 @@ const does = (state: State, event: Event, now: Seen): Effect[] => reduce(state, 
 
 const kinds = (effects: Effect[]): string[] => effects.map((e) => e.type);
 
+/** What is asked of these kinds, in order, and nothing of any other. */
+const only = (effects: Effect[], ...types: Effect["type"][]): Effect[] => effects.filter((e) => types.includes(e.type));
+
 test("a seek moves the playhead, the video and the paused mixer, and ends a drag's picture", () => {
   const { state, effects } = reduce(IDLE, { type: "seek", to: 15 }, seen());
   assert.equal(state.time, 15);
@@ -69,16 +72,14 @@ test("until the recording's length is known, nothing moves", () => {
 });
 
 test("a playing mixer is sought, and one that playback waits on is cued at once", () => {
-  assert.deepEqual(
-    does(IDLE, { type: "seek", to: 15 }, playingAt(12)).find((e) => e.type === "seekAudio"),
+  assert.deepEqual(only(does(IDLE, { type: "seek", to: 15 }, playingAt(12)), "seekAudio"), [
     { type: "seekAudio", time: 15 },
-  );
+  ]);
   // The video plays, and the mixer does not: it was paused for audio that had not loaded.
   const held = seen({ paused: false }, { playing: false });
-  assert.deepEqual(
-    does(IDLE, { type: "seek", to: 15 }, held).find((e) => e.type === "cueAudio"),
+  assert.deepEqual(only(does(IDLE, { type: "seek", to: 15 }, held), "cueAudio"), [
     { type: "cueAudio", time: 15, urgent: true },
-  );
+  ]);
 });
 
 test("without a mixer, nothing is asked of one", () => {
@@ -117,10 +118,7 @@ test("a seek made once the video has stopped seeking leaves nothing waiting from
   // The video has finished a seek, and has not said so yet.
   const waiting = reduce(IDLE, { type: "seek", to: 15 }, seen({ seeking: true })).state;
   const moved = reduce(waiting, { type: "seek", to: 30 }, seen({ seeking: false }));
-  assert.deepEqual(
-    moved.effects.find((e) => e.type === "seekVideo"),
-    { type: "seekVideo", time: 30 },
-  );
+  assert.deepEqual(only(moved.effects, "seekVideo"), [{ type: "seekVideo", time: 30 }]);
   // When it does say so, it is not sent back to 15.
   assert.deepEqual(does(moved.state, { type: "videoSeeked" }, seen({ seeking: true })), [{ type: "pictureSeeked" }]);
 });
@@ -135,10 +133,7 @@ test("a drag is shown by the drag picture, and the video seeks once, when the dr
 
   const ended = reduce(second.state, { type: "dragEnd" }, dragging);
   assert.deepEqual(kinds(ended.effects), ["endPicture", "seekVideo", "cueAudio", "showTime"]);
-  assert.deepEqual(
-    ended.effects.find((e) => e.type === "seekVideo"),
-    { type: "seekVideo", time: 16 },
-  );
+  assert.deepEqual(only(ended.effects, "seekVideo"), [{ type: "seekVideo", time: 16 }]);
   // A second end has nothing left to bring the video to.
   assert.deepEqual(does(ended.state, { type: "dragEnd" }, dragging), []);
 });
@@ -161,11 +156,10 @@ test("Play plays from the playhead", () => {
 
 test("Play on the out point, or at the very end, plays the selection again", () => {
   for (const time of [20, 19.97, 60, 59.96]) {
-    const effects = does(at(time), { type: "play" }, seen({ time }));
-    assert.deepEqual(
-      effects.filter((e) => e.type === "seekVideo" || e.type === "playVideo"),
-      [{ type: "seekVideo", time: 10 }, { type: "playVideo" }],
-    );
+    assert.deepEqual(only(does(at(time), { type: "play" }, seen({ time })), "seekVideo", "playVideo"), [
+      { type: "seekVideo", time: 10 },
+      { type: "playVideo" },
+    ]);
   }
 });
 
@@ -182,15 +176,9 @@ test("Play after a drag brings the video to the playhead first", () => {
 
 test("Play from start goes to the start of the selection and plays, playing or not", () => {
   const paused = does(at(15), { type: "playFromStart" }, seen({ time: 15 }));
-  assert.deepEqual(
-    paused.filter((e) => e.type === "seekVideo" || e.type === "playVideo"),
-    [{ type: "seekVideo", time: 10 }, { type: "playVideo" }],
-  );
+  assert.deepEqual(only(paused, "seekVideo", "playVideo"), [{ type: "seekVideo", time: 10 }, { type: "playVideo" }]);
   const playing = does(at(15), { type: "playFromStart" }, playingAt(15));
-  assert.deepEqual(
-    playing.find((e) => e.type === "seekAudio"),
-    { type: "seekAudio", time: 10 },
-  );
+  assert.deepEqual(only(playing, "seekAudio"), [{ type: "seekAudio", time: 10 }]);
   assert.equal(kinds(playing).at(-1), "playVideo");
 });
 
@@ -219,10 +207,10 @@ test("a held drag that ends on the out point plays the selection again, after th
   const dragged = reduce(held, { type: "drag", to: 20 }, dragging).state;
   const ended = reduce(dragged, { type: "dragEnd" }, dragging);
   // The video is sent to the playhead. The start has to wait for that seek to be over.
-  assert.deepEqual(
-    ended.effects.filter((e) => e.type === "seekVideo" || e.type === "playVideo"),
-    [{ type: "seekVideo", time: 20 }, { type: "playVideo" }],
-  );
+  assert.deepEqual(only(ended.effects, "seekVideo", "playVideo"), [
+    { type: "seekVideo", time: 20 },
+    { type: "playVideo" },
+  ]);
   assert.equal(ended.state.time, 10);
   assert.deepEqual(does(ended.state, { type: "videoSeeked" }, seen({ paused: false })), [
     { type: "seekVideo", time: 10 },

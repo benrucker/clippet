@@ -19,7 +19,7 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test";
-import { layOut, makeMedia, type Library, type Media } from "./library.ts";
+import { CLIP, layOut, makeMedia, type Library, type Media } from "./library.ts";
 
 export { expect };
 
@@ -173,6 +173,9 @@ export const card = (page: Page, name: string): Locator =>
   // A clip also has a button that shows it in its folder, which is named after it too.
   page.getByRole("button", { name: new RegExp(`^(?!Show ).*${literal(name)}`) });
 
+/** One of the two tabs of a game's page: "Recordings" or "Clips". */
+export const tab = (page: Page, name: string): Locator => page.getByRole("tab", { name });
+
 /** A link in the title bar to a page above this one: "Games", or the game's name. */
 export const crumb = (page: Page, name: string): Locator =>
   page.getByRole("navigation", { name: "Location" }).getByRole("button", { name });
@@ -194,11 +197,36 @@ export async function editorReady(page: Page): Promise<void> {
   await expect(page.getByRole("button", { name: "Set start" })).toBeEnabled();
 }
 
+/** Opens a recording from its game's page, and waits for the editor to be ready. */
+export async function openCard(page: Page, recording: string): Promise<void> {
+  await card(page, recording).click();
+  await editorReady(page);
+}
+
 /** Opens a recording from the games page, and waits for the editor to be ready. */
 export async function openRecording(page: Page, game: string, recording: string): Promise<void> {
   await gameCard(page, game).click();
-  await card(page, recording).click();
-  await editorReady(page);
+  await openCard(page, recording);
+}
+
+/** Opens the library's clip from its game's page, and waits for the player to know its length. */
+export async function openClip(page: Page): Promise<void> {
+  await tab(page, "Clips").click();
+  await card(page, CLIP).click();
+  await expect(page.getByText("/ 0:03.00")).toBeVisible();
+}
+
+/** Exports the selection as `name`, and waits for the title bar to name the clip that was saved. */
+export async function exportAs(page: Page, name: string): Promise<void> {
+  await page.getByLabel("Export as").fill(name);
+  await page.getByRole("button", { name: "Export", exact: true }).click();
+  await expect(page.getByRole("status")).toContainText(`${name}.mp4`);
+}
+
+/** A time as the app writes one, such as "1:05.50", in seconds. */
+export function clockSeconds(clock: string): number {
+  const [minutes, seconds] = clock.split(":").map(Number);
+  return (minutes ?? NaN) * 60 + (seconds ?? NaN);
 }
 
 /**

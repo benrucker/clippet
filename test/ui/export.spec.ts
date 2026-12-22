@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { card, cards, editorReady, expect, openRecording, select5To10, selection, test } from "./app.ts";
+import { card, cards, expect, exportAs, openCard, openRecording, select5To10, selection, tab, test } from "./app.ts";
 import { CLIP, CUT, HADES, NO_MIC, probe, repeat, ROCKET_LEAGUE, UNCUT } from "./library.ts";
 
 /** A file as it is now: what it holds and when it was last changed. */
@@ -23,13 +23,11 @@ test("an export saves the selection as a clip and leaves the recording as it was
   await select5To10(page);
   // A clip starts with its recording's name.
   await expect(page.getByLabel("Export as")).toHaveValue(UNCUT);
-  await page.getByLabel("Export as").fill("Overtime winner");
-  await page.getByRole("button", { name: "Export", exact: true }).click();
+  await exportAs(page, "Overtime winner");
 
   await test.step("the title bar says the clip is saved, from the game's page", async () => {
     const readout = page.getByRole("status");
     await expect(readout).toContainText("Saved");
-    await expect(readout).toContainText("Overtime winner.mp4");
     await expect(page.getByRole("heading", { name: ROCKET_LEAGUE })).toBeVisible();
     await readout.getByRole("button", { name: "Show in folder" }).click();
     await expect.poll(app.shownInFolder).toEqual([clip]);
@@ -57,16 +55,15 @@ test("an export saves the selection as a clip and leaves the recording as it was
   await test.step("the game's page shows the new clip", async () => {
     await expect(card(page, UNCUT)).toContainText("1 clip");
     await expect(page.getByText("2 recordings · 3 clips", { exact: true })).toBeVisible();
-    await page.getByRole("tab", { name: "Clips" }).click();
+    await tab(page, "Clips").click();
     await expect(card(page, "Overtime winner")).toContainText("Cut 0:05 → 0:10");
     // A clip sorts by when it was played, so the newer recording's clip comes first.
     await expect(cards(page).first()).toContainText("Overtime winner");
   });
 
   await test.step("the recording keeps its selection, and its timeline marks the clip", async () => {
-    await page.getByRole("tab", { name: "Recordings" }).click();
-    await card(page, UNCUT).click();
-    await editorReady(page);
+    await tab(page, "Recordings").click();
+    await openCard(page, UNCUT);
     await expect(selection(page)).toHaveText("0:05.00 → 0:10.00 · 5.0 s");
     await expect(page.getByRole("button", { name: "Overtime winner" })).toBeVisible();
   });

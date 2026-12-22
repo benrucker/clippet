@@ -1,6 +1,6 @@
 // The games page, a game's page and the clip player: docs/library.md.
 
-import { card, cards, crumb, editorReady, expect, gameCard, gameCards, selection, test } from "./app.ts";
+import { card, cards, crumb, editorReady, expect, gameCard, gameCards, openClip, selection, tab, test } from "./app.ts";
 import { CLIP, CUT, HADES, NO_MIC, ORPHAN, ROCKET_LEAGUE, UNCUT } from "./library.ts";
 
 test("the games page lists the games, most recent first, and warns of a silent mic", async ({ launch }) => {
@@ -27,8 +27,8 @@ test("a game's page shows its recordings and its clips on two tabs", async ({ la
   await expect(page.getByRole("heading", { name: ROCKET_LEAGUE })).toBeVisible();
   await expect(page.getByText("2 recordings · 2 clips", { exact: true })).toBeVisible();
 
-  const recordings = page.getByRole("tab", { name: "Recordings" });
-  const clips = page.getByRole("tab", { name: "Clips" });
+  const recordings = tab(page, "Recordings");
+  const clips = tab(page, "Clips");
   await expect(recordings).toHaveAttribute("aria-selected", "true");
 
   await test.step("recordings, most recent first, with how many clips each was cut into", async () => {
@@ -65,11 +65,8 @@ test("a clip opens in the player, which opens its recording with that part selec
   const app = await launch();
   const { page } = app;
   await gameCard(page, ROCKET_LEAGUE).click();
-  await page.getByRole("tab", { name: "Clips" }).click();
-  await card(page, CLIP).click();
-
+  await openClip(page);
   await expect(page.getByText(`${CUT} · 0:02 → 0:05`)).toBeVisible();
-  await expect(page.getByText("/ 0:03.00")).toBeVisible();
 
   await page.getByRole("button", { name: "Show in folder" }).click();
   await expect.poll(app.shownInFolder).toHaveLength(1);

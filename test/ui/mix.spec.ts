@@ -1,7 +1,18 @@
 // The faders and the mono toggles: docs/editor.md, "Audio".
 
 import type { Locator, Page } from "@playwright/test";
-import { card, crumb, editorReady, expect, gameCard, openRecording, select5To10, test } from "./app.ts";
+import {
+  card,
+  crumb,
+  editorReady,
+  expect,
+  exportAs,
+  gameCard,
+  openCard,
+  openRecording,
+  select5To10,
+  test,
+} from "./app.ts";
 import { CUT, GAME_HZ, MIC_HZ, ROCKET_LEAGUE, toneLevel, UNCUT } from "./library.ts";
 
 const fader = (page: Page, track: string): Locator => page.getByRole("slider", { name: `${track} volume` });
@@ -70,8 +81,7 @@ test("the faders and the mono toggles are kept across recordings and a relaunch"
 
   await test.step("another recording opens with the same mix", async () => {
     await crumb(first.page, ROCKET_LEAGUE).click();
-    await card(first.page, CUT).click();
-    await editorReady(first.page);
+    await openCard(first.page, CUT);
     await expectMix(first.page, { db: -6, mono: true }, { db: 3, mono: false });
   });
 
@@ -97,36 +107,31 @@ test("an export is mixed as the faders and the mono toggles are set", async ({ l
   await openRecording(page, ROCKET_LEAGUE, UNCUT);
   await select5To10(page);
 
-  await test.step("as the editor opens: the game as recorded, the microphone in both ears", async () => {
-    await page.getByLabel("Export as").fill("Default mix");
-    await page.getByRole("button", { name: "Export", exact: true }).click();
-    await expect(page.getByRole("status")).toContainText("Default mix.mp4");
+  /** Exports the selection as `name`, and gives how loud each tone is in the clip's one track. */
+  const exported = async (name: string): Promise<Record<"game" | "mic", { left: number; right: number }>> => {
+    await exportAs(page, name);
+    const clip = library.clip(ROCKET_LEAGUE, name);
+    return { game: toneLevel(clip, 0, GAME_HZ), mic: toneLevel(clip, 0, MIC_HZ) };
+  };
 
-    const clip = library.clip(ROCKET_LEAGUE, "Default mix");
-    const gameOut = toneLevel(clip, 0, GAME_HZ);
-    const micOut = toneLevel(clip, 0, MIC_HZ);
-    expect(Math.abs(gameOut.left - game.left)).toBeLessThan(0.5);
-    expect(Math.abs(gameOut.right - game.right)).toBeLessThan(0.5);
+  // A level is as expected when it is within half a dB.
+  await test.step("as the editor opens: the game as recorded, the microphone in both ears", async () => {
+    const out = await exported("Default mix");
+    expect(out.game.left).toBeCloseTo(game.left, 0);
+    expect(out.game.right).toBeCloseTo(game.right, 0);
     // Mono plays the average of the two ears in both, which halves a sound that was in one: 6 dB down.
-    expect(Math.abs(micOut.left - (mic.left - 6))).toBeLessThan(0.5);
-    expect(Math.abs(micOut.right - (mic.left - 6))).toBeLessThan(0.5);
+    expect(out.mic.left).toBeCloseTo(mic.left - 6, 0);
+    expect(out.mic.right).toBeCloseTo(mic.left - 6, 0);
   });
 
   await test.step("game down 6 dB, microphone up 3 dB and out of mono", async () => {
-    await card(page, UNCUT).click();
-    await editorReady(page);
+    await openCard(page, UNCUT);
     await changeMix(page);
-    await page.getByLabel("Export as").fill("Changed mix");
-    await page.getByRole("button", { name: "Export", exact: true }).click();
-    await expect(page.getByRole("status")).toContainText("Changed mix.mp4");
-
-    const clip = library.clip(ROCKET_LEAGUE, "Changed mix");
-    const gameOut = toneLevel(clip, 0, GAME_HZ);
-    const micOut = toneLevel(clip, 0, MIC_HZ);
+    const out = await exported("Changed mix");
     // The game's two ears are alike, so mono leaves it as loud as it was.
-    expect(Math.abs(gameOut.left - (game.left - 6))).toBeLessThan(0.5);
-    expect(Math.abs(gameOut.right - (game.right - 6))).toBeLessThan(0.5);
-    expect(Math.abs(micOut.left - (mic.left + 3))).toBeLessThan(0.5);
-    expect(micOut.right).toBeLessThan(micOut.left - 30);
+    expect(out.game.left).toBeCloseTo(game.left - 6, 0);
+    expect(out.game.right).toBeCloseTo(game.right - 6, 0);
+    expect(out.mic.left).toBeCloseTo(mic.left + 3, 0);
+    expect(out.mic.right).toBeLessThan(out.mic.left - 30);
   });
 });

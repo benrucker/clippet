@@ -2,7 +2,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { cards, expect, gameCard, gameCards, test } from "./app.ts";
+import { cards, crumb, expect, gameCard, gameCards, tab, test } from "./app.ts";
 import { HADES, layOut, NO_MIC, ROCKET_LEAGUE, UNCUT } from "./library.ts";
 
 test("a scan drops the thumbnails of files that are gone or changed, and keeps another folder's", async ({
@@ -19,7 +19,7 @@ test("a scan drops the thumbnails of files that are gone or changed, and keeps a
   const { page } = first;
   await gameCard(page, ROCKET_LEAGUE).click();
   await expect(cards(page)).toHaveCount(2);
-  await page.getByRole("tab", { name: "Clips" }).click();
+  await tab(page, "Clips").click();
   await expect(cards(page)).toHaveCount(2);
   // One for each of the library's five files.
   await expect.poll(() => images().length).toBe(5);
@@ -27,7 +27,7 @@ test("a scan drops the thumbnails of files that are gone or changed, and keeps a
 
   const other = layOut(media, testInfo.outputPath("other library"));
   await test.step("another folder's thumbnails are added to the first one's", async () => {
-    await page.getByRole("button", { name: "Games" }).first().click();
+    await crumb(page, "Games").click();
     await first.pickFolder(other.root);
     await page.getByTitle("Change clips folder").click();
     await expect(page.getByTitle("Change clips folder")).toHaveText(other.root);

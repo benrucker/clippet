@@ -11,14 +11,10 @@
 //       Aerial goal.mp4                               2 s to 5 s of the recording above
 //       Old save.mp4                                  cut from a recording that is gone
 
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import ffmpegPath from "ffmpeg-static";
-import ffprobe from "ffprobe-static";
 import { exportArgs } from "../../src/shared/ffgraph.ts";
-
-const FFMPEG = ffmpegPath as unknown as string;
+import { FFMPEG, FFPROBE, run } from "../ffmpeg.ts";
 
 export const HADES = "Hades";
 export const ROCKET_LEAGUE = "Rocket League";
@@ -30,7 +26,7 @@ export const UNCUT = "Rocket League 2026.11.20 - 19.30.02.02.DVR";
 export const CUT = "Rocket League 2026.11.19 - 21.04.11.01.DVR";
 /** A clip of `CUT`, holding `CLIP_PART` of it. */
 export const CLIP = "Aerial goal";
-export const CLIP_PART = { start: 2, end: 5 };
+const CLIP_PART = { start: 2, end: 5 };
 /** A clip whose recording is no longer in the game's folder. */
 export const ORPHAN = "Old save";
 const GONE = "Rocket League 2026.10.02 - 18.00.07.04.DVR";
@@ -41,12 +37,6 @@ export const SECONDS = 12;
 export const GAME_HZ = 440;
 /** The tone the microphone picks up, in the left ear only. */
 export const MIC_HZ = 220;
-
-function run(bin: string, args: string[]): Buffer {
-  const r = spawnSync(bin, args, { maxBuffer: 1 << 26, windowsHide: true });
-  if (r.status !== 0) throw new Error(`${path.basename(bin)} failed:\n${r.stderr.toString().slice(-2000)}`);
-  return r.stdout;
-}
 
 /**
  * A recording as ShadowPlay saves one: H.264 with no B-frames, a key frame
@@ -168,7 +158,7 @@ export interface Probed {
 
 export function probe(file: string): Probed {
   // oxfmt-ignore
-  const out = run(ffprobe.path, [
+  const out = run(FFPROBE, [
     "-v", "error",
     "-show_entries", "format=duration:format_tags:stream=codec_type",
     "-of", "json",

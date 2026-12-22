@@ -6,27 +6,17 @@
 // machine that has it. See scripts/validate-levels.ts for the fixtures.
 
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { readFrameTable, type FrameTable } from "../src/renderer/src/lib/mp4.ts";
+import { FFMPEG, FFPROBE, run } from "./ffmpeg.ts";
 
-const require = createRequire(import.meta.url);
-const FFMPEG = require("ffmpeg-static") as string;
-const FFPROBE = (require("ffprobe-static") as { path: string }).path;
 const FIXTURES = join(import.meta.dirname, "..", "scripts", "fixtures");
 
 const work = mkdtempSync(join(tmpdir(), "clippet-mp4-"));
 after(() => rmSync(work, { recursive: true, force: true }));
-
-function run(bin: string, args: string[]): string {
-  const r = spawnSync(bin, args, { maxBuffer: 1 << 28, windowsHide: true });
-  if (r.status !== 0) throw new Error(`${bin} failed:\n${r.stderr.toString().slice(-2000)}`);
-  return r.stdout.toString();
-}
 
 const SECONDS = 3;
 const FRAMES_A_SECOND = 60;
@@ -67,7 +57,7 @@ function ffprobe(file: string, entries: string): unknown {
     "-of", "json",
     file,
   ]);
-  return JSON.parse(out);
+  return JSON.parse(out.toString());
 }
 
 interface Packet {

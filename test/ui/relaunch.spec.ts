@@ -3,7 +3,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Page } from "@playwright/test";
-import { expect, gameCards, openRecording, select5To10, selection, test } from "./app.ts";
+import { crumb, expect, gameCards, openRecording, select5To10, selection, test } from "./app.ts";
 import { ROCKET_LEAGUE, UNCUT } from "./library.ts";
 
 /** Presses one of the mouse's thumb buttons, which step back and forward through the pages. */
@@ -53,6 +53,6 @@ test("a recording that is gone reopens on its game's page", async ({ launch, lib
   await expect(page.getByRole("heading", { name: ROCKET_LEAGUE })).toBeVisible();
   await expect(page.getByText("1 recording · 2 clips", { exact: true })).toBeVisible();
 
-  await page.getByRole("button", { name: "Games" }).first().click();
+  await crumb(page, "Games").click();
   await expect(gameCards(page)).toHaveCount(2);
 });
