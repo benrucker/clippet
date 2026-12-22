@@ -178,14 +178,19 @@ button:disabled {
   color: var(--red);
   border-color: currentColor;
 }
-/* The export, in the middle of the title bar: its progress, then how it ended. */
+/* The export, in the middle of the title bar: its progress, then how it ended.
+   A box of its own paper sets it apart from the breadcrumbs and from the page behind the bar. */
 .job {
   display: flex;
   align-items: center;
   gap: 10px;
+  height: 28px;
+  padding-right: 10px;
+  border: 1.5px solid var(--ink);
+  background: var(--paper-hi);
   min-width: 0;
   /* Never so wide that it reaches the window's buttons. */
-  max-width: min(520px, 100vw - 300px);
+  max-width: min(544px, 100vw - 300px);
   font: 500 11px/1 var(--mono);
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -198,21 +203,24 @@ button:disabled {
 .job-error {
   -webkit-app-region: no-drag;
 }
+/* The state fills the box's left end, with a rule between it and the rest. */
 .job-state {
   flex: none;
-  padding: 4px 6px 3px;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  padding: 0 9px;
   letter-spacing: 0.1em;
-  border: 1.5px solid var(--ink-3);
+  color: var(--ink);
+  border-right: 1.5px solid var(--ink);
 }
 .job.is-done .job-state {
   color: var(--fiber);
   background: var(--ink);
-  border-color: var(--ink);
 }
 .job.is-failed .job-state {
   color: var(--fiber);
   background: var(--red);
-  border-color: var(--red);
 }
 .job-name {
   flex: 0 1 auto;
@@ -274,6 +282,8 @@ button:disabled {
   place-items: center;
   width: 22px;
   height: 22px;
+  /* The cross sits nearer the box's edge than text does. */
+  margin-right: -7px;
   padding: 0;
   border: 0;
 }
