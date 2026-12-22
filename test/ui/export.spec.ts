@@ -3,7 +3,19 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { card, cards, expect, exportAs, openCard, openRecording, select5To10, selection, tab, test } from "./app.ts";
+import {
+  card,
+  cards,
+  expect,
+  exportAs,
+  exportSaved,
+  openCard,
+  openRecording,
+  select5To10,
+  selection,
+  tab,
+  test,
+} from "./app.ts";
 import { CLIP, CUT, HADES, NO_MIC, probe, repeat, ROCKET_LEAGUE, UNCUT } from "./library.ts";
 
 /** A file as it is now: what it holds and when it was last changed. */
@@ -78,7 +90,7 @@ test("a clip whose name is taken gets a number after it", async ({ launch, libra
   await page.getByLabel("Export as").fill(CLIP);
   await page.getByLabel("Export as").press("Enter");
 
-  await expect(page.getByRole("status")).toContainText(`${CLIP} (2).mp4`);
+  await exportSaved(page, `${CLIP} (2)`);
   expect(fs.existsSync(library.clip(ROCKET_LEAGUE, `${CLIP} (2)`))).toBe(true);
   expect(state(library.clip(ROCKET_LEAGUE, CLIP))).toEqual(taken);
 });

@@ -216,11 +216,19 @@ export async function openClip(page: Page): Promise<void> {
   await expect(page.getByText("/ 0:03.00")).toBeVisible();
 }
 
-/** Exports the selection as `name`, and waits for the title bar to name the clip that was saved. */
+/**
+ * Resolves once the title bar names the clip an export saved. It is given longer than
+ * other things are, because a render takes several times as long on a busy CI machine.
+ */
+export async function exportSaved(page: Page, name: string): Promise<void> {
+  await expect(page.getByRole("status")).toContainText(`${name}.mp4`, { timeout: 30_000 });
+}
+
+/** Exports the selection as `name`, and waits for the clip to be saved. */
 export async function exportAs(page: Page, name: string): Promise<void> {
   await page.getByLabel("Export as").fill(name);
   await page.getByRole("button", { name: "Export", exact: true }).click();
-  await expect(page.getByRole("status")).toContainText(`${name}.mp4`);
+  await exportSaved(page, name);
 }
 
 /** A time as the app writes one, such as "1:05.50", in seconds. */
