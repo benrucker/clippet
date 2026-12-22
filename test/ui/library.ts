@@ -37,11 +37,15 @@ const GONE = "Rocket League 2026.10.02 - 18.00.07.04.DVR";
 
 /** How long every recording is, in seconds. */
 export const SECONDS = 12;
+/** The tone the game plays in both ears of every recording, in Hz. */
+export const GAME_HZ = 440;
+/** The tone the microphone picks up, in the left ear only. */
+export const MIC_HZ = 220;
 
-function run(bin: string, args: string[]): string {
+function run(bin: string, args: string[]): Buffer {
   const r = spawnSync(bin, args, { maxBuffer: 1 << 26, windowsHide: true });
   if (r.status !== 0) throw new Error(`${path.basename(bin)} failed:\n${r.stderr.toString().slice(-2000)}`);
-  return r.stdout.toString();
+  return r.stdout;
 }
 
 /**
@@ -55,7 +59,7 @@ function record(file: string, mic: string): void {
   run(FFMPEG, [
     "-v", "error", "-y",
     "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=60",
-    "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000",
+    "-f", "lavfi", "-i", `sine=frequency=${GAME_HZ}:sample_rate=48000`,
     "-f", "lavfi", "-i", mic,
     "-filter_complex", "[1]pan=stereo|c0=c0|c1=c0[game];[2]pan=stereo|c0=c0|c1=0*c0[mic]",
     "-map", "0:v", "-map", "[game]", "-map", "[mic]",
@@ -101,7 +105,7 @@ export function makeMedia(dir: string): Media {
     clip: path.join(dir, "clip.mp4"),
     orphan: path.join(dir, "orphan.mp4"),
   };
-  record(media.recording, "sine=frequency=220:sample_rate=48000");
+  record(media.recording, `sine=frequency=${MIC_HZ}:sample_rate=48000`);
   record(media.noMic, "anullsrc=channel_layout=mono:sample_rate=48000");
   cut(media.recording, media.clip, CUT, CLIP_PART);
   cut(media.recording, media.orphan, GONE, { start: 4, end: 6 });
@@ -158,10 +162,45 @@ export function probe(file: string): Probed {
     "-show_entries", "format=duration:format_tags:stream=codec_type",
     "-of", "json",
     file,
-  ]);
+  ]).toString();
   const { format, streams } = JSON.parse(out) as {
     format: { duration: string; tags?: Record<string, string> };
     streams: { codec_type: string }[];
   };
   return { duration: Number(format.duration), streams: streams.map((s) => s.codec_type), tags: format.tags ?? {} };
+}
+
+const RATE = 48000;
+
+/**
+ * How loud a tone is in each ear of one of a file's audio tracks, in dB. The
+ * half second at each end is left out, where an encoder is still settling.
+ */
+export function toneLevel(file: string, track: number, hz: number): { left: number; right: number } {
+  // oxfmt-ignore
+  const pcm = run(FFMPEG, [
+    "-v", "error",
+    "-i", file,
+    "-map", `0:a:${track}`,
+    "-f", "f32le", "-ac", "2", "-ar", String(RATE),
+    "pipe:1",
+  ]);
+  // Copied, because a Buffer's bytes need not start on a 4-byte boundary.
+  const samples = new Float32Array(pcm.buffer.slice(pcm.byteOffset, pcm.byteOffset + (pcm.byteLength & ~3)));
+  const from = RATE / 2;
+  // A whole number of seconds, over which the two tones do not show up in each other's measure.
+  const frames = Math.floor(((samples.length >> 1) - RATE) / RATE) * RATE;
+  if (frames <= 0) throw new Error(`${path.basename(file)} is too short to measure`);
+  const ear = (channel: number): number => {
+    let sin = 0;
+    let cos = 0;
+    for (let i = 0; i < frames; i++) {
+      const sample = samples[2 * (from + i) + channel]!;
+      const phase = (2 * Math.PI * hz * i) / RATE;
+      sin += sample * Math.sin(phase);
+      cos += sample * Math.cos(phase);
+    }
+    return 20 * Math.log10((2 * Math.hypot(sin, cos)) / frames + 1e-10);
+  };
+  return { left: ear(0), right: ear(1) };
 }
