@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore, type RefObject } from "react";
-import { NO_THUMB, type Clip, type ThumbResult } from "@shared/types";
+import { NO_THUMB, type ThumbResult, type VideoFile } from "@shared/types";
 import { api } from "./api";
 
 // Thumbnails are requested only once a card nears the viewport, then remembered
@@ -12,7 +12,7 @@ const inflight = new Map<string, Promise<ThumbResult>>();
 /** Latest known thumbnail per path, whatever its version: used as a video poster. */
 const byPath = new Map<string, string>();
 
-const keyOf = (c: Clip): string => `${c.path}|${c.mtimeMs}|${c.size}`;
+const keyOf = (f: VideoFile): string => `${f.path}|${f.mtimeMs}|${f.size}`;
 
 export const posterFor = (path: string): string | undefined => byPath.get(path);
 
@@ -62,14 +62,17 @@ const observer = new IntersectionObserver(
 );
 
 /**
- * The thumbnail record for a clip, once known. With `target` the request waits
+ * The thumbnail record for a video, once known. With `target` the request waits
  * until that element nears the viewport; without one it goes out straight away.
  */
-function useThumbResult(clip: Clip | undefined, target: RefObject<Element | null> | null): ThumbResult | undefined {
-  const key = clip ? keyOf(clip) : "";
-  // The effect below goes by the path and the key, not the clip object: a rescan
+function useThumbResult(
+  file: VideoFile | undefined,
+  target: RefObject<Element | null> | null,
+): ThumbResult | undefined {
+  const key = file ? keyOf(file) : "";
+  // The effect below goes by the path and the key, not the object: a rescan
   // hands every card a new object for the same file.
-  const path = clip?.path;
+  const path = file?.path;
   // The cache is the one source of truth: the card re-renders when its entry lands.
   const subscribeToKey = useCallback((onChange: () => void) => subscribe(key, onChange), [key]);
   const thumb = useSyncExternalStore(subscribeToKey, () => cache.get(key));
@@ -96,13 +99,15 @@ function useThumbResult(clip: Clip | undefined, target: RefObject<Element | null
   return thumb;
 }
 
-/** A clip's thumbnail, requested once the element holding the returned ref nears the viewport. */
-export function useThumb<T extends Element>(clip: Clip | undefined): [RefObject<T | null>, ThumbResult | undefined] {
+/** A video's thumbnail, requested once the element holding the returned ref nears the viewport. */
+export function useThumb<T extends Element>(
+  file: VideoFile | undefined,
+): [RefObject<T | null>, ThumbResult | undefined] {
   const ref = useRef<T>(null);
-  return [ref, useThumbResult(clip, ref)];
+  return [ref, useThumbResult(file, ref)];
 }
 
 /** The same record, fetched straight away rather than when a card scrolls into view. */
-export function useClipCheck(clip: Clip | undefined): ThumbResult | undefined {
-  return useThumbResult(clip, null);
+export function useThumbNow(file: VideoFile | undefined): ThumbResult | undefined {
+  return useThumbResult(file, null);
 }

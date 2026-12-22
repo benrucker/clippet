@@ -2,11 +2,14 @@
 
 clippet keeps its own files in the app's data folder, `%APPDATA%\clippet`.
 
-| File          | Holds                                                                     |
-| ------------- | ------------------------------------------------------------------------- |
-| `config.json` | The clips folder, the page to reopen, fader levels, mono choices, window. |
-| `trims.json`  | The start and end of each clip that is trimmed but not exported yet.      |
-| `thumbs/`     | The thumbnail cache.                                                      |
+| File                | Holds                                                                     |
+| ------------------- | ------------------------------------------------------------------------- |
+| `config.json`       | The clips folder, the page to reopen, fader levels, mono choices, window. |
+| `trims.json`        | The start and end last selected on each recording.                        |
+| `thumbs/`           | The thumbnail cache.                                                      |
+| `clip-origins.json` | A cache of which recording each clip was cut from, and which part.        |
+
+Nothing here says which clips exist or where they came from. Each clip's file carries that itself, as [Export](export.md) describes.
 
 ## Versions
 
@@ -32,4 +35,7 @@ A build never overwrites a file it could not read. It renames the file and start
 
 ## Caches
 
-The thumbnail cache has no version and is never upgraded. When its format changes, it moves to a new folder and the app makes the thumbnails again.
+The caches have no version and are never upgraded. A cache can be deleted at any time, and the app fills it again.
+
+- When the thumbnail cache's format changes, it moves to a new folder.
+- `clip-origins.json` saves reading every clip's tags on every scan. An entry is keyed by the clip's path, modified time and size, so a file that changes is read again. When its format changes, it moves to a new file name.

@@ -18,14 +18,42 @@ Delete this section once that is done.
 
 ## Queue exports
 
-Only one export runs at a time. While a clip renders, the Export button is off in every other clip's editor.
+Only one export runs at a time. While a clip renders, the Export button is off in every editor.
 
-Let the user hit Export on a second clip and have it wait its turn:
+Let the user hit Export again, from the same recording or another, and have that clip wait its turn:
 
 - the main process keeps a queue in `src/main/exporter.ts`, where `exportClip` now refuses a second job
 - the title bar readout says how many are waiting, and Cancel says which one it stops
-- every queued clip is marked on the clips page and stays closed, as the rendering one does now
+- every recording with a clip waiting is marked on its game's page, as the one being rendered from is now
 - a failure does not stop the exports behind it
+
+## Choose where Export leaves you
+
+Hitting Export goes back to the game's page. That suits one clip per recording. To cut several clips from one recording, the user has to open it again each time.
+
+Make it a setting: go back to the game's page, or stay in the editor.
+
+- the setting is new and optional in `config.json`, so it needs no new version
+- `onExport` in `src/renderer/src/App.tsx` is where the editor is left
+- staying only helps once exports queue, because until then the Export button is off while the first clip renders
+
+## Delete a recording from the editor
+
+Add a way to delete the recording that is open in the editor.
+
+- Ask first, in a confirmation dialog.
+- Decide what happens to the clips cut from it. They can stay, and then they say "No recording".
+- Forget the selection saved for the recording.
+
+## Play from the start
+
+Add a "Play from start" button to the editor.
+
+## Ask before replacing a clip of the same name
+
+Exporting under a name another clip already has saves the new one as `name (2).mp4`.
+
+Ask instead, in a confirmation dialog, and let the user replace the old clip.
 
 ## Release to friends with auto-update
 

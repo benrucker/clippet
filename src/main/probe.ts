@@ -1,4 +1,5 @@
-import type { AudioTrackInfo, ClipInfo } from "@shared/types";
+import { CLIP_TAGS } from "@shared/ffgraph";
+import type { AudioTrackInfo, ClipOrigin, RecordingInfo } from "@shared/types";
 import { FFPROBE, run } from "./ffmpeg";
 
 interface ProbeStream {
@@ -39,7 +40,7 @@ function nameTracks(streams: ProbeStream[]): AudioTrackInfo[] {
   });
 }
 
-export async function probe(file: string): Promise<ClipInfo> {
+export async function probe(file: string): Promise<RecordingInfo> {
   // oxfmt-ignore
   const r = await run(FFPROBE, [
     "-v", "error",
@@ -51,18 +52,44 @@ export async function probe(file: string): Promise<ClipInfo> {
   if (r.code !== 0) {
     // ffprobe leads its complaint with the path, which whoever asked already has.
     const reason = r.stderr.trim().split("\n").pop()?.replace(`${file}: `, "");
-    throw new Error(reason || "Could not read this clip");
+    throw new Error(reason || "Could not read this file");
   }
   const data = JSON.parse(r.stdout) as { streams?: ProbeStream[]; format?: { duration?: string } };
   const streams = data.streams ?? [];
   const video = streams.find((s) => s.codec_type === "video");
   if (!video) throw new Error("This file has no video stream");
   const duration = Number(data.format?.duration) || Number(video.duration) || 0;
-  if (!(duration > 0)) throw new Error("Could not determine the clip length");
+  if (!(duration > 0)) throw new Error("Could not determine the length");
   return {
     path: file,
     duration,
     pixFmt: video.pix_fmt ?? "",
     audio: nameTracks(streams.filter((s) => s.codec_type === "audio")),
+  };
+}
+
+/**
+ * Where a clip came from, as its own tags say. A file without them, or one
+ * that cannot be read, has no source.
+ */
+export async function clipOrigin(file: string): Promise<ClipOrigin> {
+  // oxfmt-ignore
+  const r = await run(FFPROBE, [
+    "-v", "error",
+    "-show_entries", `format_tags=${Object.values(CLIP_TAGS).join(",")}`,
+    "-of", "json",
+    file,
+  ]);
+  let tags: Record<string, string> = {};
+  try {
+    tags = (JSON.parse(r.stdout) as { format?: { tags?: Record<string, string> } }).format?.tags ?? {};
+  } catch {
+    /* not a file ffprobe can read */
+  }
+  const start = Number(tags[CLIP_TAGS.start]);
+  const end = Number(tags[CLIP_TAGS.end]);
+  return {
+    source: tags[CLIP_TAGS.source] || null,
+    range: start >= 0 && end > start ? { start, end } : null,
   };
 }

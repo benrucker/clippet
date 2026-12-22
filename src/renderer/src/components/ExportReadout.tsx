@@ -6,7 +6,7 @@ import { CloseIcon } from "./Icons";
 
 interface Props {
   job: ExportJob | null;
-  /** The clip of a failed export is still in the library, so it can be opened again. */
+  /** The recording of a failed export is still in the library, so it can be opened again. */
   canOpen: boolean;
   onCancel: () => void;
   onDismiss: () => void;
@@ -16,7 +16,7 @@ interface Props {
 /**
  * How far the running render is. It listens for itself, so a step of progress
  * re-renders these few elements and not the page under the title bar. Hovering
- * it says which clip is rendering, and with what.
+ * it names the clip that is rendering, and the encoder.
  */
 function Meter({ name }: { name: string }): JSX.Element {
   const [progress, setProgress] = useState<ExportProgress>({ fraction: 0, encoder: "" });
@@ -63,7 +63,7 @@ export function ExportReadout({ job, canOpen, onCancel, onDismiss, onOpen }: Pro
           </span>
           {canOpen && (
             <button type="button" onClick={onOpen}>
-              Open clip
+              Open recording
             </button>
           )}
         </>

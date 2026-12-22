@@ -17,6 +17,13 @@ import { shortTime } from "../lib/format";
 import { PEAK_BUCKETS, type Mixer } from "../lib/mixer";
 import { MIN_SELECTION } from "../lib/selection";
 
+/** A part of the recording that is already a clip. */
+export interface TimelineMark extends Trim {
+  id: string;
+  /** The clip's name. */
+  name: string;
+}
+
 export interface TimelineHandle {
   setPlayhead: (t: number) => void;
   redraw: () => void;
@@ -25,6 +32,10 @@ export interface TimelineHandle {
 interface Props {
   duration: number;
   trim: Trim;
+  /** Shown above the ruler, each over the part it holds. */
+  marks: TimelineMark[];
+  /** The user clicked a mark, to select its part again. */
+  onMark: (mark: TimelineMark) => void;
   trackNames: string[];
   settings: TrackSetting[];
   mixer: RefObject<Mixer | null>;
@@ -47,6 +58,23 @@ const wholeDots = (from: number, to: number): [number, number] => [
   Math.ceil((to + DOT) / PITCH - 0.5) * PITCH,
 ];
 
+/** The height of a row of marks, in px. `.tl-cut` is a little shorter, which leaves a gap between rows. */
+const MARK_ROW = 18;
+
+/** Gives each mark a row: the first one where it overlaps nothing placed before it. */
+function stack(marks: TimelineMark[]): { mark: TimelineMark; row: number }[] {
+  /** Where the last mark on each row ends. */
+  const ends: number[] = [];
+  return [...marks]
+    .sort((a, b) => a.start - b.start)
+    .map((mark) => {
+      const free = ends.findIndex((end) => end <= mark.start);
+      const row = free === -1 ? ends.length : free;
+      ends[row] = mark.end;
+      return { mark, row };
+    });
+}
+
 interface Box {
   left: number;
   top: number;
@@ -57,7 +85,7 @@ interface Box {
 type Drag = { kind: "scrub" } | { kind: "in" | "out"; offset: number };
 
 export const Timeline = forwardRef<TimelineHandle, Props>(function Timeline(props, ref): JSX.Element {
-  const { duration, trim, trackNames, settings, disabled } = props;
+  const { duration, trim, marks, trackNames, settings, disabled } = props;
   const { start, end } = trim;
   const body = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -226,10 +254,32 @@ export const Timeline = forwardRef<TimelineHandle, Props>(function Timeline(prop
     const step = STEPS.find((s) => (s / duration) * width >= 68) ?? 3600;
     for (let t = 0; t <= duration - step * 0.35; t += step) ticks.push(t);
   }
-  const pct = (t: number): string => `${duration > 0 ? (t / duration) * 100 : 0}%`;
+  const pct = (t: number): string => `${duration > 0 ? (Math.min(t, duration) / duration) * 100 : 0}%`;
+  const stacked = duration > 0 ? stack(marks) : [];
+  const markRows = stacked.reduce((n, s) => Math.max(n, s.row + 1), 0);
 
   return (
     <div className={`tl${disabled ? " is-disabled" : ""}`}>
+      {stacked.length > 0 && (
+        <div className="tl-cuts" style={{ height: markRows * MARK_ROW }}>
+          {stacked.map(({ mark, row }) => (
+            <button
+              key={mark.id}
+              type="button"
+              className="tl-cut"
+              style={{
+                left: pct(mark.start),
+                width: pct(Math.min(mark.end, duration) - mark.start),
+                top: row * MARK_ROW,
+              }}
+              title={`${mark.name}.mp4 holds ${shortTime(mark.start)} to ${shortTime(mark.end)}. Click to select that part again.`}
+              onClick={() => props.onMark(mark)}
+            >
+              {mark.name}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="tl-ruler" aria-hidden>
         {ticks.map((t) => (
           <span key={t} style={{ left: pct(t) }}>

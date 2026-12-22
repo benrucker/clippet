@@ -1,25 +1,25 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
-import type { ClipInfo, TrackSetting } from "@shared/types";
+import type { RecordingInfo, TrackSetting } from "@shared/types";
 import { pcmUrl } from "@shared/urls";
 import { api } from "../../lib/api";
 import { Mixer, type AudioFallback } from "../../lib/mixer";
 import { rememberTrack, resolveTrackSettings, type TrackPrefs } from "../../lib/trackPrefs";
 
 // What is remembered about the mix, for the session. It lives outside the hook
-// because the editor is rebuilt for every clip and each one starts from here.
+// because the editor is rebuilt for every recording and each one starts from here.
 let prefs: TrackPrefs = { tracks: api.initialConfig.tracks, monoChoice: api.initialConfig.monoChoice };
 
 export interface Audio {
-  /** The preview mixer, once this clip's audio has started loading into it. */
+  /** The preview mixer, once this recording's audio has started loading into it. */
   mixer: RefObject<Mixer | null>;
   settings: TrackSetting[];
-  /** Set when the preview is not playing this clip's audio the usual way. */
+  /** Set when the preview is not playing this recording's audio the usual way. */
   fallback: AudioFallback | undefined;
   change: (track: number, patch: Partial<TrackSetting>) => void;
 }
 
-/** The clip's audio: the preview mixer and the per-track settings that drive it. */
-export function useAudio(info: ClipInfo | null, video: RefObject<HTMLVideoElement | null>): Audio {
+/** The recording's audio: the preview mixer and the per-track settings that drive it. */
+export function useAudio(info: RecordingInfo | null, video: RefObject<HTMLVideoElement | null>): Audio {
   const mixer = useRef<Mixer | null>(null);
   const [fallback, setFallback] = useState<AudioFallback | undefined>();
 

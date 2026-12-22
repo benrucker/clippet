@@ -786,6 +786,129 @@ button:disabled {
   opacity: 0.85;
 }
 
+/* Recordings and clips are two lists of one game. The tabs sit on a rule, and
+   the one that is showing covers its stretch of the rule in red. */
+.tabs {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  margin: 0 0 30px;
+  border-bottom: 3px solid var(--ink);
+}
+.tabs-list {
+  display: flex;
+  gap: 28px;
+}
+.tab {
+  position: relative;
+  padding: 0 2px 9px;
+  font: 34px/1 var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.005em;
+  color: var(--ink-3);
+  transition: color 0.12s;
+}
+.tab:hover {
+  color: var(--ink-2);
+}
+.tab[aria-selected="true"] {
+  color: var(--ink);
+}
+.tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -3px;
+  height: 7px;
+  background: var(--red);
+}
+.tab small,
+.seg small {
+  font: 500 11px/1 var(--mono);
+  letter-spacing: 0.06em;
+}
+.tab small {
+  margin-left: 3px;
+  vertical-align: top;
+  color: var(--ink-2);
+}
+
+/* Two or more choices in one frame. The chosen one is inked in. */
+.seg {
+  display: flex;
+  margin-bottom: 9px;
+  border: 1.5px solid var(--ink);
+}
+.seg button {
+  height: 26px;
+  padding: 0 11px;
+  font: 500 10.5px/1 var(--mono);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  transition:
+    color 0.12s,
+    background-color 0.12s;
+}
+.seg button + button {
+  border-left: 1.5px solid var(--ink);
+}
+.seg button:hover {
+  color: var(--ink);
+  background: var(--paper-hi);
+}
+.seg button[aria-pressed="true"] {
+  color: var(--paper-hi);
+  background: var(--ink);
+}
+.seg small {
+  margin-left: 4px;
+  opacity: 0.75;
+}
+
+/* A tab with nothing in it says why, where its cards would start. */
+.empty-tab {
+  margin: 26px 0 0;
+}
+
+/* A clip's card, and beside it the button that shows the file. The button is
+   not inside the card, because the card is a button itself. */
+.clip-cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.clip-cell .card {
+  flex: 1;
+}
+.card-tool {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  color: var(--paper-hi);
+  background: var(--ink);
+  opacity: 0;
+  transition:
+    opacity 0.12s,
+    background-color 0.12s;
+}
+.clip-cell:hover .card-tool,
+.card-tool:focus-visible {
+  opacity: 1;
+}
+.card-tool:hover {
+  background: var(--red);
+}
+.clip-origin {
+  color: var(--ink-3);
+}
+
 .clip-name {
   font: 600 13px/1.25 var(--body);
   overflow: hidden;
@@ -803,39 +926,22 @@ button:disabled {
   color: var(--paper-hi);
 }
 
-.stamp {
+/* A note on a picture. In the top left corner it says what has been done with the recording. */
+.tag {
   position: absolute;
-  top: 9px;
-  left: -7px;
-  padding: 4px 8px 3px;
-  font: 500 10px/1 var(--mono);
-  letter-spacing: 0.12em;
+  left: 6px;
+  top: 6px;
+  padding: 3px 6px;
+  font: 500 10.5px/1 var(--mono);
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  background: var(--red);
-  color: var(--fiber);
-  transform: rotate(-4deg);
-  box-shadow: 2px 2px 0 var(--ink);
-}
-
-/* A clip that is being exported. It cannot be opened until the render is over. */
-.card.is-rendering {
-  pointer-events: none;
-}
-.card.is-rendering .thumb::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background-color: rgba(233, 226, 208, 0.6);
-  background-image: radial-gradient(circle, rgba(28, 25, 21, 0.5) 0.9px, transparent 1.25px);
-  background-size: 4px 4px;
-}
-.card.is-rendering .card-body {
-  opacity: 0.5;
-}
-.stamp-ink {
   background: var(--ink);
   color: var(--paper-hi);
-  box-shadow: 2px 2px 0 var(--red);
+}
+/* A recording that a clip is being cut from right now. */
+.tag-live {
+  background: var(--tape);
+  color: var(--ink);
 }
 
 /* A slip pinned above the games: something about recent clips needs attention. */
@@ -870,18 +976,13 @@ button:disabled {
   font: 700 15px/1 var(--mono);
 }
 
-/* Something is wrong with the clip itself, e.g. the microphone recorded nothing. */
+/* Something is wrong with the recording itself, e.g. the microphone recorded nothing. */
 .tag-error {
-  position: absolute;
-  left: 6px;
+  top: auto;
   bottom: 6px;
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 3px 6px;
-  font: 500 10.5px/1 var(--mono);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   background: var(--red);
   color: var(--fiber);
   /* The face ignores the pointer. The tag takes it back so its tooltip still shows. */

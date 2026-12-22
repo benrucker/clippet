@@ -1,13 +1,15 @@
 # Editor
 
+The editor opens a recording, and cuts clips from it. The [library](library.md) page says what each is.
+
 ## Audio
 
-Clips have multiple audio tracks, one for the microphone and one for system audio. The microphone track probably has all its audio in the left channel.
+Recordings have multiple audio tracks, one for the microphone and one for system audio. The microphone track probably has all its audio in the left channel.
 
 - The editor shows and plays every audio track, with its name.
 - Every track has a fader for volume control and a mono toggle. The toggle sits above the fader, under the track's name.
 - The panel does not print a fader's level. A scale runs beside each fader, and hovering a fader gives its exact level. Double-clicking a fader resets it to 0 dB.
-- Volume and mono status persist across reloads and clips.
+- Volume and mono status persist across reloads and recordings.
 - Changing the volume or mono affects the preview in real time, with no buffer.
 - An Out meter shows the level of the mix. It stands apart from the tracks, behind a solid rule, because it is not one of them. Its Clip light is level with the mono toggles. It turns red when the mix passes full scale, which clips in the preview and in the export alike. The light stays red until it is clicked.
 - The microphone track is made mono automatically.
@@ -16,19 +18,19 @@ Clips have multiple audio tracks, one for the microphone and one for system audi
 
 ### Loading the audio
 
-The preview decodes every track's audio into memory, which is what makes seeking and fader moves instant. A clip is loaded this way when all of these are true.
+The preview decodes every track's audio into memory, which is what makes seeking and fader moves instant. A recording is loaded this way when all of these are true.
 
 - No track is longer than about 86 minutes.
 - All the tracks together take at most half of the machine's memory. A minute of one track takes 23 MB.
-- Loading them would leave at least 2 GB of the memory that is free when the clip opens.
+- Loading them would leave at least 2 GB of the memory that is free when the recording opens.
 
-The decode runs from the start of the clip and takes a few seconds on a long one. Sound does not wait for it. Where the playhead is more than a minute ahead of the decode, as when a long clip opens on a saved selection or the user jumps far ahead, the mixer streams the audio there from disk until the whole tracks are in. It then moves over to them without a click. Within a minute the decode arrives as soon as a stream could, so the mixer waits for it.
+The decode runs from the start of the recording and takes a few seconds on a long one. Sound does not wait for it. Where the playhead is more than a minute ahead of the decode, as when a long recording opens on a saved selection or the user jumps far ahead, the mixer streams the audio there from disk until the whole tracks are in. It then moves over to them without a click. Within a minute the decode arrives as soon as a stream could, so the mixer waits for it.
 
-Closing the clip hands its memory back at once.
+Closing the recording hands its memory back at once.
 
-### Streamed clips
+### Streamed recordings
 
-A clip that does not fit in memory is streamed for as long as it is open. The mixer reads each track from disk around the playhead, 60 seconds either side, and starts again from the new place after a jump further than that.
+A recording that does not fit in memory is streamed for as long as it is open. The mixer reads each track from disk around the playhead, 60 seconds either side, and starts again from the new place after a jump further than that.
 
 - Every track still plays, with its fader, mono toggle, meter and waveform.
 - The mix panel shows a "Streamed" flag, with a tooltip saying why. Nothing else about the editor changes.
@@ -37,13 +39,13 @@ A clip that does not fit in memory is streamed for as long as it is open. The mi
 
 The picture never plays ahead of the sound. After a jump to somewhere no audio is loaded yet, the picture waits for it, so the two always start together.
 
-- This can happen on a streamed clip at any time, and on any other clip in the first seconds after it opens.
+- This can happen on a streamed recording at any time, and on any other recording in the first seconds after it opens.
 - The wait is between a tenth and a quarter of a second on an SSD.
 - While it waits, the play button shows a spinner in place of its icon. Pressing it still pauses.
 
 ### No mixer
 
-If the audio engine cannot start, the video plays its own audio, which is the clip's first track as recorded. The faders and meters do nothing to it, and the mix panel says so. The export still uses the faders.
+If the audio engine cannot start, the video plays its own audio, which is the recording's first track as recorded. The faders and meters do nothing to it, and the mix panel says so. The export still uses the faders.
 
 ## Video
 
@@ -55,8 +57,17 @@ If the audio engine cannot start, the video plays its own audio, which is the cl
 
 - Dragging the handles on the timeline sets the start and end.
 - Buttons labelled "set start" and "set end" set them too.
-- The editor remembers each clip's start and end, across clips and relaunches, until the clip is exported.
+- The editor remembers each recording's start and end, across recordings and relaunches. An export does not clear them, so the next clip cut from the recording starts from the last one's selection.
 - The timeline outside the start and end is faded and covered in halftone dots. The dots stop short of the track names, so the names stay readable.
+
+## Clips already cut
+
+A recording can be cut into any number of clips. The timeline shows the ones it has.
+
+- Each clip is a slip above the ruler, as wide as the part of the recording it holds, with the clip's name on it.
+- Clips whose parts overlap sit on separate rows.
+- Clicking a slip selects that part again and moves the playhead to its start.
+- A clip appears here only while its file is in the game's `clips` folder and says which part it holds. [Export](export.md) has how a clip records that.
 
 ## Keyboard
 

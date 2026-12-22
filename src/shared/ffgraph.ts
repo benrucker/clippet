@@ -79,6 +79,18 @@ export function videoArgs(enc: EncoderId): string[] {
   }
 }
 
+/**
+ * The tags an export carries, which are the only record of where it came from.
+ * The times are seconds into the recording, to the millisecond.
+ */
+export const CLIP_TAGS = { source: "clippet_source", start: "clippet_in", end: "clippet_out" } as const;
+
+/**
+ * Tags a ShadowPlay recording carries that describe its own container. Copied
+ * into an export they would misdescribe it, so the export blanks them.
+ */
+const CONTAINER_TAGS = ["major_brand", "minor_version", "compatible_brands"];
+
 export interface ExportArgs {
   input: string;
   output: string;
@@ -86,6 +98,8 @@ export interface ExportArgs {
   duration: number;
   tracks: GraphTrack[];
   encoder: EncoderId;
+  /** The recording's file name, for the export's source tag. */
+  source: string;
 }
 
 export function exportArgs(o: ExportArgs): string[] {
@@ -103,7 +117,13 @@ export function exportArgs(o: ExportArgs): string[] {
   // oxfmt-ignore
   args.push(
     "-map_metadata", "0",
-    "-movflags", "+faststart",
+    ...CONTAINER_TAGS.flatMap((tag) => ["-metadata", `${tag}=`]),
+    "-metadata", `${CLIP_TAGS.source}=${o.source}`,
+    "-metadata", `${CLIP_TAGS.start}=${o.start.toFixed(3)}`,
+    "-metadata", `${CLIP_TAGS.end}=${(o.start + o.duration).toFixed(3)}`,
+    // mp4 keeps a tag only if it has a slot for the name. `use_metadata_tags` writes
+    // the tags in the layout that takes any name, which is what keeps clippet's own.
+    "-movflags", "+faststart+use_metadata_tags",
     "-progress", "pipe:1", "-stats_period", "0.25", "-nostats",
     "-f", "mp4", o.output,
   );

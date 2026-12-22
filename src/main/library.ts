@@ -1,6 +1,8 @@
+import type { Dirent } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
-import type { Clip, Game, Library } from "@shared/types";
+import type { Clip, Game, Library, VideoFile } from "@shared/types";
+import { keepOrigins, originKey, originOf } from "./origins";
 
 /** The containers clippet opens, and the type each is served to the player as. */
 export const VIDEO_MIME: Record<string, string> = {
@@ -10,7 +12,8 @@ export const VIDEO_MIME: Record<string, string> = {
   ".mkv": "video/x-matroska",
   ".webm": "video/webm",
 };
-export const ARCHIVE_DIR = "archived";
+/** The folder inside each game's folder that its clips are exported to. */
+export const CLIPS_DIR = "clips";
 
 const isVideo = (name: string): boolean => Object.hasOwn(VIDEO_MIME, path.extname(name).toLowerCase());
 
@@ -21,6 +24,43 @@ export function isInside(root: string | null, p: string): boolean {
   return rel !== "" && !rel.startsWith("..") && !path.isAbsolute(rel);
 }
 
+/** The video files among `entries`, which were read from `dir`. Most recent first, then by name. */
+async function videos(dir: string, entries: Dirent[]): Promise<VideoFile[]> {
+  const files = entries.filter((e) => e.isFile() && !e.name.startsWith(".") && isVideo(e.name));
+  const found = (
+    await Promise.all(
+      files.map(async (f): Promise<VideoFile | null> => {
+        const p = path.join(dir, f.name);
+        try {
+          const st = await fs.stat(p);
+          return { path: p, name: path.basename(f.name, path.extname(f.name)), mtimeMs: st.mtimeMs, size: st.size };
+        } catch {
+          return null;
+        }
+      }),
+    )
+  ).filter((v): v is VideoFile => v !== null);
+  // Clips cut from one recording share its time, so the name settles their order.
+  return found.sort((a, b) => b.mtimeMs - a.mtimeMs || a.name.localeCompare(b.name));
+}
+
+/** The clips in a game's `clips` folder. Which recording each belongs to is for the caller to say. */
+async function scanClips(dir: string): Promise<Clip[]> {
+  let entries;
+  try {
+    entries = await fs.readdir(dir, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  const files = await videos(dir, entries);
+  return Promise.all(
+    files.map(async (f): Promise<Clip> => {
+      const { source, range } = await originOf(f);
+      return { path: f.path, name: f.name, mtimeMs: f.mtimeMs, size: f.size, source, range, recording: null };
+    }),
+  );
+}
+
 async function scanGame(root: string, name: string): Promise<Game | null> {
   const dir = path.join(root, name);
   let entries;
@@ -29,49 +69,27 @@ async function scanGame(root: string, name: string): Promise<Game | null> {
   } catch {
     return null;
   }
-  const files = entries.filter((e) => e.isFile() && !e.name.startsWith(".") && isVideo(e.name));
-  if (!files.length) return null;
-
-  const archived = new Set<string>();
-  if (entries.some((e) => e.isDirectory() && e.name.toLowerCase() === ARCHIVE_DIR)) {
-    try {
-      for (const f of await fs.readdir(path.join(dir, ARCHIVE_DIR))) archived.add(f.toLowerCase());
-    } catch {
-      /* unreadable archive folder: nothing is marked as edited */
-    }
+  const clipsFolder = entries.find((e) => e.isDirectory() && e.name.toLowerCase() === CLIPS_DIR);
+  const [recordings, clips] = await Promise.all([
+    videos(dir, entries),
+    clipsFolder ? scanClips(path.join(dir, clipsFolder.name)) : [],
+  ]);
+  // A clip names its recording by file name, and the two sit in the same game's
+  // folder. Windows does not tell file names apart by case, so neither does the match.
+  const byName = new Map(recordings.map((r) => [path.basename(r.path).toLowerCase(), r.path]));
+  for (const clip of clips) {
+    if (clip.source !== null) clip.recording = byName.get(clip.source.toLowerCase()) ?? null;
   }
-
-  const clips = (
-    await Promise.all(
-      files.map(async (f): Promise<Clip | null> => {
-        const p = path.join(dir, f.name);
-        try {
-          const st = await fs.stat(p);
-          return {
-            path: p,
-            name: path.basename(f.name, path.extname(f.name)),
-            mtimeMs: st.mtimeMs,
-            size: st.size,
-            edited: archived.has(f.name.toLowerCase()),
-          };
-        } catch {
-          return null;
-        }
-      }),
-    )
-  ).filter((c): c is Clip => c !== null);
-  clips.sort((a, b) => b.mtimeMs - a.mtimeMs);
-  const latest = clips[0];
+  const latest = recordings[0] ?? clips[0];
   if (!latest) return null;
-  return { name, clips, latestMs: latest.mtimeMs };
+  return { name, recordings, clips, latestMs: latest.mtimeMs };
 }
 
 export async function scanLibrary(root: string): Promise<Library> {
   const entries = await fs.readdir(root, { withFileTypes: true });
-  const dirs = entries.filter(
-    (e) => e.isDirectory() && !e.name.startsWith(".") && e.name.toLowerCase() !== ARCHIVE_DIR,
-  );
+  const dirs = entries.filter((e) => e.isDirectory() && !e.name.startsWith("."));
   const games = (await Promise.all(dirs.map((d) => scanGame(root, d.name)))).filter((g): g is Game => g !== null);
   games.sort((a, b) => b.latestMs - a.latestMs);
+  keepOrigins(new Set(games.flatMap((g) => g.clips.map(originKey))));
   return { root, games };
 }

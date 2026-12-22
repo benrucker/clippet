@@ -16,40 +16,15 @@ import { thumbPath } from "./thumbs";
 const CORS = { "Access-Control-Allow-Origin": "*" };
 
 /**
- * What has each clip open, as the call that makes it let go: file streams, and
- * the decoders of a streamed clip, which stay alive for as long as it is open
- * in the editor. They are all released before the file is moved.
- */
-const holders = new Map<string, Set<() => void>>();
-
-/** Notes that something has `file` open. Returns the call that forgets it again. */
-function hold(file: string, release: () => void): () => void {
-  let set = holders.get(file);
-  if (!set) holders.set(file, (set = new Set()));
-  set.add(release);
-  return () => {
-    const now = holders.get(file);
-    if (now?.delete(release) && now.size === 0) holders.delete(file);
-  };
-}
-
-export function releaseFile(file: string): void {
-  const set = holders.get(file);
-  if (!set) return;
-  holders.delete(file);
-  for (const release of set) release();
-}
-
-/**
  * Node stream -> web stream with backpressure, tolerant of the consumer going
  * away mid-read (Chromium abandons media range requests constantly).
  */
-function toWeb(src: Readable, onDone: () => void): ReadableStream<Uint8Array> {
+function toWeb(src: Readable, onDone?: () => void): ReadableStream<Uint8Array> {
   let done = false;
   const finish = (): void => {
     if (done) return;
     done = true;
-    onDone();
+    onDone?.();
   };
   return new ReadableStream<Uint8Array>({
     start(controller) {
@@ -112,11 +87,7 @@ async function serveMedia(req: Request, file: string): Promise<Response> {
       return new Response(null, { status: 416, headers: { ...CORS, "Content-Range": `bytes */${size}` } });
     }
   }
-  const stream = createReadStream(file, { start, end, highWaterMark: 1 << 20 });
-  const body = toWeb(
-    stream,
-    hold(file, () => stream.destroy()),
-  );
+  const body = toWeb(createReadStream(file, { start, end, highWaterMark: 1 << 20 }));
   return new Response(body, {
     status: range ? 206 : 200,
     headers: {
@@ -138,12 +109,7 @@ function servePcm(file: string, track: number, channels: number, start: number):
   const kill = (): void => {
     if (child.exitCode === null) child.kill();
   };
-  const forget = hold(file, kill);
-  child.on("exit", forget);
-  const body = toWeb(child.stdout, () => {
-    forget();
-    kill();
-  });
+  const body = toWeb(child.stdout, kill);
   return new Response(body, { headers: { ...CORS, "Content-Type": "application/octet-stream" } });
 }
 

@@ -4,9 +4,9 @@
 
 The spec lives in `docs/`, one file per area. Read the file for the area you are changing, and keep it accurate when behaviour changes.
 
-- `docs/library.md`: the games and clips pages
+- `docs/library.md`: the games page, a game's recordings and clips, and the clip player
 - `docs/editor.md`: audio tracks, the timeline, trimming and keyboard
-- `docs/export.md`: rendering and archiving
+- `docs/export.md`: rendering, where a clip is saved, and how it records its source
 - `docs/audio-levels.md`: how closely the export must match the preview, and the test clip for it
 - `docs/performance.md`: responsiveness requirements, and the full-resolution test clip
 - `docs/saved-data.md`: the files in the app's data folder, their versions and how to change a format
@@ -44,4 +44,6 @@ A change to the shape of `config.json` or `trims.json` needs a new version and a
 
 ## Safety
 
-Exporting moves the original clip into `archived/`. Test exports on throwaway clips, not on the real library.
+An export never changes a recording. It adds a file to the game's `clips` folder, and that file is a real clip from then on.
+
+Test against a throwaway library, not the real one. Start the built app with `--user-data-dir=<folder>` and put a `config.json` in that folder whose `clipsDir` is the throwaway library. The app's settings, trims and caches then stay out of `%APPDATA%\clippet` too.

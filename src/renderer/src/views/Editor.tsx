@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from "react";
-import type { ClipInfo, ExportRequest } from "@shared/types";
+import type { Clip, ExportRequest, RecordingInfo } from "@shared/types";
 import { mediaUrl } from "@shared/urls";
 import { BackIcon, PauseIcon, PlayIcon, SpinnerIcon } from "../components/Icons";
 import { MixerPanel, type MixerPanelHandle } from "../components/MixerPanel";
-import { Timeline, type TimelineHandle } from "../components/Timeline";
+import { Timeline, type TimelineHandle, type TimelineMark } from "../components/Timeline";
 import { api } from "../lib/api";
 import { clock } from "../lib/format";
-import { isWholeClip } from "../lib/selection";
+import { isWholeClip, restoreTrim } from "../lib/selection";
 import { posterFor } from "../lib/thumbs";
 import { ExportPanel } from "./editor/ExportPanel";
 import { useAudio } from "./editor/useAudio";
@@ -16,11 +16,13 @@ import { useShortcuts } from "./editor/useShortcuts";
 import { useTransport } from "./editor/useTransport";
 
 interface Props {
-  clipPath: string;
+  recordingPath: string;
+  /** The clips already cut from this recording. The timeline marks the part each one holds. */
+  cuts: Clip[];
   onBack: () => void;
-  /** The name of the export that is running, if one is. It is never this clip's: that one cannot be opened. */
+  /** The name of the export that is running, if one is. It may be a clip of this recording. */
   rendering: string | null;
-  /** The last export of this clip, if it failed and has not been dismissed. */
+  /** The last export from this recording, if it failed and has not been dismissed. */
   failure: ExportFailure | null;
   /** Runs the export and leaves the editor. */
   onExport: (req: ExportRequest) => void;
@@ -29,8 +31,8 @@ interface Props {
 /** What the meters are fed while there is no mixer to read. */
 const NO_LEVELS = new Float32Array(2);
 
-export function Editor({ clipPath, onBack, rendering, failure, onExport }: Props): JSX.Element {
-  const [info, setInfo] = useState<ClipInfo | null>(null);
+export function Editor({ recordingPath, cuts, onBack, rendering, failure, onExport }: Props): JSX.Element {
+  const [info, setInfo] = useState<RecordingInfo | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [decoded, setDecoded] = useState(false);
 
@@ -42,7 +44,7 @@ export function Editor({ clipPath, onBack, rendering, failure, onExport }: Props
 
   useEffect(() => {
     let live = true;
-    void api.probe(clipPath).then((r) => {
+    void api.probe(recordingPath).then((r) => {
       if (!live) return;
       if (r.ok) setInfo(r.info);
       else setLoadError(r.error);
@@ -50,9 +52,9 @@ export function Editor({ clipPath, onBack, rendering, failure, onExport }: Props
     return () => {
       live = false;
     };
-  }, [clipPath]);
+  }, [recordingPath]);
 
-  const selection = useSelection(clipPath, info);
+  const selection = useSelection(recordingPath, info);
   const audio = useAudio(info, video);
   const { mixer } = audio;
 
@@ -79,7 +81,7 @@ export function Editor({ clipPath, onBack, rendering, failure, onExport }: Props
   const transport = useTransport({ video, mixer, selection: selection.latest, onTime: showTime, onFrame });
   const { seekTo, pause, toggle, time } = transport;
 
-  // Open a trimmed clip on the first frame of its selection, not of the file.
+  // Open a trimmed recording on the first frame of its selection, not of the file.
   useEffect(() => {
     const { start } = selection.latest.current;
     if (info && start > 0) seekTo(start);
@@ -92,7 +94,7 @@ export function Editor({ clipPath, onBack, rendering, failure, onExport }: Props
   useShortcuts({ skip, toggle, markIn, markOut });
 
   const exporter = useExport({
-    clipPath,
+    recordingPath,
     info,
     trim: selection.trim,
     settings: audio.settings,
@@ -100,7 +102,7 @@ export function Editor({ clipPath, onBack, rendering, failure, onExport }: Props
     failure,
     onExport: (req) => {
       pause();
-      // Written now so nothing is still pending when the export replaces the file.
+      // Written now, so the selection that was exported is the one the recording reopens with.
       selection.flush();
       onExport(req);
     },
@@ -108,16 +110,22 @@ export function Editor({ clipPath, onBack, rendering, failure, onExport }: Props
 
   const trackNames = useMemo(() => info?.audio.map((a) => a.name) ?? [], [info]);
   const duration = info?.duration ?? 0;
+  const marks = cuts.flatMap((c): TimelineMark[] => (c.range ? [{ id: c.path, name: c.name, ...c.range }] : []));
+  const selectMark = (mark: TimelineMark): void => {
+    const trim = restoreTrim(mark, duration);
+    selection.change(trim);
+    seekTo(trim.start);
+  };
   const { start, end } = selection.trim;
 
   if (loadError) {
     return (
       <main className="view editor-failed">
         <div className="empty">
-          <h2>This clip can’t be opened</h2>
+          <h2>This recording can’t be opened</h2>
           <p>{loadError}</p>
           <button type="button" className="btn" onClick={onBack}>
-            <BackIcon /> Back to clips
+            <BackIcon /> Back to recordings
           </button>
         </div>
       </main>
@@ -130,9 +138,9 @@ export function Editor({ clipPath, onBack, rendering, failure, onExport }: Props
         <div className="screen" style={{ viewTransitionName: "hero-clip" }}>
           <video
             ref={video}
-            src={mediaUrl(clipPath)}
+            src={mediaUrl(recordingPath)}
             // The thumbnail stands in only until the first real frame is ready.
-            poster={decoded ? undefined : posterFor(clipPath)}
+            poster={decoded ? undefined : posterFor(recordingPath)}
             onLoadedData={() => setDecoded(true)}
             // Silent, because the mixer plays the audio. Without a mixer the video plays its own.
             muted={audio.fallback !== "video"}
@@ -167,7 +175,7 @@ export function Editor({ clipPath, onBack, rendering, failure, onExport }: Props
             <small>/ {clock(duration)}</small>
           </div>
           <div className="selection">
-            <small>{isWholeClip(selection.trim, duration) ? "Whole clip" : "Selection"}</small>
+            <small>{isWholeClip(selection.trim, duration) ? "Whole recording" : "Selection"}</small>
             <span>
               {clock(start)} → {clock(end)} · {(end - start).toFixed(1)} s
             </span>
@@ -196,6 +204,8 @@ export function Editor({ clipPath, onBack, rendering, failure, onExport }: Props
           ref={timeline}
           duration={duration}
           trim={selection.trim}
+          marks={marks}
+          onMark={selectMark}
           trackNames={trackNames}
           settings={audio.settings}
           mixer={mixer}

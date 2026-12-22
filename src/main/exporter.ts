@@ -8,9 +8,8 @@ import { dbToGain } from "@shared/mix";
 import { DEFAULT_TRACK, type ExportProgress, type ExportRequest, type ExportResult } from "@shared/types";
 import { detectEncoders, ENCODER_LABELS, encoderLadder } from "./encoders";
 import { FFMPEG } from "./ffmpeg";
-import { ARCHIVE_DIR } from "./library";
+import { CLIPS_DIR } from "./library";
 import { probe } from "./probe";
-import { releaseFile } from "./protocol";
 
 /** One export at a time. `child` is the ffmpeg process of the attempt in flight. */
 interface Job {
@@ -83,7 +82,7 @@ async function render(
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
-/** Windows briefly refuses to move files another handle is still letting go of. */
+/** Windows briefly refuses to rename a file another handle is still letting go of, as a virus scanner's is. */
 async function renameRetry(from: string, to: string): Promise<void> {
   for (let attempt = 0; ; attempt++) {
     try {
@@ -118,51 +117,37 @@ function sanitizeName(name: string): string {
 }
 
 /**
- * Puts a finished render in the original's place: the original moves to
- * `archived/`, then the render takes its final name. Resolves with that path.
- * If the render cannot be moved in, the original goes back where it was.
+ * Gives a finished render its name in the clips folder, with a number after
+ * it if a clip there already has that name. Resolves with the path.
  */
 async function publish(
-  original: string,
   rendered: string,
+  clipsFolder: string,
   name: string,
   times: { atime: Date; mtime: Date },
 ): Promise<string> {
-  const dir = path.dirname(original);
-  const archiveDir = path.join(dir, ARCHIVE_DIR);
-  await fs.mkdir(archiveDir, { recursive: true });
-  const ext = path.extname(original);
-  const archivedPath = await uniquePath(archiveDir, path.basename(original, ext), ext);
-  releaseFile(original);
-  await renameRetry(original, archivedPath);
-
-  let outputPath: string;
-  try {
-    // Chosen only now: with the original out of the way, the export can take its name.
-    outputPath = await uniquePath(dir, name, ".mp4");
-    await renameRetry(rendered, outputPath);
-  } catch (e) {
-    try {
-      await renameRetry(archivedPath, original);
-    } catch {
-      const where = path.join(ARCHIVE_DIR, path.basename(archivedPath));
-      throw new Error(`${errorMessage(e)}. The original could not be moved back and is now at ${where}`, { cause: e });
-    }
-    throw e;
-  }
-  // Keep the clip where it was in "most recent first" order.
+  const outputPath = await uniquePath(clipsFolder, name, ".mp4");
+  await renameRetry(rendered, outputPath);
+  // A clip is dated as its recording is, so clips sort by when they were played, not when they were cut.
   await fs.utimes(outputPath, times.atime, times.mtime).catch(() => {});
   return outputPath;
 }
 
+/**
+ * Cuts a clip from a recording into the `clips` folder beside it. The
+ * recording is only read.
+ */
 export async function exportClip(req: ExportRequest, onProgress: (p: ExportProgress) => void): Promise<ExportResult> {
   if (current) return fail("An export is already running");
   const job: Job = (current = { child: null, cancelled: false });
-  const tmp = path.join(path.dirname(req.path), `.clippet-${process.pid}-${Date.now()}.tmp`);
+  const clipsFolder = path.join(path.dirname(req.path), CLIPS_DIR);
+  // Rendered where it will be kept, so giving it its name is a rename and never a copy.
+  const tmp = path.join(clipsFolder, `.clippet-${process.pid}-${Date.now()}.tmp`);
 
   try {
     const name = sanitizeName(req.name);
     if (!name) return fail("That file name is not valid");
+    await fs.mkdir(clipsFolder, { recursive: true });
 
     const [info, stat, available] = await Promise.all([probe(req.path), fs.stat(req.path), detectEncoders()]);
     const start = Math.max(0, Math.min(req.start, info.duration));
@@ -178,7 +163,7 @@ export async function exportClip(req: ExportRequest, onProgress: (p: ExportProgr
 
     const rendered = await render(
       job,
-      { input: req.path, output: tmp, start, duration, tracks },
+      { input: req.path, output: tmp, start, duration, tracks, source: path.basename(req.path) },
       encoderLadder(available, info.pixFmt),
       onProgress,
     );
@@ -189,13 +174,14 @@ export async function exportClip(req: ExportRequest, onProgress: (p: ExportProgr
       return fail(`ffmpeg could not render this clip: ${reason}`);
     }
 
-    // The render is complete. Only now does the original move out of the way.
-    return { ok: true, outputPath: await publish(req.path, tmp, name, stat) };
+    return { ok: true, outputPath: await publish(tmp, clipsFolder, name, stat) };
   } catch (e) {
     return fail(errorMessage(e));
   } finally {
     // A render that was published has already left this path.
     await fs.rm(tmp, { force: true }).catch(() => {});
+    // An export that saved nothing leaves no folder behind either. This fails, as it should, when clips are in it.
+    await fs.rmdir(clipsFolder).catch(() => {});
     current = null;
   }
 }

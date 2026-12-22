@@ -126,6 +126,40 @@
   pointer-events: none;
 }
 
+/* The parts of the recording that are already clips: a row of slips above the
+   ruler, each as wide as the part it holds. Parts that overlap take a row each. */
+.tl-cuts {
+  position: relative;
+  margin-bottom: 3px;
+}
+.tl-cut {
+  position: absolute;
+  height: 15px;
+  min-width: 5px;
+  padding: 0 4px;
+  overflow: hidden;
+  font: 500 9px/13px var(--mono);
+  letter-spacing: 0.08em;
+  text-align: left;
+  text-transform: uppercase;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-2);
+  background: var(--paper-lo);
+  border: solid var(--ink-3);
+  border-width: 0 1.5px 1.5px;
+  transition:
+    color 0.12s,
+    background-color 0.12s,
+    border-color 0.12s;
+}
+.tl-cut:hover,
+.tl-cut:focus-visible {
+  color: var(--paper-hi);
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
 .tl-ruler {
   position: relative;
   height: 20px;
@@ -659,4 +693,51 @@
   font: 10px/1.5 var(--mono);
   letter-spacing: 0.04em;
   color: var(--ink-2);
+}
+
+/* ---- clip player ------------------------------------------------------- */
+
+/* The editor's stage by itself: a clip is finished, so there is no mixer and nothing to export. */
+.player {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Where the clip is, filling from the left. Click or drag to move. */
+.seek {
+  flex: none;
+  position: relative;
+  height: 20px;
+  overflow: hidden;
+  background: var(--paper-hi);
+  outline: 1.5px solid var(--ink);
+  cursor: pointer;
+  touch-action: none;
+}
+.seek i {
+  position: absolute;
+  inset: 0;
+  background: var(--red);
+  transform: scaleX(0);
+  transform-origin: left;
+  will-change: transform;
+}
+
+.player-tools {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  margin-left: auto;
+}
+.player-tools .selection {
+  min-width: 0;
+  margin-left: 0;
+}
+.player-tools .selection span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.player-tools .btn {
+  flex: none;
 }

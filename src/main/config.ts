@@ -7,11 +7,21 @@ import { loadVersioned, serialize, type Format } from "./versioned";
 const FILE = "config.json";
 const DEFAULTS: Config = { clipsDir: null, route: { name: "games" }, tracks: [] };
 
+function routeFromV2(route: unknown): unknown {
+  if (typeof route !== "object" || route === null) return route;
+  const { name, game, clip } = route as Record<string, unknown>;
+  if (name === "clips") return { name: "game", game };
+  if (name === "editor") return { name: "editor", game, recording: clip };
+  return route;
+}
+
 const FORMAT: Format<Config> = {
-  version: 2,
+  version: 3,
   steps: {
     // `clipsFolder` is what the first version of the app called the clips folder.
     1: ({ clipsFolder, ...rest }) => ({ ...rest, clipsDir: rest.clipsDir ?? clipsFolder }),
+    // A game's page was the route `clips`, and the editor's recording was its `clip`.
+    2: ({ route, ...rest }) => ({ ...rest, route: routeFromV2(route) }),
   },
   schema: configSchema,
   fallback: () => DEFAULTS,

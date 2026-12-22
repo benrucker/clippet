@@ -1,3 +1,5 @@
+import type { Trim } from "@shared/types";
+
 /** 1:23.45, for the transport readout. */
 export function clock(t: number): string {
   // Rounded before it is split, so 59.999 reads 1:00.00 and not 0:60.00.
@@ -5,6 +7,9 @@ export function clock(t: number): string {
   const m = Math.floor(cs / 6000);
   return `${m}:${((cs % 6000) / 100).toFixed(2).padStart(5, "0")}`;
 }
+
+/** 0:20 → 0:32, for the part of a recording a clip holds. */
+export const rangeText = (part: Trim): string => `${shortTime(part.start)} → ${shortTime(part.end)}`;
 
 /** 1:23, for badges and rulers. */
 export function shortTime(t: number): string {

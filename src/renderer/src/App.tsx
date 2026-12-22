@@ -1,14 +1,15 @@
-import { useCallback, useEffect, useRef, useState, type JSX } from "react";
-import type { Clip, Game, Library } from "@shared/types";
+import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from "react";
+import type { Clip, Game, Library, Recording } from "@shared/types";
 import { ExportReadout } from "./components/ExportReadout";
 import { api } from "./lib/api";
 import { baseName } from "./lib/format";
 import { withTransition } from "./lib/nav";
 import { useExportJob } from "./lib/useExportJob";
 import { useRoute } from "./lib/useRoute";
-import { Clips } from "./views/Clips";
 import { Editor } from "./views/Editor";
+import { GamePage } from "./views/GamePage";
 import { Games } from "./views/Games";
+import { Player } from "./views/Player";
 import { Setup } from "./views/Setup";
 
 export function App(): JSX.Element {
@@ -30,11 +31,7 @@ export function App(): JSX.Element {
   }, []);
 
   const { job, start: startExport, cancel: cancelExport, dismiss: dismissExport } = useExportJob(rescan);
-  // TODO: let a clip be opened while it renders. Blocked on the file location migration: until then
-  // the export moves the clip's file when it finishes, out from under an editor that has it open.
-  /** The clip being exported. Its file is about to be replaced, so it stays closed until the render is over. */
-  const renderingClip = job?.state === "rendering" ? job.clip : null;
-  const { route, lastGame, lastClip, go, resetToGames } = useRoute(lib, scanned, renderingClip);
+  const { route, lastGame, lastOpened, restored, go, resetToGames } = useRoute(lib, scanned);
 
   useEffect(() => {
     if (!clipsDir) return;
@@ -67,14 +64,22 @@ export function App(): JSX.Element {
   }, [clipsDir, rescan, resetToGames]);
 
   // Stable, so a page of memoised cards does not re-render when the app does.
-  const openGame = useCallback((g: Game) => go({ name: "clips", game: g.name }), [go]);
-  const openClip = useCallback((g: Game, clip: Clip) => go({ name: "editor", game: g.name, clip: clip.path }), [go]);
+  const openGame = useCallback((g: Game) => go({ name: "game", game: g.name }), [go]);
+  const openRecording = useCallback(
+    (g: Game, recording: Recording) => go({ name: "editor", game: g.name, recording: recording.path }),
+    [go],
+  );
+  const openClip = useCallback((g: Game, clip: Clip) => go({ name: "clip", game: g.name, clip: clip.path }), [go]);
 
   const game = route.name !== "games" ? lib?.games.find((g) => g.name === route.game) : undefined;
+  const editing = route.name === "editor" ? route.recording : null;
+  const playing = route.name === "clip" ? game?.clips.find((c) => c.path === route.clip) : undefined;
+  /** The clips already cut from the recording that is open in the editor. */
+  const cuts = useMemo(() => game?.clips.filter((c) => c.recording === editing) ?? [], [game, editing]);
 
-  const failedClipExists =
+  const failedRecordingExists =
     job?.state === "failed" &&
-    (lib?.games.find((g) => g.name === job.game)?.clips.some((c) => c.path === job.clip) ?? false);
+    (lib?.games.find((g) => g.name === job.game)?.recordings.some((r) => r.path === job.recording) ?? false);
 
   let view: JSX.Element | null = null;
   if (!clipsDir) {
@@ -82,29 +87,49 @@ export function App(): JSX.Element {
   } else if (route.name === "editor") {
     view = (
       <Editor
-        key={route.clip}
-        clipPath={route.clip}
-        onBack={() => go({ name: "clips", game: route.game })}
+        key={route.recording}
+        recordingPath={route.recording}
+        cuts={cuts}
+        onBack={() => go({ name: "game", game: route.game })}
         rendering={job?.state === "rendering" ? job.name : null}
-        failure={job?.state === "failed" && job.clip === route.clip ? job : null}
+        failure={job?.state === "failed" && job.recording === route.recording ? job : null}
         onExport={(req) => {
           startExport(req, route.game);
-          // The render carries on in the title bar, and the next clip can be opened meanwhile.
-          go({ name: "clips", game: route.game });
+          // The render carries on in the title bar, and another recording can be opened meanwhile.
+          // TODO: make leaving the editor a setting, for cutting several clips from one recording. See TODO.md.
+          go({ name: "game", game: route.game });
+        }}
+      />
+    );
+  } else if (route.name === "clip") {
+    view = (
+      <Player
+        key={route.clip}
+        clipPath={route.clip}
+        clip={playing}
+        autoPlay={!restored}
+        onBack={() => go({ name: "game", game: route.game })}
+        onOpenRecording={(recording, part) => {
+          void (async () => {
+            // The recording opens on whatever selection is saved for it, so the clip's part is saved first.
+            if (part) await api.setTrim(recording, part).catch(() => undefined);
+            go({ name: "editor", game: route.game, recording });
+          })();
         }}
       />
     );
   } else if (!scanned) {
     view = <div className="view" />;
-  } else if (route.name === "clips" && game) {
+  } else if (route.name === "game" && game) {
     view = (
-      <Clips
+      <GamePage
         key={game.name}
         game={game}
-        heroClip={lastClip}
-        renderingClip={renderingClip}
+        lastOpened={lastOpened}
+        renderingRecording={job?.state === "rendering" ? job.recording : null}
         onBack={() => go({ name: "games" })}
-        onOpen={openClip}
+        onOpen={openRecording}
+        onOpenClip={openClip}
       />
     );
   } else {
@@ -130,15 +155,15 @@ export function App(): JSX.Element {
                   Games
                 </button>
                 <i>/</i>
-                {route.name === "clips" ? (
+                {route.name === "game" ? (
                   <span>{route.game}</span>
                 ) : (
                   <>
-                    <button type="button" onClick={() => go({ name: "clips", game: route.game })}>
+                    <button type="button" onClick={() => go({ name: "game", game: route.game })}>
                       {route.game}
                     </button>
                     <i>/</i>
-                    <span>{baseName(route.clip)}</span>
+                    <span>{baseName(route.name === "editor" ? route.recording : route.clip)}</span>
                   </>
                 )}
               </>
@@ -147,10 +172,10 @@ export function App(): JSX.Element {
         </div>
         <ExportReadout
           job={job}
-          canOpen={failedClipExists}
+          canOpen={failedRecordingExists}
           onCancel={cancelExport}
           onDismiss={dismissExport}
-          onOpen={() => job && go({ name: "editor", game: job.game, clip: job.clip })}
+          onOpen={() => job && go({ name: "editor", game: job.game, recording: job.recording })}
         />
       </header>
       {view}

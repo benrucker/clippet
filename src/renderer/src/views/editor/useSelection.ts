@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
-import type { ClipInfo, Trim } from "@shared/types";
+import type { RecordingInfo, Trim } from "@shared/types";
 import { api } from "../../lib/api";
 import { isWholeClip, markIn, markOut, restoreTrim } from "../../lib/selection";
 
 export interface Selection {
   trim: Trim;
-  /** The selection and the clip's length as of now, for code that runs outside React's render. */
+  /** The selection and the recording's length as of now, for code that runs outside React's render. */
   latest: RefObject<Trim & { duration: number }>;
-  /** The user moved the selection. It is remembered for this clip shortly after. */
+  /** The user moved the selection. It is remembered for this recording shortly after. */
   change: (next: Trim) => void;
   markIn: (at: number) => void;
   markOut: (at: number) => void;
@@ -16,10 +16,11 @@ export interface Selection {
 }
 
 /**
- * The clip's selection. It opens as it was left the last time the clip was
- * open, and every change the user makes is remembered until the clip is exported.
+ * The recording's selection. It opens as it was left the last time the
+ * recording was open, and every change the user makes is remembered. An export
+ * does not clear it.
  */
-export function useSelection(clipPath: string, info: ClipInfo | null): Selection {
+export function useSelection(recordingPath: string, info: RecordingInfo | null): Selection {
   const duration = info?.duration ?? 0;
   const restored = useMemo(() => restoreTrim(info?.trim, info?.duration ?? 0), [info]);
   const [changed, setChanged] = useState<Trim | null>(null);
@@ -37,12 +38,12 @@ export function useSelection(clipPath: string, info: ClipInfo | null): Selection
     timer.current = null;
     const { start, end, duration: d } = latest.current;
     if (!(d > 0)) return;
-    api.setTrim(clipPath, isWholeClip(latest.current, d) ? null : { start, end });
-  }, [clipPath]);
+    void api.setTrim(recordingPath, isWholeClip(latest.current, d) ? null : { start, end });
+  }, [recordingPath]);
 
   const change = useCallback(
     (next: Trim) => {
-      // Until the clip has been read there is nothing to select, and a mark made
+      // Until the recording has been read there is nothing to select, and a mark made
       // that early must not replace the selection that is about to be restored.
       if (!(latest.current.duration > 0)) return;
       // Updated here as well as after render, so a second change in the same frame builds on this one.

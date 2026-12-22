@@ -1,27 +1,46 @@
 import type { z } from "zod";
 import type { configSchema, routeSchema, windowBoundsSchema } from "./configSchema";
 
-export interface Clip {
+/** A video file in the library. */
+export interface VideoFile {
   /** Absolute path. */
   path: string;
   /** File name without extension. */
   name: string;
   mtimeMs: number;
   size: number;
-  /** An original with the same file name sits in `archived/`. */
-  edited: boolean;
+}
+
+/** A capture as ShadowPlay saved it. It sits directly in its game's folder, and clippet never changes it. */
+export type Recording = VideoFile;
+
+/** Where a clip came from, as the tags in its own file say. */
+export interface ClipOrigin {
+  /** The file name of the recording it was cut from, as the export tagged it. `null` when the file has no tag. */
+  source: string | null;
+  /** The part of the recording it holds, when the file says. */
+  range: Trim | null;
+}
+
+/** An export. It sits in the `clips` folder of its game. */
+export interface Clip extends VideoFile, ClipOrigin {
+  /** The path of the recording `source` names, while that recording is in the game's folder. */
+  recording: string | null;
 }
 
 export interface Game {
   name: string;
   /** Most recent first. */
+  recordings: Recording[];
+  /** Most recent first. */
   clips: Clip[];
+  /** When the newest recording was saved. A game with no recordings left goes by its newest clip. */
   latestMs: number;
 }
 
 export interface Library {
   root: string;
-  /** Most recently clipped first. */
+  /** Most recently recorded first. */
   games: Game[];
 }
 
@@ -36,23 +55,24 @@ export interface AudioTrackInfo {
   mic: boolean;
 }
 
-/** The selected part of a clip, in seconds. */
+/** A part of a recording, in seconds. */
 export interface Trim {
   start: number;
   end: number;
 }
 
-export interface ClipInfo {
+/** What the editor needs to know about the recording it opens. */
+export interface RecordingInfo {
   path: string;
   duration: number;
   pixFmt: string;
   audio: AudioTrackInfo[];
-  /** The selection saved the last time this clip was open, if it was trimmed. */
+  /** The selection saved the last time this recording was open, if it was trimmed. */
   trim?: Trim;
 }
 
 /** `error` is the reason, ready to show: a rejected IPC call would arrive wrapped in Electron's own text. */
-export type ProbeResult = { ok: true; info: ClipInfo } | { ok: false; error: string };
+export type ProbeResult = { ok: true; info: RecordingInfo } | { ok: false; error: string };
 
 export interface TrackSetting {
   /** Fader level in dB. At or below MIN_DB the track is silent. */
@@ -75,20 +95,23 @@ export type MicState = "ok" | "silent" | "none";
 export interface ThumbResult {
   url: string | null;
   duration: number;
-  /** `silent`: the clip has a microphone track with nothing on it. `none`: no microphone track. */
+  /** `silent`: the file has a microphone track with nothing on it. `none`: no microphone track. */
   mic: MicState;
+  /** The picture was made for this request, not found in the cache. */
+  fresh?: boolean;
 }
 
-/** What a clip gets when its thumbnail could not be made. */
+/** What a file gets when its thumbnail could not be made. */
 export const NO_THUMB: Readonly<ThumbResult> = { url: null, duration: 0, mic: "none" };
 
 export interface ExportRequest {
+  /** The recording to cut the clip from. */
   path: string;
   start: number;
   end: number;
   /** Output file name, without extension. */
   name: string;
-  /** One per audio track in the clip. */
+  /** One per audio track in the recording. */
   tracks: TrackSetting[];
 }
 
@@ -118,8 +141,11 @@ export interface ClippetApi {
   scan: () => Promise<Library | null>;
   thumb: (path: string) => Promise<ThumbResult>;
   probe: (path: string) => Promise<ProbeResult>;
-  /** Remembers a clip's selection. `null` forgets it (the whole clip is selected). */
-  setTrim: (path: string, trim: Trim | null) => void;
+  /**
+   * Remembers a recording's selection. `null` forgets it (the whole recording is
+   * selected). Resolves once the recording would open with it.
+   */
+  setTrim: (path: string, trim: Trim | null) => Promise<void>;
   encoder: () => Promise<EncoderInfo>;
   exportClip: (req: ExportRequest) => Promise<ExportResult>;
   cancelExport: () => void;

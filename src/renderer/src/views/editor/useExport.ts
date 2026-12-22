@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { INVALID_NAME_CHARS } from "@shared/fileName";
-import type { ClipInfo, EncoderInfo, ExportRequest, TrackSetting, Trim } from "@shared/types";
+import type { EncoderInfo, ExportRequest, RecordingInfo, TrackSetting, Trim } from "@shared/types";
 import { api } from "../../lib/api";
 import { baseName } from "../../lib/format";
 
-/** An export of this clip that did not finish, so the editor can pick up where it stopped. */
+/** An export from this recording that did not finish, so the editor can pick up where it stopped. */
 export interface ExportFailure {
   /** The name the export was to have. */
   name: string;
@@ -12,8 +12,8 @@ export interface ExportFailure {
 }
 
 interface Options {
-  clipPath: string;
-  info: ClipInfo | null;
+  recordingPath: string;
+  info: RecordingInfo | null;
   trim: Trim;
   settings: TrackSetting[];
   /** The name of the export that is running, if one is. Another cannot start until it ends. */
@@ -33,16 +33,17 @@ export interface Export {
   encoder: EncoderInfo | null;
   /** The name of the export this one is waiting behind, if there is one. */
   waitingFor: string | null;
-  /** Why the last export of this clip failed, if it did. */
+  /** Why the last export from this recording failed, if it did. */
   error: string | null;
-  /** The clip is loaded, the name is usable and no other export is running. */
+  /** The recording is loaded, the name is usable and no other export is running. */
   canSubmit: boolean;
   run: () => void;
 }
 
-/** Naming the export of one clip, and sending it off. */
-export function useExport({ clipPath, info, trim, settings, rendering, failure, onExport }: Options): Export {
-  const [name, setName] = useState(() => failure?.name ?? baseName(clipPath));
+/** Naming the clip to cut from one recording, and sending the export off. */
+export function useExport({ recordingPath, info, trim, settings, rendering, failure, onExport }: Options): Export {
+  // A clip starts with its recording's name. The exporter adds a number if a clip already has it.
+  const [name, setName] = useState(() => failure?.name ?? baseName(recordingPath));
   const [encoder, setEncoder] = useState<EncoderInfo | null>(null);
 
   useEffect(() => {

@@ -19,7 +19,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { exportArgs, pcmArgs, type EncoderId } from "../src/shared/ffgraph.ts";
 import { dbToGain, mixTrack, MIN_DB, SAMPLE_RATE } from "../src/shared/mix.ts";
@@ -170,6 +170,7 @@ function exported(
       start,
       duration: end - start,
       encoder,
+      source: basename(src),
       tracks: settings.map((s, i) => ({
         channels: sources[i]!.channels,
         gain: dbToGain(s.db),

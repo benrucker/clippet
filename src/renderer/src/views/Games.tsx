@@ -4,7 +4,7 @@ import { FolderIcon } from "../components/Icons";
 import { Thumb } from "../components/Thumb";
 import { plural, relativeDate } from "../lib/format";
 import { useScrollMemory } from "../lib/nav";
-import { useClipCheck } from "../lib/thumbs";
+import { useThumbNow } from "../lib/thumbs";
 import { torn } from "../lib/torn";
 
 interface Props {
@@ -29,14 +29,14 @@ const GameCard = memo(function GameCard({
     <button type="button" className="card game-card" onClick={() => onOpen(game)}>
       <span className="card-face">
         <Thumb
-          clip={game.clips[0]}
+          file={game.recordings[0] ?? game.clips[0]}
           className="thumb-print"
           style={{ clipPath: tear.outer, viewTransitionName: hero ? "hero-game" : undefined }}
         />
         <span className="card-body">
           <span className="card-title">{game.name}</span>
           <span className="card-meta">
-            <span>{plural(game.clips.length, "clip")}</span>
+            <span>{plural(game.recordings.length, "recording")}</span>
             <span>{relativeDate(game.latestMs)}</span>
           </span>
         </span>
@@ -48,11 +48,13 @@ const GameCard = memo(function GameCard({
 export function Games({ lib, root, heroGame, onOpen, onChooseFolder }: Props): JSX.Element {
   const scroller = useScrollMemory<HTMLElement>("games");
   const games = lib?.games ?? [];
-  const total = games.reduce((n, g) => n + g.clips.length, 0);
+  const total = games.reduce((n, g) => n + g.recordings.length, 0);
 
-  // The newest clip of all says whether the microphone is being recorded right now.
-  const latestGame = games[0];
-  const micDown = useClipCheck(latestGame?.clips[0])?.mic === "silent";
+  // The newest recording of all says whether the microphone is being recorded right now.
+  // Games are sorted by it, so it is in the first game that has any recordings left.
+  const latestGame = games.find((g) => g.recordings.length > 0);
+  const latest = latestGame?.recordings[0];
+  const micDown = useThumbNow(latest)?.mic === "silent";
 
   // Committed before the transition snapshots the page, so the clicked card is the one that morphs.
   const [hero, setHero] = useState(heroGame);
@@ -74,7 +76,7 @@ export function Games({ lib, root, heroGame, onOpen, onChooseFolder }: Props): J
           </div>
           <div className="page-head-side">
             <p className="kicker">
-              {plural(games.length, "game")} · {plural(total, "clip")}
+              {plural(games.length, "game")} · {plural(total, "recording")}
             </p>
             <button type="button" className="chip" onClick={onChooseFolder} title="Change clips folder">
               <FolderIcon />
@@ -83,17 +85,17 @@ export function Games({ lib, root, heroGame, onOpen, onChooseFolder }: Props): J
           </div>
         </header>
 
-        {micDown && latestGame && (
+        {micDown && latestGame && latest && (
           <div className="notice" role="alert">
             <span className="notice-mark" aria-hidden>
               !
             </span>
             <p>
-              <b>Your mic might not be recording.</b> The latest clip ({latestGame.name},{" "}
-              {relativeDate(latestGame.latestMs).toLowerCase()}) has no microphone audio.
+              <b>Your mic might not be recording.</b> The latest recording ({latestGame.name},{" "}
+              {relativeDate(latest.mtimeMs).toLowerCase()}) has no microphone audio.
             </p>
             <button type="button" className="btn" onClick={() => open(latestGame)}>
-              Show clip
+              Show recording
             </button>
           </div>
         )}
@@ -102,7 +104,8 @@ export function Games({ lib, root, heroGame, onOpen, onChooseFolder }: Props): J
           <div className="empty">
             <h2>Nothing here yet</h2>
             <p>
-              No game folders with clips were found in <b>{root}</b>. clippet looks for video files one folder deep.
+              No game folders with recordings were found in <b>{root}</b>. clippet looks for video files one folder
+              deep.
             </p>
             <button type="button" className="btn" onClick={onChooseFolder}>
               <FolderIcon /> Choose another folder

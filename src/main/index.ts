@@ -8,10 +8,11 @@ import { flushConfig, getConfig, isClipPath, loadConfig, updateConfig } from "./
 import { bestEncoder, detectEncoders } from "./encoders";
 import { cancelExport, exportClip } from "./exporter";
 import { scanLibrary } from "./library";
+import { flushOrigins } from "./origins";
 import { probe } from "./probe";
 import { installProtocol, registerScheme } from "./protocol";
 import { ensureThumb } from "./thumbs";
-import { flushTrims, forgetTrim, getTrim, pruneTrims, setTrim } from "./trims";
+import { flushTrims, getTrim, pruneTrims, setTrim } from "./trims";
 
 registerScheme();
 // The mixer's AudioContext should run without waiting for a click.
@@ -26,7 +27,7 @@ function scan(): Promise<Library | null> {
   if (!root) return Promise.resolve(null);
   return scanLibrary(root).then(
     (library) => {
-      void pruneTrims(root, new Set(library.games.flatMap((g) => g.clips.map((c) => c.path))));
+      void pruneTrims(root, new Set(library.games.flatMap((g) => g.recordings.map((r) => r.path))));
       return library;
     },
     () => null,
@@ -140,17 +141,17 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.clipProbe, async (_e, file: unknown): Promise<ProbeResult> => {
     try {
-      const clip = requireClip(file);
-      const [info, trim] = await Promise.all([probe(clip), getTrim(clip)]);
+      const recording = requireClip(file);
+      const [info, trim] = await Promise.all([probe(recording), getTrim(recording)]);
       return { ok: true, info: { ...info, trim } };
     } catch (e) {
       return { ok: false, error: errorMessage(e) };
     }
   });
 
-  ipcMain.on(IPC.trimSet, (_e, file: unknown, trim: { start: unknown; end: unknown } | null) => {
+  ipcMain.handle(IPC.trimSet, async (_e, file: unknown, trim: { start: unknown; end: unknown } | null) => {
     if (!isClipPath(file)) return;
-    void setTrim(file, trim && typeof trim === "object" ? { start: Number(trim.start), end: Number(trim.end) } : null);
+    await setTrim(file, trim && typeof trim === "object" ? { start: Number(trim.start), end: Number(trim.end) } : null);
   });
 
   ipcMain.handle(IPC.encoderGet, () => bestEncoder());
@@ -162,8 +163,6 @@ function registerIpc(): void {
       showTaskbarProgress(p.fraction);
     });
     showTaskbarProgress(null);
-    // The export can take the original's path, and it is already trimmed.
-    if (result.ok) forgetTrim(req.path);
     return result;
   });
 
@@ -199,6 +198,7 @@ if (!app.requestSingleInstanceLock()) {
     cancelExport();
     flushConfig();
     flushTrims();
+    flushOrigins();
   });
   app.on("window-all-closed", () => app.quit());
 }

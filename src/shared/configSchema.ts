@@ -9,8 +9,12 @@ import { z } from "zod";
 
 export const routeSchema = z.discriminatedUnion("name", [
   z.object({ name: z.literal("games") }),
-  z.object({ name: z.literal("clips"), game: z.string() }),
-  z.object({ name: z.literal("editor"), game: z.string(), clip: z.string() }),
+  /** A game's page, with its recordings and its clips. */
+  z.object({ name: z.literal("game"), game: z.string() }),
+  /** The editor, open on the recording at this path. */
+  z.object({ name: z.literal("editor"), game: z.string(), recording: z.string() }),
+  /** The player, open on the clip at this path. */
+  z.object({ name: z.literal("clip"), game: z.string(), clip: z.string() }),
 ]);
 
 export const windowBoundsSchema = z.object({
@@ -24,7 +28,7 @@ export const windowBoundsSchema = z.object({
 export const configSchema = z.object({
   clipsDir: z.string().nullable().catch(null),
   route: routeSchema.catch({ name: "games" }),
-  /** Fader levels by audio track index; shared by every clip. */
+  /** Fader levels by audio track index; shared by every recording. */
   tracks: z
     // A level that does not fit becomes 0 dB in place, because a track's position is what names it.
     .array(z.object({ db: z.number() }).catch({ db: 0 }))

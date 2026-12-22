@@ -5,12 +5,13 @@ import { NO_THUMB, type MicState, type ThumbResult } from "@shared/types";
 import { thumbUrl } from "@shared/urls";
 import { FFMPEG, run } from "./ffmpeg";
 import { userFile } from "./jsonFile";
+import { pool } from "./pool";
 import { probe } from "./probe";
 
-// Thumbnails are cached on disk, keyed by path + mtime + size, so a re-exported
-// clip gets a fresh one and everything else is generated exactly once. The same
-// pass listens to the microphone track, so a clip that recorded no voice can be
-// flagged in the grid.
+// Thumbnails are cached on disk, keyed by path + mtime + size, so a file that
+// changes gets a fresh one and everything else is generated exactly once. The
+// same pass listens to the microphone track, so a recording with no voice on it
+// can be flagged in the grid.
 
 const CONCURRENCY = 3;
 /** Hex digits of the cache key, which is also the image's file name. */
@@ -38,8 +39,8 @@ const SILENCE_DB = -70;
 let index: Promise<Index> | null = null;
 let indexTimer: NodeJS.Timeout | null = null;
 const pending = new Map<string, Promise<ThumbResult>>();
-const queue: (() => Promise<void>)[] = [];
-let active = 0;
+/** Newest request first: whatever just scrolled into view matters most. */
+const enqueue = pool(CONCURRENCY);
 
 /** One read, however many thumbnails are asked for at once: every caller shares the same object. */
 function loadIndex(): Promise<Index> {
@@ -64,26 +65,6 @@ function saveIndexSoon(idx: Index): void {
     indexTimer = null;
     fs.writeFile(indexFile(), JSON.stringify(idx)).catch(() => {});
   }, 1500);
-}
-
-function pump(): void {
-  while (active < CONCURRENCY && queue.length) {
-    // Newest request first: whatever just scrolled into view matters most.
-    const job = queue.pop()!;
-    active++;
-    void job().finally(() => {
-      active--;
-      pump();
-    });
-  }
-}
-
-/** Runs `job` once one of the CONCURRENCY slots is free. */
-function enqueue<T>(job: () => Promise<T>): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    queue.push(() => job().then(resolve, reject));
-    pump();
-  });
 }
 
 async function exists(p: string): Promise<boolean> {
@@ -154,7 +135,7 @@ export function ensureThumb(clip: string): Promise<ThumbResult> {
       const [duration, mic] = await Promise.all([known ?? generate(clip, out), micState(clip)]);
       idx[key] = { d: duration, mic };
       saveIndexSoon(idx);
-      return { url, duration, mic };
+      return { url, duration, mic, fresh: known === undefined };
     });
   })()
     .catch((): ThumbResult => NO_THUMB)

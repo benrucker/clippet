@@ -4,14 +4,15 @@ interface Actions {
   /** Jump by this many seconds from where the playhead is. */
   skip: (seconds: number) => void;
   toggle: () => void;
-  markIn: () => void;
-  markOut: () => void;
+  /** Left out where there is no selection to set, as in the clip player. */
+  markIn?: () => void;
+  markOut?: () => void;
 }
 
 const isTyping = (t: EventTarget | null): boolean =>
   t instanceof HTMLElement && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable);
 
-/** The editor's keyboard shortcuts. Pass actions that keep their identity, or the listeners are re-attached on every render. */
+/** The keyboard shortcuts of the editor and the clip player. Pass actions that keep their identity, or the listeners are re-attached on every render. */
 export function useShortcuts({ skip, toggle, markIn, markOut }: Actions): void {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent): void => {
@@ -35,10 +36,12 @@ export function useShortcuts({ skip, toggle, markIn, markOut }: Actions): void {
           if (!e.repeat) toggle();
           break;
         case "i":
-          markIn();
+          if (markIn) markIn();
+          else handled = false;
           break;
         case "o":
-          markOut();
+          if (markOut) markOut();
+          else handled = false;
           break;
         default:
           handled = false;
