@@ -56,7 +56,7 @@ test("an export saves the selection as a clip and leaves the recording as it was
 
   await test.step("the game's page shows the new clip", async () => {
     await expect(card(page, UNCUT)).toContainText("1 clip");
-    await expect(page.getByRole("tab", { name: "Clips" })).toHaveText("Clips 3");
+    await expect(page.getByText("2 recordings · 3 clips", { exact: true })).toBeVisible();
     await page.getByRole("tab", { name: "Clips" }).click();
     await expect(card(page, "Overtime winner")).toContainText("Cut 0:05 → 0:10");
     // A clip sorts by when it was played, so the newer recording's clip comes first.

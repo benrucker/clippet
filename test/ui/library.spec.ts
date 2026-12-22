@@ -25,13 +25,11 @@ test("a game's page shows its recordings and its clips on two tabs", async ({ la
   const { page } = await launch();
   await gameCard(page, ROCKET_LEAGUE).click();
   await expect(page.getByRole("heading", { name: ROCKET_LEAGUE })).toBeVisible();
-  await expect(page.getByText(/^2 recordings · 2 clips · latest/)).toBeVisible();
+  await expect(page.getByText("2 recordings · 2 clips", { exact: true })).toBeVisible();
 
   const recordings = page.getByRole("tab", { name: "Recordings" });
   const clips = page.getByRole("tab", { name: "Clips" });
   await expect(recordings).toHaveAttribute("aria-selected", "true");
-  await expect(recordings).toHaveText("Recordings 2");
-  await expect(clips).toHaveText("Clips 2");
 
   await test.step("recordings, most recent first, with how many clips each was cut into", async () => {
     await expect(cards(page)).toHaveText([new RegExp(UNCUT), new RegExp(CUT)]);

@@ -21,7 +21,7 @@ The user configures a clips directory. clippet expects ShadowPlay's layout: one 
 
 ## A game's page
 
-Clicking a game shows its recordings and its clips, on two tabs. Each tab is a grid with thumbnails, most recent first, and says how many it holds. The page opens on Recordings.
+Clicking a game shows its recordings and its clips, on two tabs. Each tab is a grid with thumbnails, most recent first. The page says how many of each the game has, under its name. It opens on Recordings.
 
 ### Recordings
 

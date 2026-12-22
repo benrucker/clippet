@@ -187,8 +187,7 @@ export function GamePage({ game, lastOpened, renderingRecording, onBack, onOpen,
             </button>
             <h1>{game.name}</h1>
             <p className="kicker">
-              {plural(game.recordings.length, "recording")} · {plural(game.clips.length, "clip")} · latest{" "}
-              {relativeDate(game.latestMs).toLowerCase()}
+              {plural(game.recordings.length, "recording")} · {plural(game.clips.length, "clip")}
             </p>
           </div>
         </header>
@@ -202,7 +201,7 @@ export function GamePage({ game, lastOpened, renderingRecording, onBack, onOpen,
               aria-selected={tab === "recordings"}
               onClick={() => remember({ tab: "recordings" })}
             >
-              Recordings <small>{game.recordings.length.toLocaleString()}</small>
+              Recordings
             </button>
             <button
               type="button"
@@ -211,7 +210,7 @@ export function GamePage({ game, lastOpened, renderingRecording, onBack, onOpen,
               aria-selected={tab === "clips"}
               onClick={() => remember({ tab: "clips" })}
             >
-              Clips <small>{game.clips.length.toLocaleString()}</small>
+              Clips
             </button>
           </div>
           {/* Offered once it would hide something: until a clip is cut, every recording is uncut. */}
@@ -266,10 +265,6 @@ export function GamePage({ game, lastOpened, renderingRecording, onBack, onOpen,
         ) : (
           <div className="empty empty-tab">
             <h2>No clips yet</h2>
-            <p>
-              Open a recording, pick the part to keep and export it. The clip is saved in the <b>clips</b> folder inside
-              this game’s folder, and the recording stays as it is.
-            </p>
           </div>
         )}
       </div>

@@ -51,7 +51,7 @@ test("a recording that is gone reopens on its game's page", async ({ launch, lib
 
   const { page } = await launch();
   await expect(page.getByRole("heading", { name: ROCKET_LEAGUE })).toBeVisible();
-  await expect(page.getByRole("tab", { name: "Recordings" })).toHaveText("Recordings 1");
+  await expect(page.getByText("1 recording · 2 clips", { exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Games" }).first().click();
   await expect(gameCards(page)).toHaveCount(2);
