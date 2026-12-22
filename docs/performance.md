@@ -41,4 +41,4 @@ Measure with the displays awake. While the monitors sleep, Chromium has no verti
 
 ## Test clip
 
-`scripts/fixtures/just-volleyball-full.mp4` is a real 60 second capture at 1440p60, untouched, for performance tests. It is 290 MB, so git ignores it and it exists only on the machine where it was added.
+`scripts/fixtures/deadlock-full.mp4` is a real 60 second capture at 1440p60, untouched, for performance tests. It is 293 MB, so git ignores it and it exists only on the machine where it was added.

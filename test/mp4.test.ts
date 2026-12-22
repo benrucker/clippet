@@ -237,11 +237,10 @@ test("a recording over 4 GB reads the same: both at once", async () => {
 test(
   "the real 1440p recording reads the same as ffprobe reads it",
   {
-    skip:
-      !existsSync(join(FIXTURES, "just-volleyball-full.mp4")) && "the recording is only on the machine it was added on",
+    skip: !existsSync(join(FIXTURES, "deadlock-full.mp4")) && "the recording is only on the machine it was added on",
   },
   async () => {
-    const file = join(FIXTURES, "just-volleyball-full.mp4");
+    const file = join(FIXTURES, "deadlock-full.mp4");
     assertMatchesFfprobe(await readFrameTable(readerOf(new Uint8Array(readFileSync(file)))), file);
   },
 );

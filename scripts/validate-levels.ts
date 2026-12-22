@@ -9,11 +9,11 @@
 // the worklet runs. "Export" is the real export command line, decoded back.
 //
 // Two clips are checked: a synthetic one (noise and a tone, generated here) and
-// a real capture, scripts/fixtures/just-volleyball.mp4. The fixture is a 60 s
+// a real capture, scripts/fixtures/deadlock.mp4. The fixture is a 60 s
 // ShadowPlay clip with its two audio tracks (game, mic) stream-copied from the
 // original and the video scaled down to 640x360 to keep it small. The untouched
-// 1440p original sits next to it as just-volleyball-full.mp4 for performance
-// tests; at 290 MB it is too big for git, so it is ignored and local only.
+// 1440p original sits next to it as deadlock-full.mp4 for performance tests;
+// at 293 MB it is too big for git, so it is ignored and local only.
 
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -48,7 +48,7 @@ function decode(file: string, track: number, channels: number): Float32Array {
 // to deal with clipping its own way. ffmpeg's AAC encoder does, by turning a
 // frame down whenever it peaks above 95% of full scale (-0.45 dB), which shows
 // up as the export reading up to about 1 dB low for those few milliseconds.
-// Measured on the real clip's mic, a loud stretch came out 0.41 dB quiet once
+// Measured on a real capture's mic, a loud stretch came out 0.41 dB quiet once
 // its peak passed that level, and matched the preview below it.
 //
 // So samples are skipped where the previewed mix reaches 95% of full scale,
@@ -213,23 +213,25 @@ const CLIPS: Clip[] = [
         settings: [s(3.5, true), s(-14.2, true), s(-30, true)],
       },
       { label: "quiet", start: 1, end: 13, settings: [s(-40), s(-24.7, true), s(11)] },
+      // Loud enough that the system audio clips, to exercise the clipping exclusion.
+      { label: "system boosted into clipping", start: 6, end: 12, settings: [s(12), s(-12, true), s(-30)] },
     ],
   },
   {
-    name: "just volleyball (real capture)",
-    file: () => join(dirname(fileURLToPath(import.meta.url)), "fixtures", "just-volleyball.mp4"),
+    name: "deadlock (real capture)",
+    file: () => join(dirname(fileURLToPath(import.meta.url)), "fixtures", "deadlock.mp4"),
     sources: [
       { name: "game", channels: 2 },
       { name: "mic", channels: 2 },
     ],
     cases: [
-      { label: "unity, mic mono, whole clip", start: 0, end: 60.2, settings: [s(0), s(0, true)] },
-      { label: "game -5.9, mic mono", start: 18.4, end: 42.067, settings: [s(-5.9), s(0, true)] },
-      { label: "mic boosted, game ducked", start: 7.313, end: 15.85, settings: [s(-12), s(9, true)] },
-      { label: "both mono, short", start: 33.3, end: 36.05, settings: [s(-3, true), s(4.5, true)] },
-      { label: "tail of the clip", start: 48.5, end: 60.2, settings: [s(-5.9), s(0, true)] },
-      // Loud enough that the mic clips, to exercise the clipping exclusion.
-      { label: "mic boosted into clipping", start: 48.5, end: 60.2, settings: [s(-5.9), s(7, true)] },
+      // The capture is quiet. Game at +6 dB and mic at +12 dB is how it would be mixed, and
+      // even with every fader at its top nothing in it clips.
+      { label: "game +6, mic +12 mono, whole clip", start: 0, end: 59.9, settings: [s(6), s(12, true)] },
+      { label: "unity, mic mono", start: 18.4, end: 42.067, settings: [s(0), s(0, true)] },
+      { label: "mic boosted, game ducked", start: 11.313, end: 19.85, settings: [s(-12), s(12, true)] },
+      { label: "both mono, short", start: 13.3, end: 16.05, settings: [s(3, true), s(7.5, true)] },
+      { label: "tail of the clip", start: 48.5, end: 59.9, settings: [s(6), s(12, true)] },
     ],
   },
 ];

@@ -32,8 +32,8 @@ import {
 } from "./perfStats.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
-const CLIP = path.join(ROOT, "scripts", "fixtures", "just-volleyball-full.mp4");
-const GAME = "Volleyball";
+const CLIP = path.join(ROOT, "scripts", "fixtures", "deadlock-full.mp4");
+const GAME = "Deadlock";
 /** Git ignores this folder: the numbers only mean something on the machine that measured them. */
 const PERF = path.join(ROOT, "perf");
 /** Where the runs are kept, one a line. */
