@@ -13,6 +13,7 @@
     "typecheck:node": "tsc --noEmit -p tsconfig.node.json",
     "typecheck:web": "tsc --noEmit -p tsconfig.web.json",
     "typecheck": "pnpm typecheck:node && pnpm typecheck:web",
+    "perf:ui": "electron-vite build --mode benchmark && node --no-warnings scripts/perf.ts --ui",
     "perf": "electron-vite build && node --no-warnings scripts/perf.ts",
     "validate:levels": "node --no-warnings scripts/validate-levels.ts",
     "test": "node --no-warnings --import ./test/shared.ts --test \"test/**/*.test.ts\"",

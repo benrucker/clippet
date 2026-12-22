@@ -1,13 +1,8 @@
-// Measures how smoothly the built app plays and scrubs the full-resolution test
-// clip on this machine, and keeps the numbers so a later run can be compared.
-//
-//   pnpm perf
-//
-// The app's window is on the screen for the run, which takes under a minute.
-// Leave the machine alone meanwhile: other work shows up in the numbers.
-// docs/performance.md says what is measured and why the displays must be awake.
+// pnpm perf measures playback and scrubbing on the full-resolution capture.
+// pnpm perf:ui measures startup and interaction on a generated library.
+// Both use the local display and history. See docs/performance.md.
 
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -18,19 +13,22 @@ import {
   type JSHandle,
   type Page,
 } from "@playwright/test";
+import { steady, protectDisplay, maySleep, sleepDisplays } from "./perfDisplay.ts";
+import { measureLibrary } from "./perfLibrary.ts";
 import {
+  gaps,
+  percentile,
+  timing,
   frameStats,
   judge,
   numbersOf,
   outOfStep,
-  restProblem,
   table,
   type FrameStats,
   type Numbers,
   type Reading,
   type Unfit,
 } from "./perfStats.ts";
-
 const ROOT = path.resolve(import.meta.dirname, "..");
 const CLIP = path.join(ROOT, "scripts", "fixtures", "deadlock-full.mp4");
 const GAME = "Deadlock";
@@ -39,35 +37,14 @@ const PERF = path.join(ROOT, "perf");
 /** Where the runs are kept, one a line. */
 const LOG = path.join(PERF, "history.jsonl");
 /** Raise it when what a run does changes. A run is only held against earlier ones that did the same. */
-const SCENARIO = 1;
+const EDITOR_SCENARIO = 1;
+const LIBRARY_SCENARIO = 3;
+const library = process.argv.includes("--ui");
 
 /** How long the clip plays for, in seconds. */
 const PLAY_SECONDS = 20;
 /** Playback has started once this long has passed, in seconds. Frames dropped before then are counted apart. */
 const START_SECONDS = 1;
-
-function powershell(script: string): void {
-  spawnSync("powershell", ["-NoProfile", "-Command", script], { windowsHide: true });
-}
-
-const USER32 =
-  "Add-Type -Namespace Win -Name User -MemberDefinition '" +
-  '[DllImport("user32.dll")] public static extern void mouse_event(uint flags, int dx, int dy, uint data, System.UIntPtr extra);' +
-  '[DllImport("user32.dll")] public static extern System.IntPtr SendMessage(System.IntPtr window, uint message, System.IntPtr w, System.IntPtr l);' +
-  '[DllImport("user32.dll")] public static extern System.IntPtr GetShellWindow();' +
-  "';";
-
-/** Wakes the displays, as any input does: the mouse moves a pixel and back. */
-const wakeDisplays = (): void =>
-  powershell(
-    `${USER32} [Win.User]::mouse_event(1, 1, 0, 0, [UIntPtr]::Zero); [Win.User]::mouse_event(1, -1, 0, 0, [UIntPtr]::Zero)`,
-  );
-
-/** Turns the displays off again, as the Windows display timeout does. */
-const sleepDisplays = (): void =>
-  powershell(
-    `${USER32} [void][Win.User]::SendMessage([Win.User]::GetShellWindow(), 0x0112, [IntPtr]0xF170, [IntPtr]2)`,
-  );
 
 /** A library holding the test clip alone, and a data folder that opens the app on it in the editor. */
 function makeFolders(): { work: string; dataDir: string } {
@@ -93,6 +70,7 @@ function makeFolders(): { work: string; dataDir: string } {
 /** What the page notes down while something is measured. Every time is the page's own clock, in ms. */
 interface Notes {
   /** When each frame began. */
+  pressed: number | null;
   frames: number[];
   /** When each picture of a drag was drawn. */
   pictures: number[];
@@ -117,10 +95,14 @@ const record = (page: Page): Promise<JSHandle<Recorder>> =>
     const draw = context.transferFromImageBitmap.bind(context);
 
     const state = { on: true, settle: (): void => {} };
+    const press = (): void => {
+      recorder.pressed = performance.now();
+    };
     const release = (): void => {
       recorder.released = performance.now();
     };
     const recorder: Recorder = {
+      pressed: null,
       frames: [],
       pictures: [],
       released: null,
@@ -130,6 +112,7 @@ const record = (page: Page): Promise<JSHandle<Recorder>> =>
       }),
       stop: () => {
         state.on = false;
+        window.removeEventListener("pointerdown", press, true);
         window.removeEventListener("pointerup", release, true);
         // Uncovers the context's own method again.
         Reflect.deleteProperty(context, "transferFromImageBitmap");
@@ -139,6 +122,7 @@ const record = (page: Page): Promise<JSHandle<Recorder>> =>
       if (bitmap) recorder.pictures.push(performance.now());
       draw(bitmap);
     };
+    window.addEventListener("pointerdown", press, true);
     window.addEventListener("pointerup", release, true);
 
     const frame = (now: number): void => {
@@ -146,7 +130,7 @@ const record = (page: Page): Promise<JSHandle<Recorder>> =>
       recorder.frames.push(now);
       const settling = recorder.released !== null && recorder.settled === null && recorder.pictures.length > 0;
       if (settling && canvas.hidden) {
-        recorder.settled = now;
+        recorder.settled = performance.now();
         state.settle();
       }
       requestAnimationFrame(frame);
@@ -159,15 +143,8 @@ const record = (page: Page): Promise<JSHandle<Recorder>> =>
 const finish = (recorder: JSHandle<Recorder>): Promise<Notes> =>
   recorder.evaluate((r) => {
     r.stop();
-    return { frames: r.frames, pictures: r.pictures, released: r.released, settled: r.settled };
+    return { pressed: r.pressed, frames: r.frames, pictures: r.pictures, released: r.released, settled: r.settled };
   });
-
-/** How the page paints with nothing going on. */
-async function atRest(page: Page, ms: number): Promise<FrameStats> {
-  const recorder = await record(page);
-  await sleep(1000);
-  return frameStats((await finish(recorder)).frames, ms);
-}
 
 /** What a stretch of the run measured, and how the page painted during it. */
 interface Measurement {
@@ -276,17 +253,30 @@ async function measureDrag(
     (r, wait) => Promise.race([r.whenSettled, new Promise((resolve) => setTimeout(resolve, wait))]),
     SETTLE_WAIT_MS,
   );
-  const { frames, pictures, released, settled } = await finish(recorder);
-  if (released === null) throw new Error("The page never saw the mouse button let go");
+  const { pressed, frames, pictures, released, settled } = await finish(recorder);
+  if (pressed === null || released === null) throw new Error("The page never saw the mouse button let go");
 
   const stats = frameStats(
     frames.filter((t) => t <= released),
     ms,
   );
+  const shown = pictures.filter((t) => t >= pressed && t <= released);
+  const intervals = gaps([pressed, ...shown, released]);
   const dragged = (released - (frames[0] ?? released)) / 1000;
   return {
     page: stats,
     readings: [
+      timing(id + ".firstMs", label + " first preview", shown.length ? (intervals[0] ?? null) : null),
+      timing(id + ".p95Ms", label + " preview gap p95", percentile(intervals, 0.95)),
+      timing(id + ".worstMs", label + " longest preview gap", percentile(intervals, 1)),
+      {
+        ...timing(
+          id + ".frameMax",
+          label + " worst UI frame",
+          percentile(gaps(frames.filter((t) => t <= released)), 1),
+        ),
+        rule: {},
+      },
       // The timeline never lags while the playhead or a handle is dragged.
       { id: `${id}.longFrames`, label: `${label}: long frames`, rule: { most: 0 }, value: stats.longFrames },
       // The video keeps up as well as it can.
@@ -310,26 +300,6 @@ async function box(what: string, found: Promise<{ x: number; y: number; width: n
   const it = await found;
   if (!it) throw new Error(`${what} is not on the page`);
   return it;
-}
-
-/**
- * Waits for the page to paint in step with the display, with nothing else
- * taking time. Displays that are asleep are woken, once in a run: `wokeAt` is
- * when they were, by the clock, if they have been. Resolves with what is still
- * wrong when it gives up.
- */
-async function steady(
-  page: Page,
-  ms: number,
-  wokeAt: number | null,
-  tries = 4,
-): Promise<{ problem: Unfit | null; wokeAt: number | null }> {
-  const problem = restProblem(await atRest(page, ms), ms);
-  if (!problem || tries === 0) return { problem, wokeAt };
-  const wake = problem.kind === "out of step" && wokeAt === null;
-  if (wake) wakeDisplays();
-  await sleep(wake ? 3000 : 2000);
-  return steady(page, ms, wake ? Date.now() : wokeAt, tries - 1);
 }
 
 type Outcome = { wokeAt: number | null } & ({ readings: Reading[] } | { problem: Unfit });
@@ -365,12 +335,7 @@ type Measured = Outcome & {
 
 /** Runs the measurements on the app, which has just been started. */
 async function measure(app: ElectronApplication): Promise<Measured> {
-  await app.evaluate(({ BrowserWindow, powerSaveBlocker, app: electronApp }) => {
-    powerSaveBlocker.start("prevent-display-sleep");
-    // Kept in front, because a covered window need not be painted.
-    electronApp.on("browser-window-created", (_event, window) => window.setAlwaysOnTop(true));
-    BrowserWindow.getAllWindows().forEach((window) => window.setAlwaysOnTop(true));
-  });
+  await protectDisplay(app);
   const page = await app.firstWindow();
   await page.getByRole("button", { name: "Set start" }).and(page.locator(":enabled")).waitFor();
   // The recording's audio is still being read for a few seconds after it opens, and nothing on the page says when it is in.
@@ -408,10 +373,7 @@ async function measure(app: ElectronApplication): Promise<Measured> {
       }),
   ]);
 
-  // Waking the displays counted as input. Any since then is somebody at the machine, who wants them on.
-  const idleSeconds = await app.evaluate(({ powerMonitor }) => powerMonitor.getSystemIdleTime());
-  const leftAsleep = outcome.wokeAt !== null && idleSeconds >= (Date.now() - outcome.wokeAt) / 1000 - 2;
-  return { ...outcome, ...about, leftAsleep };
+  return { ...outcome, ...about, leftAsleep: await maySleep(app, outcome.wokeAt) };
 }
 
 /** What is kept of a run. */
@@ -422,7 +384,7 @@ interface Logged {
   dirty: boolean;
   electron: string;
   displayHz: number;
-  scenario: number;
+  scenario: number | string;
   numbers: Numbers;
 }
 
@@ -437,7 +399,7 @@ const readLog = (): Logged[] =>
 
 const git = (...args: string[]): string => execFileSync("git", args, { cwd: ROOT }).toString().trim();
 
-async function main(): Promise<number> {
+async function editor(): Promise<Measured> {
   if (!fs.existsSync(CLIP)) throw new Error(`The test clip is not on this machine: ${CLIP}`);
   const { work, dataDir } = makeFolders();
   const app = await electron.launch({ args: [ROOT, `--user-data-dir=${dataDir}`, "--mute-audio"] });
@@ -445,12 +407,18 @@ async function main(): Promise<number> {
     await app.close();
     fs.rmSync(work, { recursive: true, force: true });
   });
+  return measured;
+}
+
+async function main(): Promise<number> {
+  const measured = library ? await measureLibrary(ROOT, PERF, LIBRARY_SCENARIO) : await editor();
+  const scenario = "scenario" in measured ? measured.scenario : EDITOR_SCENARIO;
   // Displays that were asleep go back to sleep, instead of staying lit until the Windows timeout.
   if (measured.leftAsleep) sleepDisplays();
 
   const { electron: electronVersion, displayHz } = measured;
   const commit = git("rev-parse", "--short", "HEAD");
-  const dirty = git("status", "--porcelain", "--untracked-files=no") !== "";
+  const dirty = git("status", "--porcelain") !== "";
   console.log(
     `\n${commit}${dirty ? " with uncommitted changes" : ""} · Electron ${electronVersion} · ${displayHz} Hz\n`,
   );
@@ -466,7 +434,7 @@ async function main(): Promise<number> {
   }
 
   // A run on another display, or one that did something else, says nothing about this one.
-  const earlier = readLog().filter((run) => run.displayHz === displayHz && run.scenario === SCENARIO);
+  const earlier = readLog().filter((run) => run.displayHz === displayHz && run.scenario === scenario);
   const verdicts = judge(
     measured.readings,
     earlier.map((run) => run.numbers),
@@ -479,14 +447,14 @@ async function main(): Promise<number> {
     dirty,
     electron: electronVersion,
     displayHz,
-    scenario: SCENARIO,
+    scenario,
     numbers: numbersOf(measured.readings),
   };
   fs.appendFileSync(LOG, `${JSON.stringify(run)}\n`);
 
   const worse = verdicts.filter((v) => v.problem !== null).length;
   console.log(
-    `\n${worse === 0 ? "Nothing got worse." : `${worse} got worse.`} Kept as run ${earlier.length + 1} in ${path.relative(ROOT, LOG)}.`,
+    `\n${worse === 0 ? "All checks passed." : `${worse} ${worse === 1 ? "check" : "checks"} failed.`} Kept as run ${earlier.length + 1} in ${path.relative(ROOT, LOG)}.`,
   );
   return worse === 0 ? 0 : 1;
 }

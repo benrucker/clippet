@@ -2,7 +2,20 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { frameStats, judge, numbersOf, outOfStep, restProblem, type Rule, type Verdict } from "../scripts/perfStats.ts";
+import {
+  scrollStats,
+  scrollDecision,
+  gaps,
+  percentile,
+  timing,
+  frameStats,
+  judge,
+  numbersOf,
+  outOfStep,
+  restProblem,
+  type Rule,
+  type Verdict,
+} from "../scripts/perfStats.ts";
 
 /** When each frame began, from how long each one took. */
 const timesOf = (frames: number[]): number[] => [
@@ -94,4 +107,54 @@ test("a run is kept by its numbers' ids, so a reworded label keeps its history",
   const reworded = { ...reading, label: "Drag: time to settle", value: 400 };
   const earlier = [numbersOf([reading]), numbersOf([reading]), numbersOf([reading])];
   assert.equal(judge([reworded], earlier)[0]!.problem, "worse than the usual 150");
+});
+
+test("tail timings use nearest rank, including the longest stall", () => {
+  const samples = gaps([10, 20, 70, 72, 75]);
+  assert.deepEqual(samples, [10, 50, 2, 3]);
+  assert.equal(percentile(samples, 0.5), 3);
+  assert.equal(percentile(samples, 0.95), 50);
+  assert.equal(percentile(samples, 1), 50);
+  assert.equal(
+    percentile(
+      Array.from({ length: 20 }, (_, i) => 20 - i),
+      0.95,
+    ),
+    19,
+  );
+  assert.equal(percentile([], 1), null);
+});
+test("a skipped transition fails without a baseline", () => {
+  assert.ok(judge([timing("ready", "Transition ready", null)], [])[0]?.problem);
+});
+
+test("a slow grid needs a display check and remains a result when idle pacing recovers", () => {
+  const slow = { longFrames: 125, medianMs: 16.7 };
+  const invalid = outOfStep(slow, DISPLAY_MS);
+  assert.ok(invalid);
+  assert.equal(scrollDecision([REST, REST], DISPLAY_MS), "keep");
+  assert.equal(scrollDecision([REST, slow], DISPLAY_MS), "recheck");
+  assert.equal(scrollDecision([slow, REST], DISPLAY_MS, null), "keep");
+  assert.equal(scrollDecision([slow, REST], DISPLAY_MS, invalid), invalid);
+});
+
+test("over 5% long frames fails without history even when the median is fine", () => {
+  for (const phase of ["cold", "warm"] as const) {
+    const run = (long: number) =>
+      scrollStats(phase, timesOf(Array.from({ length: 20 }, (_, i) => (i < long ? 20 : 10))), 10);
+    assert.equal(run(9).stats.medianMs, 10);
+    assert.equal(
+      judge(run(1).readings, []).some((v) => v.problem),
+      false,
+    );
+    assert.equal(
+      judge(run(9).readings, []).some((v) => v.problem),
+      true,
+    );
+    assert.equal(
+      judge(run(0).readings, []).some((v) => v.problem),
+      false,
+    );
+    assert.ok(judge(scrollStats(phase, [], 10).readings, []).some((v) => v.problem));
+  }
 });

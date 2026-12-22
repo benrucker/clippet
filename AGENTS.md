@@ -36,6 +36,7 @@ Set `version` in `package.json`, commit, and push a tag named `v` and that versi
 - `pnpm test`: run the unit tests in `test/`. They check the mp4 reader against ffprobe, where the preview and the export place each track's audio, what a drag on the timeline decodes and shows, which page a click or a thumb button turns to, what playback does to the video and the mixer, how a recording's audio is streamed, what a rescan keeps, what is remembered of the mix and of each recording, the order a recording's saves and reads run in, the rules of the selection, the rules of an export's name and encoders, which folder the app keeps its own files in, how a saved file of each version is upgraded or set aside, and how `pnpm perf` judges a run
 - `pnpm test:ui`: build the app and run the UI tests in `test/ui/`. They click through the built app and check what its pages and the disk then hold
 - `pnpm perf`: measure playback and timeline drags on the full-resolution test clip, and compare them with earlier runs on this machine. It shows the app's window for under a minute. Run it after a change to playback, the timeline or the editor. `docs/performance.md` has what it measures
+- `pnpm perf:ui`: measure startup, page changes, scrolling and key presses on a generated library. It opens the app twice. `docs/performance.md` has what it measures
 - `pnpm validate:levels`: check that preview and export audio levels match within 0.1 dB per track, ignoring moments that clip
 - `pnpm icon`: regenerate `build/icon.png`
 

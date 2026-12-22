@@ -9,6 +9,12 @@ const cache = new Map<string, ThumbResult>();
 /** Who to tell when a thumbnail lands in the cache, by cache key. */
 const listeners = new Map<string, Set<() => void>>();
 const inflight = new Map<string, Promise<ThumbResult>>();
+// Only the benchmark build exposes queue depth. A cached sweep must start
+// after every thumbnail requested by the first sweep has finished.
+if (import.meta.env.MODE === "benchmark") {
+  Object.assign(window, { thumbnailQueue: () => ({ pending: inflight.size, cached: cache.size }) });
+}
+
 /** Latest known thumbnail per path, whatever its version: used as a video poster. */
 const byPath = new Map<string, string>();
 

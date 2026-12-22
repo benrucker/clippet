@@ -21,7 +21,7 @@ function median(values: readonly number[]): number | null {
 
 /** `times` is when each frame began, in ms. `displayMs` is how long the display takes to refresh. */
 export function frameStats(times: readonly number[], displayMs: number): FrameStats {
-  const frames = times.slice(1).map((t, i) => t - (times[i] ?? t));
+  const frames = gaps(times);
   return {
     longFrames: frames.filter((ms) => ms > displayMs * LONG).length,
     medianMs: round(median(frames) ?? 0),
@@ -117,7 +117,14 @@ export function judge(readings: readonly Reading[], earlier: readonly Numbers[])
       .filter((n): n is number => typeof n === "number")
       .slice(-HISTORY);
     const usual = before.length >= FEWEST ? median(before) : null;
-    const limit = rule.most !== undefined ? `≤ ${rule.most}` : rule.least !== undefined ? `≥ ${rule.least}` : "";
+    const limit =
+      rule.most !== undefined && rule.least !== undefined
+        ? rule.least + "-" + rule.most
+        : rule.most !== undefined
+          ? `≤ ${rule.most}`
+          : rule.least !== undefined
+            ? `≥ ${rule.least}`
+            : "";
     return { label, now: value, usual, limit, problem: problemWith(rule, value, usual) };
   });
 }
@@ -142,4 +149,55 @@ export function table(verdicts: readonly Verdict[]): string {
     row("", "now", "usual", "limit"),
     ...verdicts.map((v) => `${row(v.label, v.now, v.usual, v.limit)}${v.problem ? `   ${v.problem}` : ""}`),
   ].join("\n");
+}
+
+/** Nearest rank. Empty samples must fail a reading, never look instant. */
+export function percentile(values: readonly number[], fraction: number): number | null {
+  const sorted = [...values].sort((a, b) => a - b);
+  const value = sorted[Math.ceil(sorted.length * fraction) - 1];
+  return value === undefined ? null : round(value);
+}
+
+export function timing(id: string, label: string, value: number | null, floor = 20): Reading {
+  return {
+    id,
+    label: label + " (ms)",
+    value: value === null ? null : round(value),
+    rule: { drift: { better: "lower", share: 0.3, atLeast: floor } },
+  };
+}
+
+export function gaps(times: readonly number[]): number[] {
+  return times.slice(1).map((t, i) => t - times[i]!);
+}
+
+/** Slow scrolling is a result if the display still keeps up at rest. */
+export function scrollDecision(
+  sweeps: readonly FrameStats[],
+  ms: number,
+  idle?: Unfit | null,
+): "keep" | "recheck" | Unfit {
+  if (!sweeps.some((stats) => outOfStep(stats, ms))) return "keep";
+  if (idle === undefined) return "recheck";
+  return idle ?? "keep";
+}
+
+export function scrollStats(phase: "cold" | "warm", frames: number[], ms: number) {
+  const stats = frameStats(frames, ms);
+  const intervals = gaps(frames);
+  const id = "scroll." + phase + ".";
+  const label = phase + " scroll ";
+  const readings: Reading[] = [
+    timing(id + "median", label + "median frame", stats.medianMs, 2),
+    timing(id + "p95", label + "frame p95", percentile(intervals, 0.95), 3),
+    timing(id + "max", label + "worst frame", percentile(intervals, 1)),
+    { id: id + "long", label: label + "long frames", value: stats.longFrames, rule: {} },
+    {
+      id: id + "longPct",
+      label: label + "long frames (%)",
+      value: intervals.length ? round((100 * stats.longFrames) / intervals.length) : null,
+      rule: { most: 5, drift: { better: "lower", share: 0.5, atLeast: 2 } },
+    },
+  ];
+  return { stats, readings };
 }
