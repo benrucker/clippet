@@ -1,11 +1,12 @@
 import { useCallback, useRef, useState, type JSX, type PointerEvent as ReactPointerEvent } from "react";
 import type { Clip, Trim } from "@shared/types";
-import { mediaUrl } from "@shared/urls";
-import { BackIcon, FolderIcon, PauseIcon, PlayIcon } from "../components/Icons";
+import { CantOpen } from "../components/CantOpen";
+import { FolderIcon } from "../components/Icons";
+import { PlayButton } from "../components/PlayButton";
+import { Screen } from "../components/Screen";
 import { api } from "../lib/api";
 import { baseName, clock, rangeText } from "../lib/format";
 import type { Mixer } from "../lib/mixer";
-import { posterFor } from "../lib/thumbs";
 import { useShortcuts } from "./editor/useShortcuts";
 import { useTransport } from "./editor/useTransport";
 
@@ -25,7 +26,6 @@ const nothingPerFrame = (): void => {};
 /** Plays one clip. There is nothing to set here: a clip is a finished file. */
 export function Player({ clipPath, clip, autoPlay, onBack, onOpenRecording }: Props): JSX.Element {
   const [duration, setDuration] = useState(0);
-  const [decoded, setDecoded] = useState(false);
   const [failed, setFailed] = useState(false);
 
   const video = useRef<HTMLVideoElement>(null);
@@ -75,15 +75,12 @@ export function Player({ clipPath, clip, autoPlay, onBack, onOpenRecording }: Pr
 
   if (failed) {
     return (
-      <main className="view editor-failed">
-        <div className="empty">
-          <h2>This clip can’t be played</h2>
-          <p>The video could not be decoded.</p>
-          <button type="button" className="btn" onClick={onBack}>
-            <BackIcon /> Back to clips
-          </button>
-        </div>
-      </main>
+      <CantOpen
+        title="This clip can’t be played"
+        reason="The video could not be decoded."
+        back="Back to clips"
+        onBack={onBack}
+      />
     );
   }
 
@@ -93,28 +90,20 @@ export function Player({ clipPath, clip, autoPlay, onBack, onOpenRecording }: Pr
   return (
     <main className="view editor player">
       <section className="stage">
-        <div className="screen" style={{ viewTransitionName: "hero-clip" }}>
-          <video
-            ref={video}
-            src={mediaUrl(clipPath)}
-            // The thumbnail stands in only until the first real frame is ready.
-            poster={decoded ? undefined : posterFor(clipPath)}
-            autoPlay={autoPlay}
-            playsInline
-            preload="auto"
-            disablePictureInPicture
-            onClick={toggle}
-            onLoadedMetadata={(e) => {
-              const d = e.currentTarget.duration;
-              if (!Number.isFinite(d)) return;
-              whole.current = { start: 0, end: d, duration: d };
-              setDuration(d);
-            }}
-            onLoadedData={() => setDecoded(true)}
-            onError={() => setFailed(true)}
-            {...transport.videoEvents}
-          />
-        </div>
+        <Screen
+          path={clipPath}
+          video={video}
+          autoPlay={autoPlay}
+          onClick={toggle}
+          onLoadedMetadata={(e) => {
+            const d = e.currentTarget.duration;
+            if (!Number.isFinite(d)) return;
+            whole.current = { start: 0, end: d, duration: d };
+            setDuration(d);
+          }}
+          onError={() => setFailed(true)}
+          {...transport.videoEvents}
+        />
 
         <div
           className="seek"
@@ -128,9 +117,7 @@ export function Player({ clipPath, clip, autoPlay, onBack, onOpenRecording }: Pr
         </div>
 
         <div className="transport">
-          <button type="button" className="play" onClick={toggle} disabled={!(duration > 0)} title="Play / pause (K)">
-            {transport.playing ? <PauseIcon width={20} height={20} /> : <PlayIcon width={20} height={20} />}
-          </button>
+          <PlayButton playing={transport.playing} disabled={!(duration > 0)} onToggle={toggle} />
           <div className="time">
             <span ref={timeText}>0:00.00</span>
             <small>/ {clock(duration)}</small>

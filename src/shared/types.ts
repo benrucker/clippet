@@ -11,6 +11,12 @@ export interface VideoFile {
   size: number;
 }
 
+/**
+ * Names a file as it is now: the key changes when the file does. The caches
+ * are keyed by it. The path comes first, and a Windows path holds no `|`.
+ */
+export const fileKey = (f: Pick<VideoFile, "path" | "mtimeMs" | "size">): string => `${f.path}|${f.mtimeMs}|${f.size}`;
+
 /** A capture as ShadowPlay saved it. It sits directly in its game's folder, and clippet never changes it. */
 export type Recording = VideoFile;
 

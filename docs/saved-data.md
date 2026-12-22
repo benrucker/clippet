@@ -38,4 +38,4 @@ A build never overwrites a file it could not read. It renames the file and start
 The caches have no version and are never upgraded. A cache can be deleted at any time, and the app fills it again.
 
 - When the thumbnail cache's format changes, it moves to a new folder.
-- `clip-origins.json` saves reading every clip's tags on every scan. An entry is keyed by the clip's path, modified time and size, so a file that changes is read again. When its format changes, it moves to a new file name.
+- `clip-origins.json` saves reading every clip's tags on every scan. An entry is keyed by the clip's path, modified time and size, so a file that changes is read again. A scan drops the entries for clips that have left the folder it scanned, and keeps those of any other library folder. When its format changes, it moves to a new file name.

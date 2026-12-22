@@ -3,6 +3,7 @@ import type { Clip, Game, Library, Recording } from "@shared/types";
 import { ExportReadout } from "./components/ExportReadout";
 import { api } from "./lib/api";
 import { baseName } from "./lib/format";
+import { keepUnchanged } from "./lib/keepUnchanged";
 import { withTransition } from "./lib/nav";
 import { useExportJob } from "./lib/useExportJob";
 import { useRoute } from "./lib/useRoute";
@@ -16,14 +17,14 @@ export function App(): JSX.Element {
   const [clipsDir, setClipsDir] = useState(api.initialConfig.clipsDir);
   const [lib, setLib] = useState<Library | null>(null);
   const [scanned, setScanned] = useState(false);
-  const libJson = useRef("");
+  /** The library as the last scan left it, for the next scan to be compared with. */
+  const scannedLib = useRef<Library | null>(null);
 
   const rescan = useCallback(async (): Promise<Library | null> => {
-    const next = await api.scan();
-    // Re-rendering a few thousand cards for an identical scan would be wasted work.
-    const json = JSON.stringify(next);
-    if (json !== libJson.current) {
-      libJson.current = json;
+    // Re-rendering a few thousand cards for what a scan did not change would be wasted work.
+    const next = keepUnchanged(scannedLib.current, await api.scan());
+    if (next !== scannedLib.current) {
+      scannedLib.current = next;
       setLib(next);
     }
     setScanned(true);
@@ -51,7 +52,7 @@ export function App(): JSX.Element {
     void (async () => {
       const dir = await api.chooseClipsDir();
       if (!dir) return;
-      libJson.current = "";
+      scannedLib.current = null;
       withTransition("fade", () => {
         setScanned(false);
         setLib(null);
@@ -66,10 +67,10 @@ export function App(): JSX.Element {
   // Stable, so a page of memoised cards does not re-render when the app does.
   const openGame = useCallback((g: Game) => go({ name: "game", game: g.name }), [go]);
   const openRecording = useCallback(
-    (g: Game, recording: Recording) => go({ name: "editor", game: g.name, recording: recording.path }),
+    (game: string, recording: Recording) => go({ name: "editor", game, recording: recording.path }),
     [go],
   );
-  const openClip = useCallback((g: Game, clip: Clip) => go({ name: "clip", game: g.name, clip: clip.path }), [go]);
+  const openClip = useCallback((game: string, clip: Clip) => go({ name: "clip", game, clip: clip.path }), [go]);
 
   const game = route.name !== "games" ? lib?.games.find((g) => g.name === route.game) : undefined;
   const editing = route.name === "editor" ? route.recording : null;

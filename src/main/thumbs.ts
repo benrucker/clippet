@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { NO_THUMB, type MicState, type ThumbResult } from "@shared/types";
+import { fileKey, NO_THUMB, type MicState, type ThumbResult } from "@shared/types";
 import { thumbUrl } from "@shared/urls";
 import { FFMPEG, run } from "./ffmpeg";
 import { userFile } from "./jsonFile";
@@ -121,7 +121,8 @@ export function ensureThumb(clip: string): Promise<ThumbResult> {
   const p = (async (): Promise<ThumbResult> => {
     const idx = await loadIndex();
     const st = await fs.stat(clip);
-    const key = createHash("sha1").update(`${clip}|${st.mtimeMs}|${st.size}`).digest("hex").slice(0, KEY_LENGTH);
+    const state = fileKey({ path: clip, mtimeMs: st.mtimeMs, size: st.size });
+    const key = createHash("sha1").update(state).digest("hex").slice(0, KEY_LENGTH);
     const name = `${key}.jpg`;
     const out = path.join(thumbsDir(), name);
     const url = thumbUrl(name);

@@ -1,8 +1,8 @@
 import type { Dirent } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
-import type { Clip, Game, Library, VideoFile } from "@shared/types";
-import { keepOrigins, originKey, originOf } from "./origins";
+import { fileKey, type Clip, type Game, type Library, type VideoFile } from "@shared/types";
+import { keepOrigins, originOf } from "./origins";
 
 /** The containers clippet opens, and the type each is served to the player as. */
 export const VIDEO_MIME: Record<string, string> = {
@@ -90,6 +90,7 @@ export async function scanLibrary(root: string): Promise<Library> {
   const dirs = entries.filter((e) => e.isDirectory() && !e.name.startsWith("."));
   const games = (await Promise.all(dirs.map((d) => scanGame(root, d.name)))).filter((g): g is Game => g !== null);
   games.sort((a, b) => b.latestMs - a.latestMs);
-  keepOrigins(new Set(games.flatMap((g) => g.clips.map(originKey))));
+  const seen = new Set(games.flatMap((g) => g.clips.map(fileKey)));
+  keepOrigins(seen, (file) => isInside(root, file));
   return { root, games };
 }

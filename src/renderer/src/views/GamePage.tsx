@@ -26,9 +26,9 @@ interface Props {
   /** The recording a clip is being cut from right now, if it is one of this game's. */
   renderingRecording: string | null;
   onBack: () => void;
-  onOpen: (game: Game, recording: Recording) => void;
+  onOpen: (game: string, recording: Recording) => void;
   /** Plays a clip. */
-  onOpenClip: (game: Game, clip: Clip) => void;
+  onOpenClip: (game: string, clip: Clip) => void;
 }
 
 /** The lines under a card's picture: the file's name, when it was recorded and how big it is. */
@@ -160,16 +160,16 @@ export function GamePage({ game, lastOpened, renderingRecording, onBack, onOpen,
   const openRecording = useCallback(
     (recording: Recording): void => {
       setHero(recording.path);
-      onOpen(game, recording);
+      onOpen(game.name, recording);
     },
-    [game, onOpen],
+    [game.name, onOpen],
   );
   const openClip = useCallback(
     (clip: Clip): void => {
       setHero(clip.path);
-      onOpenClip(game, clip);
+      onOpenClip(game.name, clip);
     },
-    [game, onOpenClip],
+    [game.name, onOpenClip],
   );
 
   return (

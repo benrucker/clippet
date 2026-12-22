@@ -1,8 +1,9 @@
 import fs from "node:fs";
-import type { ClipOrigin, VideoFile } from "@shared/types";
+import { fileKey, type ClipOrigin, type VideoFile } from "@shared/types";
 import { jsonWriter, userFile } from "./jsonFile";
 import { pool } from "./pool";
 import { clipOrigin } from "./probe";
+import { isRecord } from "./versioned";
 
 // Where a clip came from is written in the clip's own tags, and nowhere else.
 // Reading them takes an ffprobe run per file, so the answers are cached here,
@@ -23,17 +24,15 @@ function load(): Record<string, ClipOrigin> {
   if (cache) return cache;
   try {
     const raw: unknown = JSON.parse(fs.readFileSync(userFile(FILE), "utf-8"));
-    cache = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, ClipOrigin>) : {};
+    cache = isRecord(raw) ? (raw as Record<string, ClipOrigin>) : {};
   } catch {
     cache = {};
   }
   return cache;
 }
 
-export const originKey = (f: VideoFile): string => `${f.path}|${f.mtimeMs}|${f.size}`;
-
 export function originOf(file: VideoFile): Promise<ClipOrigin> {
-  const key = originKey(file);
+  const key = fileKey(file);
   const known = load()[key];
   if (known) return Promise.resolve(known);
   let reading = inflight.get(key);
@@ -50,12 +49,16 @@ export function originOf(file: VideoFile): Promise<ClipOrigin> {
   return reading;
 }
 
-/** Drops every entry but the ones a whole scan has just used, so files that are gone do not pile up. */
-export function keepOrigins(keys: Set<string>): void {
+/**
+ * Drops the entries a whole scan has not just used, so files that are gone do
+ * not pile up. Only files that `scanned` covers are dropped: the entries of
+ * another library folder wait for the user to go back to it.
+ */
+export function keepOrigins(keys: Set<string>, scanned: (path: string) => boolean): void {
   const all = load();
   let dropped = false;
   for (const key of Object.keys(all)) {
-    if (keys.has(key)) continue;
+    if (keys.has(key) || !scanned(key.slice(0, key.indexOf("|")))) continue;
     delete all[key];
     dropped = true;
   }

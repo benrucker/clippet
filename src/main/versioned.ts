@@ -44,7 +44,8 @@ function sibling(file: string, label: string): string {
   return path.join(dir, `${name}.${label}${ext}`);
 }
 
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+export const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** The contents of `file` in the current format. An older file is upgraded and saved again on the way. */
 export function loadVersioned<T extends object>(file: string, format: Format<T>): T {

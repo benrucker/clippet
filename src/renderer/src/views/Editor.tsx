@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from "react";
 import type { Clip, ExportRequest, RecordingInfo } from "@shared/types";
-import { mediaUrl } from "@shared/urls";
-import { BackIcon, PauseIcon, PlayIcon, SpinnerIcon } from "../components/Icons";
+import { CantOpen } from "../components/CantOpen";
 import { MixerPanel, type MixerPanelHandle } from "../components/MixerPanel";
+import { PlayButton } from "../components/PlayButton";
+import { Screen } from "../components/Screen";
 import { Timeline, type TimelineHandle, type TimelineMark } from "../components/Timeline";
 import { api } from "../lib/api";
 import { clock } from "../lib/format";
 import { isWholeClip, restoreTrim } from "../lib/selection";
-import { posterFor } from "../lib/thumbs";
 import { ExportPanel } from "./editor/ExportPanel";
 import { useAudio } from "./editor/useAudio";
 import { useExport, type ExportFailure } from "./editor/useExport";
@@ -34,7 +34,6 @@ const NO_LEVELS = new Float32Array(2);
 export function Editor({ recordingPath, cuts, onBack, rendering, failure, onExport }: Props): JSX.Element {
   const [info, setInfo] = useState<RecordingInfo | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [decoded, setDecoded] = useState(false);
 
   const video = useRef<HTMLVideoElement>(null);
   const timeline = useRef<TimelineHandle>(null);
@@ -120,56 +119,25 @@ export function Editor({ recordingPath, cuts, onBack, rendering, failure, onExpo
 
   if (loadError) {
     return (
-      <main className="view editor-failed">
-        <div className="empty">
-          <h2>This recording can’t be opened</h2>
-          <p>{loadError}</p>
-          <button type="button" className="btn" onClick={onBack}>
-            <BackIcon /> Back to recordings
-          </button>
-        </div>
-      </main>
+      <CantOpen title="This recording can’t be opened" reason={loadError} back="Back to recordings" onBack={onBack} />
     );
   }
 
   return (
     <main className="view editor">
       <section className="stage">
-        <div className="screen" style={{ viewTransitionName: "hero-clip" }}>
-          <video
-            ref={video}
-            src={mediaUrl(recordingPath)}
-            // The thumbnail stands in only until the first real frame is ready.
-            poster={decoded ? undefined : posterFor(recordingPath)}
-            onLoadedData={() => setDecoded(true)}
-            // Silent, because the mixer plays the audio. Without a mixer the video plays its own.
-            muted={audio.fallback !== "video"}
-            playsInline
-            preload="auto"
-            disablePictureInPicture
-            onClick={toggle}
-            onError={() => setLoadError("The video could not be decoded for preview.")}
-            {...transport.videoEvents}
-          />
-        </div>
+        <Screen
+          path={recordingPath}
+          video={video}
+          // Silent, because the mixer plays the audio. Without a mixer the video plays its own.
+          muted={audio.fallback !== "video"}
+          onClick={toggle}
+          onError={() => setLoadError("The video could not be decoded for preview.")}
+          {...transport.videoEvents}
+        />
 
         <div className="transport">
-          <button
-            type="button"
-            className="play"
-            onClick={toggle}
-            disabled={!info}
-            title="Play / pause (K)"
-            aria-busy={transport.waiting}
-          >
-            {transport.waiting ? (
-              <SpinnerIcon width={20} height={20} />
-            ) : transport.playing ? (
-              <PauseIcon width={20} height={20} />
-            ) : (
-              <PlayIcon width={20} height={20} />
-            )}
-          </button>
+          <PlayButton playing={transport.playing} waiting={transport.waiting} disabled={!info} onToggle={toggle} />
           <div className="time">
             <span ref={timeText}>0:00.00</span>
             <small>/ {clock(duration)}</small>

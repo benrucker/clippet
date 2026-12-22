@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore, type RefObject } from "react";
-import { NO_THUMB, type ThumbResult, type VideoFile } from "@shared/types";
+import { fileKey, NO_THUMB, type ThumbResult, type VideoFile } from "@shared/types";
 import { api } from "./api";
 
 // Thumbnails are requested only once a card nears the viewport, then remembered
@@ -11,8 +11,6 @@ const listeners = new Map<string, Set<() => void>>();
 const inflight = new Map<string, Promise<ThumbResult>>();
 /** Latest known thumbnail per path, whatever its version: used as a video poster. */
 const byPath = new Map<string, string>();
-
-const keyOf = (f: VideoFile): string => `${f.path}|${f.mtimeMs}|${f.size}`;
 
 export const posterFor = (path: string): string | undefined => byPath.get(path);
 
@@ -69,7 +67,7 @@ function useThumbResult(
   file: VideoFile | undefined,
   target: RefObject<Element | null> | null,
 ): ThumbResult | undefined {
-  const key = file ? keyOf(file) : "";
+  const key = file ? fileKey(file) : "";
   // The effect below goes by the path and the key, not the object: a rescan
   // hands every card a new object for the same file.
   const path = file?.path;
