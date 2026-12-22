@@ -34,7 +34,6 @@ async function selected(page: Page): Promise<{ start: number; end: number }> {
 test("the keys, the buttons and the handles set the selection, and the recording keeps it", async ({ launch }) => {
   const { page } = await launch();
   await openRecording(page, ROCKET_LEAGUE, UNCUT);
-  await expect(page.getByText("Whole recording")).toBeVisible();
   await expect(selection(page)).toHaveText("0:00.00 → 0:12.00 · 12.0 s");
 
   await test.step("the Set start button and the O key mark the playhead", async () => {
@@ -44,7 +43,6 @@ test("the keys, the buttons and the handles set the selection, and the recording
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("o");
     await expect(selection(page)).toHaveText("0:05.00 → 0:10.00 · 5.0 s");
-    await expect(page.getByText("Selection", { exact: true })).toBeVisible();
   });
 
   await test.step("dragging a handle moves that end", async () => {

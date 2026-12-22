@@ -137,6 +137,9 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
       quits.push(quit);
 
       const page = await app.firstWindow();
+      // The size the app first opens at, whatever the screen. CI's is 1024 by 768, which narrows the window
+      // until the editor leaves things out.
+      await page.setViewportSize({ width: 1320, height: 860 });
       page.on("pageerror", (error) => pageErrors.push(error));
       return { page, pickFolder, shownInFolder: () => shown.jsonValue(), quit };
     });
