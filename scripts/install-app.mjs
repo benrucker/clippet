@@ -13,10 +13,11 @@ if (process.platform !== "win32") {
 const root = path.resolve(import.meta.dirname, "..");
 const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf-8"));
 const product = pkg.build.productName;
+// A one-click install for one user goes in a folder named after the package, not the product.
 const installed = path.join(
   process.env.LOCALAPPDATA ?? path.join(os.homedir(), "AppData", "Local"),
   "Programs",
-  product,
+  pkg.name,
   `${product}.exe`,
 );
 
