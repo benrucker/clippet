@@ -27,6 +27,7 @@ This builds, packages and silently installs over the existing copy. If the insta
 - `pnpm typecheck`: type-check main and renderer
 - `pnpm lint`: lint with oxlint. `pnpm lint:fix` applies the safe fixes
 - `pnpm fmt`: format with oxfmt. `pnpm fmt:check` only reports
+- `pnpm test`: run the tests in `test/`. They check the mp4 reader against ffprobe, and what a drag on the timeline decodes and shows
 - `pnpm validate:levels`: check that preview and export audio levels match within 0.1 dB per track, ignoring moments that clip
 - `pnpm icon`: regenerate `build/icon.png`
 
@@ -39,6 +40,8 @@ ffmpeg argument lists keep each flag on the same line as its value, so they carr
 An indexed read is typed as possibly missing (`noUncheckedIndexedAccess`). Guard it, or give it a default. Use `!` only where the bounds are certain: the per-sample audio loops, and reads the loop condition already bounds.
 
 Code that runs outside render (timers, the animation loop, pointer handlers) reads the latest props through a ref. Write that ref in a `useLayoutEffect`, never during render.
+
+What a drag on the timeline decodes and shows is decided in `dragWorkerState.ts` and `dragPictureState.ts`. Their functions change nothing: they take what is known and what happened, and return what is known now and what to do. `dragWorker.ts` and `dragPicture.ts` only carry that out. Put a new decision in the first pair, with a test.
 
 A change to the shape of `config.json` or `trims.json` needs a new version and an upgrade step. Never edit a step that has shipped: installed copies have already run it. `docs/saved-data.md` has the rules.
 

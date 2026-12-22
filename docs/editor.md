@@ -52,6 +52,7 @@ If the audio engine cannot start, the video plays its own audio, which is the re
 - The video is playable.
 - A timeline sits below the video.
 - The user can drag the playhead.
+- Dragging the playhead shows the video there. So does dragging a handle while the video is paused. In a fast drag the picture may trail the playhead slightly, and it lands on the exact frame when the drag slows or ends.
 
 ## Trimming
 

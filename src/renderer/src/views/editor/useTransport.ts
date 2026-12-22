@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject, type SyntheticEvent } from "react";
 import type { Trim } from "@shared/types";
+import type { DragPicture } from "../../lib/dragPicture";
 import type { Mixer } from "../../lib/mixer";
 
 interface Options {
   video: RefObject<HTMLVideoElement | null>;
   mixer: RefObject<Mixer | null>;
+  /** Shows the picture during a drag, so that the video does not have to seek until it ends. */
+  dragPicture?: RefObject<DragPicture | null>;
   /** The selection and the clip's length, read as playback runs. */
   selection: RefObject<Trim & { duration: number }>;
   /** The playhead moved. Called from the animation loop, so it must not go through React state. */
@@ -22,11 +25,14 @@ export interface Transport {
   /** Where the playhead is, in seconds. */
   time: RefObject<number>;
   seekTo: (time: number) => void;
+  /** Move the playhead as part of a drag. The picture follows as well as it can. */
+  dragTo: (time: number) => void;
   pause: () => void;
   toggle: () => void;
-  /** Hold playback while the playhead is dragged, and pick it up again afterwards. */
-  scrubStart: () => void;
-  scrubEnd: () => void;
+  /** Hold playback until `dragEnd`. For a drag of the playhead, which playback would pull away from the pointer. */
+  holdForScrub: () => void;
+  /** The drag is over. Brings the video to the playhead, and picks playback up again if it was held. */
+  dragEnd: () => void;
   /** Spread onto the <video>: keeps the transport and the mixer in step with the element. */
   videoEvents: {
     onPlay: () => void;
@@ -50,32 +56,44 @@ export interface Transport {
  * have to keep their identity between renders, because the one animation loop
  * is built around them.
  */
-export function useTransport({ video, mixer, selection, onTime, onFrame }: Options): Transport {
+export function useTransport({ video, mixer, dragPicture, selection, onTime, onFrame }: Options): Transport {
   const [playing, setPlaying] = useState(false);
   const [waiting, setWaiting] = useState(false);
   const time = useRef(0);
   const pendingSeek = useRef<number | null>(null);
+  /** The playhead has been dragged away from the video, which has yet to seek to it. */
+  const videoNeedsSeek = useRef(false);
   /** Where the picture is being held for audio that has been asked for. */
   const awaited = useRef<number | null>(null);
   const resumeAfterScrub = useRef(false);
 
-  const seekTo = useCallback(
-    (target: number) => {
+  const moveTo = useCallback(
+    (target: number, dragging: boolean) => {
       const v = video.current;
       const d = selection.current.duration;
       if (!v || !(d > 0)) return;
       const t = Math.min(d, Math.max(0, target));
       time.current = t;
+      const picture = dragPicture?.current;
+      const pictureShowsIt = dragging && picture?.showAt(t) === true;
+      if (!dragging) picture?.endDrag();
+      videoNeedsSeek.current = pictureShowsIt;
       // Never queue seeks: while one is in flight only the newest target is kept.
-      if (v.seeking) pendingSeek.current = t;
+      if (pictureShowsIt) pendingSeek.current = null;
+      else if (v.seeking) pendingSeek.current = t;
       else v.currentTime = t;
       const m = mixer.current;
       if (m?.playing) m.seek(t);
       else m?.cue(t, !v.paused);
       onTime(t);
     },
-    [video, mixer, selection, onTime],
+    [video, mixer, dragPicture, selection, onTime],
   );
+  const seekTo = useCallback((target: number) => moveTo(target, false), [moveTo]);
+  const dragTo = useCallback((target: number) => moveTo(target, true), [moveTo]);
+  const seekVideoToPlayhead = useCallback(() => {
+    if (videoNeedsSeek.current) seekTo(time.current);
+  }, [seekTo]);
 
   const pause = useCallback(() => {
     const v = video.current;
@@ -95,22 +113,25 @@ export function useTransport({ video, mixer, selection, onTime, onFrame }: Optio
     if (!v || !(duration > 0)) return;
     // Sitting on the out point (or the very end) means "play the selection again".
     if (Math.abs(time.current - end) < 0.05 || time.current >= duration - 0.05) seekTo(start);
+    else seekVideoToPlayhead();
     void v.play().catch(() => undefined);
-  }, [video, selection, seekTo]);
+  }, [video, selection, seekTo, seekVideoToPlayhead]);
 
   const toggle = useCallback(() => {
     if (video.current?.paused === false) pause();
     else play();
   }, [video, pause, play]);
 
-  const scrubStart = useCallback(() => {
+  const holdForScrub = useCallback(() => {
     resumeAfterScrub.current = video.current?.paused === false;
     pause();
   }, [video, pause]);
 
-  const scrubEnd = useCallback(() => {
+  const dragEnd = useCallback(() => {
+    seekVideoToPlayhead();
     if (resumeAfterScrub.current) play();
-  }, [play]);
+    resumeAfterScrub.current = false;
+  }, [seekVideoToPlayhead, play]);
 
   const videoEvents = useMemo(() => {
     const stopped = (): void => {
@@ -126,12 +147,15 @@ export function useTransport({ video, mixer, selection, onTime, onFrame }: Optio
       onPlaying: (e: VideoEvent) => mixer.current?.play(e.currentTarget.currentTime),
       onSeeked: (e: VideoEvent) => {
         const t = pendingSeek.current;
-        if (t === null) return;
-        pendingSeek.current = null;
-        e.currentTarget.currentTime = t;
+        if (t !== null) {
+          pendingSeek.current = null;
+          e.currentTarget.currentTime = t;
+        } else {
+          dragPicture?.current?.videoSeeked();
+        }
       },
     };
-  }, [mixer]);
+  }, [mixer, dragPicture]);
 
   // One loop drives the playhead and A/V sync, then hands the frame on.
   useEffect(() => {
@@ -196,5 +220,5 @@ export function useTransport({ video, mixer, selection, onTime, onFrame }: Optio
     return () => cancelAnimationFrame(raf);
   }, [video, mixer, selection, pause, seekTo, onTime, onFrame]);
 
-  return { playing, waiting, time, seekTo, pause, toggle, scrubStart, scrubEnd, videoEvents };
+  return { playing, waiting, time, seekTo, dragTo, holdForScrub, dragEnd, pause, toggle, videoEvents };
 }

@@ -10,6 +10,7 @@ import { clock } from "../lib/format";
 import { isWholeClip, restoreTrim } from "../lib/selection";
 import { ExportPanel } from "./editor/ExportPanel";
 import { useAudio } from "./editor/useAudio";
+import { useDragPicture } from "./editor/useDragPicture";
 import { useExport, type ExportFailure } from "./editor/useExport";
 import { useSelection } from "./editor/useSelection";
 import { useShortcuts } from "./editor/useShortcuts";
@@ -56,6 +57,7 @@ export function Editor({ recordingPath, cuts, onBack, rendering, failure, onExpo
   const selection = useSelection(recordingPath, info);
   const audio = useAudio(info, video);
   const { mixer } = audio;
+  const { dragPicture, dragCanvas } = useDragPicture(info, video);
 
   const showTime = useCallback((t: number) => {
     timeline.current?.setPlayhead(t);
@@ -77,8 +79,15 @@ export function Editor({ recordingPath, cuts, onBack, rendering, failure, onExpo
     [mixer],
   );
 
-  const transport = useTransport({ video, mixer, selection: selection.latest, onTime: showTime, onFrame });
-  const { seekTo, pause, toggle, time } = transport;
+  const transport = useTransport({
+    video,
+    mixer,
+    dragPicture,
+    selection: selection.latest,
+    onTime: showTime,
+    onFrame,
+  });
+  const { seekTo, dragTo, pause, toggle, time } = transport;
 
   // Open a trimmed recording on the first frame of its selection, not of the file.
   useEffect(() => {
@@ -129,6 +138,7 @@ export function Editor({ recordingPath, cuts, onBack, rendering, failure, onExpo
         <Screen
           path={recordingPath}
           video={video}
+          dragCanvas={dragCanvas}
           // Silent, because the mixer plays the audio. Without a mixer the video plays its own.
           muted={audio.fallback !== "video"}
           onClick={toggle}
@@ -178,14 +188,14 @@ export function Editor({ recordingPath, cuts, onBack, rendering, failure, onExpo
           settings={audio.settings}
           mixer={mixer}
           disabled={!info}
-          onScrubStart={transport.scrubStart}
-          onScrub={seekTo}
-          onScrubEnd={transport.scrubEnd}
+          onScrubStart={transport.holdForScrub}
+          onScrub={dragTo}
           onTrim={(trim, moved) => {
             selection.change(trim);
             // Show the frame under the handle while it is dragged.
-            if (video.current?.paused !== false) seekTo(moved === "in" ? trim.start : trim.end);
+            if (video.current?.paused !== false) dragTo(moved === "in" ? trim.start : trim.end);
           }}
+          onDragEnd={transport.dragEnd}
         />
 
         <p className="keys" aria-hidden>

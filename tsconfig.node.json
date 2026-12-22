@@ -8,5 +8,15 @@
     "outDir": "out/types-node",
     "tsBuildInfoFile": "out/types-node/.tsbuildinfo"
   },
-  "include": ["src/main/**/*", "src/preload/**/*", "src/shared/**/*", "electron.vite.config.ts", "scripts/**/*.ts"]
+  "include": [
+    "src/main/**/*",
+    "src/preload/**/*",
+    "src/shared/**/*",
+    "electron.vite.config.ts",
+    "scripts/**/*.ts",
+    "test/**/*.ts",
+    // What the tests check. It has no need of a page, so it runs under Node too.
+    "src/renderer/src/lib/mp4.ts",
+    "src/renderer/src/lib/drag*State.ts"
+  ]
 }

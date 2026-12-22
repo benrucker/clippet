@@ -25,13 +25,18 @@
   border: 1.5px solid var(--ink);
   box-shadow: 5px 5px 0 var(--ink);
 }
-.screen video {
+.screen video,
+.screen canvas {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: contain;
-  display: block;
+}
+/* Shown over the video during a drag on the timeline. Clicks go to the video.
+   It must not be given a `display`, which would override its `hidden` attribute. */
+.screen canvas {
+  pointer-events: none;
 }
 
 /* ---- transport --------------------------------------------------------- */

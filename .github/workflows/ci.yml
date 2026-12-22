@@ -8,7 +8,7 @@ on:
 
 jobs:
   check:
-    name: Format, lint, typecheck, audio levels
+    name: Format, lint, typecheck, tests, audio levels
     # Windows, because the app ships ffmpeg's Windows build and the level check should run on that one.
     runs-on: windows-latest
     steps:
@@ -36,6 +36,9 @@ jobs:
 
       - name: Typecheck
         run: pnpm typecheck
+
+      - name: Tests
+        run: pnpm test
 
       - name: Audio levels
         run: pnpm validate:levels

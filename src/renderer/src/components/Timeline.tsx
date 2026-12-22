@@ -42,8 +42,9 @@ interface Props {
   disabled: boolean;
   onScrubStart: () => void;
   onScrub: (t: number) => void;
-  onScrubEnd: () => void;
   onTrim: (trim: Trim, moved: "in" | "out") => void;
+  /** The playhead or the handle was let go. */
+  onDragEnd: () => void;
 }
 
 /** Ruler spacings, in seconds. Whole seconds only, as that is all a label shows. */
@@ -242,11 +243,10 @@ export const Timeline = forwardRef<TimelineHandle, Props>(function Timeline(prop
   };
 
   const onPointerUp = (e: ReactPointerEvent<HTMLDivElement>): void => {
-    const d = drag.current;
-    if (!d) return;
+    if (!drag.current) return;
     drag.current = null;
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
-    if (d.kind === "scrub") latest.current.onScrubEnd();
+    latest.current.onDragEnd();
   };
 
   const ticks: number[] = [];

@@ -45,6 +45,15 @@
   },
   "overrides": [
     {
+      "files": ["test/**/*.ts"],
+      "rules": {
+        "typescript/no-floating-promises": [
+          "error",
+          { "allowForKnownSafeCalls": [{ "from": "package", "name": ["test"], "package": "node:test" }] }
+        ]
+      }
+    },
+    {
       "files": ["**/*.mjs", "**/*.js"],
       "rules": {
         "typescript/no-unsafe-argument": "off",

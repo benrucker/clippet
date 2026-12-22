@@ -6,6 +6,8 @@ The app overall should feel close to native. Scrolling should be buttery smooth,
 
 Hangs, crashes, and hitches are not acceptable.
 
+The timeline never lags while the playhead or a handle is dragged. The video keeps up as well as it can, but never at the timeline's expense.
+
 ## Measuring
 
 Measure with the displays awake. While the monitors sleep, Chromium has no vertical blank to wait on. It paints on a 7 ms timer and still reports the display's real refresh rate, and video playback then drops about 9 frames a second on every build, whatever the code does.

@@ -6,10 +6,12 @@ interface Props extends Omit<VideoHTMLAttributes<HTMLVideoElement>, "src" | "pos
   /** The video file to show. */
   path: string;
   video: RefObject<HTMLVideoElement | null>;
+  /** A canvas over the video, for the picture during a drag on the timeline. */
+  dragCanvas?: RefObject<HTMLCanvasElement | null>;
 }
 
 /** A video's picture, in the frame that the card it was opened from grows into. */
-export function Screen({ path, video, ...rest }: Props): JSX.Element {
+export function Screen({ path, video, dragCanvas, ...rest }: Props): JSX.Element {
   const [decoded, setDecoded] = useState(false);
   return (
     <div className="screen" style={{ viewTransitionName: "hero-clip" }}>
@@ -24,6 +26,7 @@ export function Screen({ path, video, ...rest }: Props): JSX.Element {
         disablePictureInPicture
         {...rest}
       />
+      {dragCanvas && <canvas ref={dragCanvas} hidden />}
     </div>
   );
 }

@@ -46,7 +46,7 @@ export function Player({ clipPath, clip, autoPlay, onBack, onOpenRecording }: Pr
   }, []);
 
   const transport = useTransport({ video, mixer, selection: whole, onTime: showTime, onFrame: nothingPerFrame });
-  const { seekTo, toggle, time } = transport;
+  const { seekTo, dragTo, toggle, time } = transport;
   const skip = useCallback((seconds: number) => seekTo(time.current + seconds), [seekTo, time]);
   useShortcuts({ skip, toggle });
 
@@ -60,17 +60,17 @@ export function Player({ clipPath, clip, autoPlay, onBack, onOpenRecording }: Pr
     e.currentTarget.setPointerCapture(e.pointerId);
     e.preventDefault();
     scrubbing.current = true;
-    transport.scrubStart();
-    seekTo(timeAt(e.clientX));
+    transport.holdForScrub();
+    dragTo(timeAt(e.clientX));
   };
   const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>): void => {
-    if (scrubbing.current) seekTo(timeAt(e.clientX));
+    if (scrubbing.current) dragTo(timeAt(e.clientX));
   };
   const onPointerUp = (e: ReactPointerEvent<HTMLDivElement>): void => {
     if (!scrubbing.current) return;
     scrubbing.current = false;
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
-    transport.scrubEnd();
+    transport.dragEnd();
   };
 
   if (failed) {
