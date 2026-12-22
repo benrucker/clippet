@@ -27,7 +27,7 @@ This builds, packages and silently installs over the existing copy. If the insta
 - `pnpm typecheck`: type-check main and renderer
 - `pnpm lint`: lint with oxlint. `pnpm lint:fix` applies the safe fixes
 - `pnpm fmt`: format with oxfmt. `pnpm fmt:check` only reports
-- `pnpm test`: run the unit tests in `test/`. They check the mp4 reader against ffprobe, what a drag on the timeline decodes and shows, and how `pnpm perf` judges a run
+- `pnpm test`: run the unit tests in `test/`. They check the mp4 reader against ffprobe, what a drag on the timeline decodes and shows, which page a click or a thumb button turns to, what a rescan keeps, what is remembered of the mix, the rules of an export's name and encoders, and how `pnpm perf` judges a run
 - `pnpm test:ui`: build the app and run the UI tests in `test/ui/`. They click through the built app and check what its pages and the disk then hold
 - `pnpm perf`: measure playback and timeline drags on the full-resolution test clip, and compare them with earlier runs on this machine. It shows the app's window for under a minute. Run it after a change to playback, the timeline or the editor. `docs/performance.md` has what it measures
 - `pnpm validate:levels`: check that preview and export audio levels match within 0.1 dB per track, ignoring moments that clip
@@ -59,7 +59,12 @@ An indexed read is typed as possibly missing (`noUncheckedIndexedAccess`). Guard
 
 Code that runs outside render (timers, the animation loop, pointer handlers) reads the latest props through a ref. Write that ref in a `useLayoutEffect`, never during render.
 
-What a drag on the timeline decodes and shows is decided in `dragWorkerState.ts` and `dragPictureState.ts`. Their functions change nothing: they take what is known and what happened, and return what is known now and what to do. `dragWorker.ts` and `dragPicture.ts` only carry that out. Put a new decision in the first pair, with a test.
+A decision that depends on what happened before is made in a `*State.ts` file. Its functions change nothing: they take what is known and what happened, and return what is known now and what to do. The file beside it keeps the one value that changes and only carries the decisions out. Put a new decision in the `*State.ts` file, with a test.
+
+- `dragWorkerState.ts` and `dragPictureState.ts` decide what a drag on the timeline decodes and shows. `dragWorker.ts` and `dragPicture.ts` carry it out.
+- `routeState.ts` decides which page the app is on and what Back and Forward step to. `useRoute.ts` carries it out.
+
+A source file that a unit test loads runs under Node as it is. It may import from `@shared/`, which `test/shared.ts` resolves, and types from anywhere. Any other import needs the file's `.ts` extension, which the renderer's own files do not use, so keep such a file free of them.
 
 A change to the shape of `config.json` or `trims.json` needs a new version and an upgrade step. Never edit a step that has shipped: installed copies have already run it. `docs/saved-data.md` has the rules.
 

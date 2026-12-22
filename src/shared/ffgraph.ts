@@ -62,6 +62,14 @@ export function mixGraph(tracks: GraphTrack[]): { graph: string; out: string } {
   return { graph: parts.join(";"), out: "[mix]" };
 }
 
+/** The encoders worth trying for one clip, best first. `available` is what works on this machine, best first. */
+export function encoderLadder(available: EncoderId[], pixFmt: string): EncoderId[] {
+  // Decoding on the GPU too keeps frames in VRAM end to end; it only works
+  // for plain 8-bit 4:2:0, so anything else decodes on the CPU instead.
+  const gpuDecode = available.includes("nvenc") && /^(yuv420p|yuvj420p|nv12)$/.test(pixFmt);
+  return gpuDecode ? ["nvenc-cuda", ...available] : available;
+}
+
 export function videoArgs(enc: EncoderId): string[] {
   switch (enc) {
     case "nvenc-cuda":

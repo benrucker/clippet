@@ -18,6 +18,8 @@
     "test/**/*.ts",
     // What the tests check. It has no need of a page, so it runs under Node too.
     "src/renderer/src/lib/mp4.ts",
-    "src/renderer/src/lib/drag*State.ts"
+    "src/renderer/src/lib/*State.ts",
+    "src/renderer/src/lib/keepUnchanged.ts",
+    "src/renderer/src/lib/trackPrefs.ts"
   ]
 }

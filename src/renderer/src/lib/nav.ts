@@ -1,8 +1,9 @@
 import { useLayoutEffect, useRef, type RefObject } from "react";
 import { flushSync } from "react-dom";
+import type { NavKind } from "./routeState";
 import { tearKeyframes } from "./torn";
 
-export type NavKind = "forward" | "back" | "fade";
+export type { NavKind };
 
 export function installTransitions(): void {
   const style = document.createElement("style");

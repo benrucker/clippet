@@ -14,7 +14,7 @@
     "typecheck": "pnpm typecheck:node && pnpm typecheck:web",
     "perf": "electron-vite build && node --no-warnings scripts/perf.ts",
     "validate:levels": "node --no-warnings scripts/validate-levels.ts",
-    "test": "node --no-warnings --test \"test/**/*.test.ts\"",
+    "test": "node --no-warnings --import ./test/shared.ts --test \"test/**/*.test.ts\"",
     "test:ui": "electron-vite build && playwright test",
     "lint": "oxlint --type-aware",
     "lint:fix": "oxlint --type-aware --fix",

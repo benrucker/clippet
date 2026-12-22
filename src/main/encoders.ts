@@ -43,11 +43,3 @@ export async function bestEncoder(): Promise<EncoderInfo> {
   const id = (await detectEncoders())[0] ?? "x264";
   return { label: ENCODER_LABELS[id], gpu: id !== "x264" };
 }
-
-/** The encoders worth trying for one clip, best first. */
-export function encoderLadder(available: EncoderId[], pixFmt: string): EncoderId[] {
-  // Decoding on the GPU too keeps frames in VRAM end to end; it only works
-  // for plain 8-bit 4:2:0, so anything else decodes on the CPU instead.
-  const gpuDecode = available.includes("nvenc") && /^(yuv420p|yuvj420p|nv12)$/.test(pixFmt);
-  return gpuDecode ? ["nvenc-cuda", ...available] : available;
-}

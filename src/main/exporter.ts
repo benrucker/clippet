@@ -2,11 +2,11 @@ import { spawn, type ChildProcess } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { errorMessage } from "@shared/errors";
-import { exportArgs, type EncoderId, type ExportArgs } from "@shared/ffgraph";
-import { INVALID_NAME_CHARS, MAX_NAME_LENGTH } from "@shared/fileName";
+import { encoderLadder, exportArgs, type EncoderId, type ExportArgs } from "@shared/ffgraph";
+import { sanitizeName } from "@shared/fileName";
 import { dbToGain } from "@shared/mix";
 import { DEFAULT_TRACK, type ExportProgress, type ExportRequest, type ExportResult } from "@shared/types";
-import { detectEncoders, ENCODER_LABELS, encoderLadder } from "./encoders";
+import { detectEncoders, ENCODER_LABELS } from "./encoders";
 import { FFMPEG } from "./ffmpeg";
 import { CLIPS_DIR } from "./library";
 import { probe } from "./probe";
@@ -105,15 +105,6 @@ async function uniquePath(dir: string, base: string, ext: string): Promise<strin
       return candidate;
     }
   }
-}
-
-function sanitizeName(name: string): string {
-  const cleaned = name
-    .replace(new RegExp(INVALID_NAME_CHARS, "g"), "")
-    .replace(/[. ]+$/, "")
-    .trim()
-    .slice(0, MAX_NAME_LENGTH);
-  return /^(con|prn|aux|nul|com\d|lpt\d)$/i.test(cleaned) ? "" : cleaned;
 }
 
 /**
