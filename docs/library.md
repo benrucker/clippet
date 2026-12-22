@@ -1,13 +1,13 @@
 # Library
 
-clippet deals in two kinds of video.
+Clippet deals in two kinds of video.
 
-- A recording is a capture as ShadowPlay saved it. clippet reads recordings and never changes them.
-- A clip is a part of a recording that clippet [exported](export.md).
+- A recording is a capture as ShadowPlay saved it. Clippet reads recordings and never changes them.
+- A clip is a part of a recording that Clippet [exported](export.md).
 
 ## Setup
 
-The user configures a clips directory. clippet expects ShadowPlay's layout: one root folder, divided into a subfolder for each game.
+The user configures a clips directory. Clippet expects ShadowPlay's layout: one root folder, divided into a subfolder for each game.
 
 - The video files directly inside a game's folder are its recordings.
 - The video files in the `clips` folder inside a game's folder are its clips.

@@ -138,7 +138,7 @@ Ideas that nobody has designed yet. One that gets picked up moves into a section
 - Controls to delete a recording and to delete a clip. "Delete a recording from the editor" above covers one of the places.
 - A way to see a video's metadata, such as its frame rate and resolution.
 - A quick way to step between recordings or clips, such as Previous and Next buttons.
-- Link the clips that were trimmed and exported by hand, before clippet, to the recordings they came from, as well as that can be done.
+- Link the clips that were trimmed and exported by hand, before Clippet, to the recordings they came from, as well as that can be done.
   - This is a one-off for one library, so it stays out of the repo, unless it becomes a wizard in the setup page or the settings menu.
   - Finding a clip's recording probably means comparing frames.
   - The other way is to make linking by hand quick: the app proposes a match and the user answers yes or no.

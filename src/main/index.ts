@@ -5,6 +5,7 @@ import { IPC } from "@shared/ipc";
 import { INK, PAPER } from "@shared/palette";
 import type { ExportRequest, Library, ProbeResult, RendererConfig } from "@shared/types";
 import { flushConfig, getConfig, isClipPath, loadConfig, updateConfig } from "./config";
+import { dataFolder } from "./dataFolder";
 import { bestEncoder, detectEncoders } from "./encoders";
 import { cancelExport, exportClip } from "./exporter";
 import { isInside, scanLibrary } from "./library";
@@ -14,6 +15,10 @@ import { installProtocol, registerScheme } from "./protocol";
 import { ensureThumb, flushThumbs, pruneThumbs } from "./thumbs";
 import { flushTrims, getRemembered, pruneTrims, setMix, setTrim } from "./trims";
 import { isRecord } from "./versioned";
+
+// Name the data folder before anything reads a path, since reading one can create it under the default name,
+// and before the single-instance lock, which is kept by folder. Chromium's own files go in the same folder.
+app.setPath("userData", dataFolder(app.getPath("appData"), app.commandLine.getSwitchValue("user-data-dir")));
 
 registerScheme();
 // The mixer's AudioContext should run without waiting for a click.
@@ -65,7 +70,7 @@ function createWindow(): void {
     minHeight: 640,
     show: false,
     backgroundColor: PAPER,
-    title: "clippet",
+    title: "Clippet",
     titleBarStyle: "hidden",
     titleBarOverlay: { color: PAPER, symbolColor: INK, height: 40 },
     webPreferences: {

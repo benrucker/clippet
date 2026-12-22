@@ -1,18 +1,18 @@
 # Code signing
 
-clippet's installer is not signed. These are notes from 21 December 2026, for when that changes. Check the sources before relying on a price or a rule.
+Clippet's installer is not signed. These are notes from 21 December 2026, for when that changes. Check the sources before relying on a price or a rule.
 
 ## The decision
 
 - Ship unsigned. Windows SmartScreen warns on the first run, and the way past it is "More info", then "Run anyway".
-- Once clippet has users beyond friends, apply to SignPath Foundation. It is free.
+- Once Clippet has users beyond friends, apply to SignPath Foundation. It is free.
 - If signing is needed before then, use Azure Artifact Signing.
 
 Before either, find out whether it removes the warning for an installer with few downloads. Microsoft says SmartScreen trust builds through download volume for every kind of certificate.
 
 ## SignPath Foundation
 
-Free for open source, but not open to clippet yet.
+Free for open source, but not open to Clippet yet.
 
 - It needs an existing release and "a certain verifiable reputation". Small new projects report being declined for lacking one.
 - Maintainers report one to two months from application to decision.

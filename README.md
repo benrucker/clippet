@@ -1,8 +1,8 @@
-# clippet
+# Clippet
 
 Mix and trim clips.
 
-clippet is a Windows app for ShadowPlay captures. Open a recording, pick the part worth keeping, balance the game audio against your microphone, and export it as a clip.
+Clippet is a Windows app for ShadowPlay captures. Open a recording, pick the part worth keeping, balance the game audio against your microphone, and export it as a clip.
 
 ## What it expects
 
@@ -21,7 +21,7 @@ clippet is a Windows app for ShadowPlay captures. Open a recording, pick the par
 - Plays a clip back, and opens the recording it was cut from.
 - Renders in the background, with progress in the title bar, so you can open the next recording meanwhile.
 
-A clip is saved in a `clips` folder inside its game's folder. clippet never changes, moves or deletes a recording.
+A clip is saved in a `clips` folder inside its game's folder. Clippet never changes, moves or deletes a recording.
 
 ## Keyboard
 
@@ -58,9 +58,9 @@ The exact rules live in `docs/`, one file per area.
 
 Copyright (C) 2026 Ben Rucker
 
-clippet is free software. You may share it and change it under the GNU General Public License, version 3 or any later version. It comes with no warranty. The full text is in [LICENSE](LICENSE).
+Clippet is free software. You may share it and change it under the GNU General Public License, version 3 or any later version. It comes with no warranty. The full text is in [LICENSE](LICENSE).
 
-The installer also holds two programs that clippet runs. Both are builds of FFmpeg, under version 3 of the same licence.
+The installer also holds two programs that Clippet runs. Both are builds of FFmpeg, under version 3 of the same licence.
 
 - ffmpeg 6.1.1, built by gyan.dev from [FFmpeg at commit e38092ef93](https://github.com/FFmpeg/FFmpeg/commit/e38092ef93)
 - ffprobe 4.0.2, built by Zeranoe from [FFmpeg 4.0.2](https://github.com/FFmpeg/FFmpeg/tree/n4.0.2)

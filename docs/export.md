@@ -17,7 +17,7 @@ An export cuts a clip from a recording.
 
 ## How a clip records its source
 
-A clip's own file says where it came from. clippet keeps no other record, so renaming, moving or deleting a clip in Explorer leaves nothing stale.
+A clip's own file says where it came from. Clippet keeps no other record, so renaming, moving or deleting a clip in Explorer leaves nothing stale.
 
 Every export writes three tags into the clip.
 
@@ -32,7 +32,7 @@ Every export writes three tags into the clip.
 - mp4 keeps a tag only when it has a slot for the tag's name. The export passes `-movflags use_metadata_tags`, which writes the tags in the layout that takes any name. In that layout Windows Explorer does not show the Year it shows for a recording.
 - A ShadowPlay recording carries three tags that describe its own container: `major_brand`, `minor_version` and `compatible_brands`. The export blanks them, because copied across they would describe the clip wrongly.
 
-clippet only promises this for clips it exported itself. A clip that another program has rewritten may have lost its tags.
+Clippet only promises this for clips it exported itself. A clip that another program has rewritten may have lost its tags.
 
 ## While it renders
 

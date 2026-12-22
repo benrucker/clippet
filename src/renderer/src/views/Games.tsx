@@ -104,7 +104,7 @@ export function Games({ lib, root, heroGame, onOpen, onChooseFolder }: Props): J
           <div className="empty">
             <h2>Nothing here yet</h2>
             <p>
-              No game folders with recordings were found in <b>{root}</b>. clippet looks for video files one folder
+              No game folders with recordings were found in <b>{root}</b>. Clippet looks for video files one folder
               deep.
             </p>
             <button type="button" className="btn" onClick={onChooseFolder}>

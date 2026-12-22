@@ -4,7 +4,7 @@ import path from "node:path";
 import { fileKey, type Clip, type ClipOrigin, type Game, type Library, type VideoFile } from "@shared/types";
 import { keepOrigins, originOf } from "./origins";
 
-/** The containers clippet opens, and the type each is served to the player as. */
+/** The containers Clippet opens, and the type each is served to the player as. */
 export const VIDEO_MIME: Record<string, string> = {
   ".mp4": "video/mp4",
   ".m4v": "video/mp4",

@@ -130,7 +130,7 @@ export function exportArgs(o: ExportArgs): string[] {
     "-metadata", `${CLIP_TAGS.start}=${o.start.toFixed(3)}`,
     "-metadata", `${CLIP_TAGS.end}=${(o.start + o.duration).toFixed(3)}`,
     // mp4 keeps a tag only if it has a slot for the name. `use_metadata_tags` writes
-    // the tags in the layout that takes any name, which is what keeps clippet's own.
+    // the tags in the layout that takes any name, which is what keeps Clippet's own.
     "-movflags", "+faststart+use_metadata_tags",
     "-progress", "pipe:1", "-stats_period", "0.25", "-nostats",
     "-f", "mp4", o.output,

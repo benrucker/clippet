@@ -1,6 +1,6 @@
 # Saved data
 
-clippet keeps its own files in the app's data folder, `%APPDATA%\clippet`.
+Clippet keeps its own files in the app's data folder, `%APPDATA%\clippet`. The folder's name is lowercase whatever the app is called, so it is the same folder on a system that tells `Clippet` from `clippet`. Starting the app with `--user-data-dir=<folder>` uses that folder instead.
 
 | File                | Holds                                                                                    |
 | ------------------- | ---------------------------------------------------------------------------------------- |

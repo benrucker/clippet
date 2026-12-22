@@ -17,7 +17,7 @@ export interface VideoFile {
  */
 export const fileKey = (f: Pick<VideoFile, "path" | "mtimeMs" | "size">): string => `${f.path}|${f.mtimeMs}|${f.size}`;
 
-/** A capture as ShadowPlay saved it. It sits directly in its game's folder, and clippet never changes it. */
+/** A capture as ShadowPlay saved it. It sits directly in its game's folder, and Clippet never changes it. */
 export type Recording = VideoFile;
 
 /** Where a clip came from, as the tags in its own file say. */
