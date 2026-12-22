@@ -52,8 +52,8 @@ export function jsonWriter(name: string, serialize: () => string, { every }: Wri
 export interface JsonCache<V> {
   get: (key: string) => V | undefined;
   set: (key: string, value: V) => void;
-  /** Drops every entry whose key `keep` turns down. */
-  keepOnly: (keep: (key: string) => boolean) => void;
+  /** Drops every entry `keep` turns down, and returns the keys of those it dropped. */
+  keepOnly: (keep: (key: string, value: V) => boolean) => string[];
   /** Write what has changed now. For when the app quits. */
   flush: () => void;
 }
@@ -87,9 +87,10 @@ export function jsonCache<V>(name: string, options?: WriterOptions): JsonCache<V
     },
     keepOnly(keep) {
       const all = load();
-      const dropped = [...all.keys()].filter((key) => !keep(key));
+      const dropped = [...all].filter(([key, value]) => !keep(key, value)).map(([key]) => key);
       for (const key of dropped) all.delete(key);
       if (dropped.length > 0) writer.schedule();
+      return dropped;
     },
     flush: writer.flush,
   };

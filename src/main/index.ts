@@ -7,11 +7,11 @@ import type { ExportRequest, Library, ProbeResult, RendererConfig } from "@share
 import { flushConfig, getConfig, isClipPath, loadConfig, updateConfig } from "./config";
 import { bestEncoder, detectEncoders } from "./encoders";
 import { cancelExport, exportClip } from "./exporter";
-import { scanLibrary } from "./library";
+import { isInside, scanLibrary } from "./library";
 import { flushOrigins } from "./origins";
 import { probeOnce } from "./probe";
 import { installProtocol, registerScheme } from "./protocol";
-import { ensureThumb, flushThumbs } from "./thumbs";
+import { ensureThumb, flushThumbs, pruneThumbs } from "./thumbs";
 import { flushTrims, getTrim, pruneTrims, setTrim } from "./trims";
 
 registerScheme();
@@ -28,6 +28,10 @@ function scan(): Promise<Library | null> {
   return scanLibrary(root).then(
     (library) => {
       void pruneTrims(root, new Set(library.games.flatMap((g) => g.recordings.map((r) => r.path))));
+      void pruneThumbs(
+        library.games.flatMap((g) => [...g.recordings, ...g.clips]),
+        (file) => isInside(root, file),
+      );
       return library;
     },
     () => null,

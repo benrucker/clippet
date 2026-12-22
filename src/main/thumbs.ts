@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { fileKey, NO_THUMB, type MicState, type ThumbResult } from "@shared/types";
+import { fileKey, NO_THUMB, type MicState, type ThumbResult, type VideoFile } from "@shared/types";
 import { thumbUrl } from "@shared/urls";
 import { FFMPEG, run } from "./ffmpeg";
 import { jsonCache, userFile } from "./jsonFile";
@@ -29,7 +29,12 @@ export function thumbPath(name: string): string | null {
 interface Entry {
   d: number;
   mic: MicState;
+  /** The file the image is of. An entry written before the cache was pruned has none. */
+  p?: string;
 }
+
+const keyOf = (file: Pick<VideoFile, "path" | "mtimeMs" | "size">): string =>
+  createHash("sha1").update(fileKey(file)).digest("hex").slice(0, KEY_LENGTH);
 
 /** A track that never rises above this is a muted or unplugged microphone, not a quiet room. */
 const SILENCE_DB = -70;
@@ -96,8 +101,7 @@ async function micState(clip: string): Promise<MicState> {
 async function thumbOf(clip: string): Promise<ThumbResult> {
   await fs.mkdir(thumbsDir(), { recursive: true });
   const st = await fs.stat(clip);
-  const state = fileKey({ path: clip, mtimeMs: st.mtimeMs, size: st.size });
-  const key = createHash("sha1").update(state).digest("hex").slice(0, KEY_LENGTH);
+  const key = keyOf({ path: clip, mtimeMs: st.mtimeMs, size: st.size });
   const name = `${key}.jpg`;
   const out = path.join(thumbsDir(), name);
   const url = thumbUrl(name);
@@ -109,11 +113,30 @@ async function thumbOf(clip: string): Promise<ThumbResult> {
   return enqueue(async () => {
     // A bare duration means the image is there and only the microphone check is missing.
     const [duration, mic] = await Promise.all([known ?? generate(clip, out), micState(clip)]);
-    index.set(key, { d: duration, mic });
+    index.set(key, { d: duration, mic, p: clip });
     return { url, duration, mic, fresh: known === undefined };
   });
 }
 
 export function ensureThumb(clip: string): Promise<ThumbResult> {
   return making(clip, () => thumbOf(clip).catch((): ThumbResult => NO_THUMB));
+}
+
+/**
+ * Drops the images of files that are gone or have changed, so they do not pile
+ * up. `files` is every file a whole scan has just found. Only files that
+ * `scanned` covers are dropped: the images of another library folder wait for
+ * the user to go back to it.
+ */
+export async function pruneThumbs(files: readonly VideoFile[], scanned: (path: string) => boolean): Promise<void> {
+  const found = new Map(files.map((file) => [keyOf(file), file.path]));
+  // An entry from before paths were kept gets the path of the file that still claims it.
+  for (const [key, p] of found) {
+    const entry = index.get(key);
+    if (typeof entry === "object" && entry.p === undefined) index.set(key, { ...entry, p });
+  }
+  const dropped = index.keepOnly(
+    (key, entry) => found.has(key) || (typeof entry === "object" && entry.p !== undefined && !scanned(entry.p)),
+  );
+  await Promise.all(dropped.map((key) => fs.rm(path.join(thumbsDir(), `${key}.jpg`), { force: true }).catch(() => {})));
 }
