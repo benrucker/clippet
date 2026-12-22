@@ -53,3 +53,14 @@ The exact rules live in `docs/`, one file per area.
 - [Audio levels](docs/audio-levels.md): how closely the export must match the preview
 - [Performance](docs/performance.md): responsiveness requirements
 - [Saved data](docs/saved-data.md): the app's own files and how their formats change
+
+## Licence
+
+Copyright (C) 2026 Ben Rucker
+
+clippet is free software. You may share it and change it under the GNU General Public License, version 3 or any later version. It comes with no warranty. The full text is in [LICENSE](LICENSE).
+
+The installer also holds two programs that clippet runs. Both are builds of FFmpeg, under version 3 of the same licence.
+
+- ffmpeg 6.1.1, built by gyan.dev from [FFmpeg at commit e38092ef93](https://github.com/FFmpeg/FFmpeg/commit/e38092ef93)
+- ffprobe 4.0.2, built by Zeranoe from [FFmpeg 4.0.2](https://github.com/FFmpeg/FFmpeg/tree/n4.0.2)

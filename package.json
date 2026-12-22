@@ -3,6 +3,7 @@
   "version": "0.9.0",
   "private": true,
   "description": "Mix and trim clips",
+  "license": "GPL-3.0-or-later",
   "author": "Ben Rucker",
   "main": "out/main/index.js",
   "scripts": {
