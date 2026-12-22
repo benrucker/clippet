@@ -102,9 +102,12 @@ test("a cancelled export leaves nothing behind", async ({ launch, library }) => 
   const folder = path.dirname(library.recording(HADES, long));
   const before = fs.readdirSync(folder).sort();
 
+  // On a CI machine the page hardly paints while the audio of a recording this long comes in,
+  // which takes it half a minute, and a click waits for the page to paint.
+  test.setTimeout(150_000);
   const { page } = await launch();
   await openRecording(page, HADES, long);
-  await page.getByRole("button", { name: "Export", exact: true }).click();
+  await page.getByRole("button", { name: "Export", exact: true }).click({ timeout: 90_000 });
 
   const readout = page.getByRole("status");
   // Under way, and not only asked for: ffmpeg has written some of the clip.
