@@ -57,45 +57,59 @@ Ask instead, in a confirmation dialog, and let the user replace the old clip.
 
 ## Release to friends with auto-update
 
-Five steps, in order.
+Seven steps, in order. A step marked **Ben** waits on a person.
 
-The history stays as it is. The old test clip remains in commit `9ddca1c` and in the open pull requests, and the commits keep their author address. Both are fine to publish.
+Only `main` is published. It is copied into a new SHA-256 repo that takes over the name `clippet`, and no commit of the copy holds the old test clip. The commits keep their author address.
 
-### 1. Curate a new test clip
+### 1. Finish the new test clip
 
-`scripts/fixtures/just-volleyball.mp4` works, but it was never picked to be the project's public example. Choose a better one.
+The test clip is a 60 second capture of Deadlock's sandbox at 1440p60, recorded alone. It is quiet and cannot clip at any fader setting, so the case that tests the clipping exemption runs on the generated clip.
 
-The new clip should be:
+- Delete `perf/history.jsonl` and run `pnpm perf`, because the earlier runs measured the other clip.
+- Delete `scripts/fixtures/just-volleyball-full.mp4`. The recording it was copied from stays in the clip library.
 
-- a real ShadowPlay capture, about 60 seconds long
-- two audio tracks, system audio first and microphone second, both with sound
-- loud enough in places that a mix clips, because `pnpm validate:levels` tests the clipping exemption on it
-- something worth showing as the official test video
+### 2. Get `main` ready to publish
 
-Keep the original audio and scale the video down to 640x360, as the current fixture does. That keeps the file near 5 MB.
+- Remove the T3 worktrees. Their branches are merged.
 
-Then:
+Nothing else is carried over. The `tauri-*` branches stay in the backup of the old `.git` folder. Pull requests 1, 2 and 3 are left behind with the old repo, and Renovate opens its own again.
 
-- update the file name in `scripts/validate-levels.ts`, `docs/audio-levels.md` and `docs/performance.md`
-- swap the full-resolution copy that `docs/performance.md` describes, which git ignores
-- run `pnpm validate:levels`
+### 3. Rehearse the copy
 
-### 2. Tidy the other lines of work
+SHA-256 repos on GitHub are a public preview, and a repo's format cannot be changed later.
 
-Everything here becomes visible, or goes stale, once the repo is public.
+The copy is one command, run into an empty repo made with `git init --object-format=sha256`:
 
-- Four T3 worktrees and the local `tauri-*` branches sit beside `main`. Merge, rebase or delete each one.
-- Pull requests 1, 2 and 3 are open. Merge or close them.
-- Delete the stale remote branch `claude/init-electron-video-editor-7cBMr`.
+```
+git fast-export --signed-commits=strip --signed-tags=strip --reencode=yes main -- . ':(exclude)scripts/fixtures/just-volleyball.mp4' | git -C <new repo> fast-import
+```
 
-### 3. Make the repo public
+A copy made this way is pushed to the private repo `benrucker/clippet-sha256-rehearsal`. Checked on it so far:
 
-- Choose a licence and add a `LICENSE` file.
-- Add ffmpeg's licence text and a link to its source, because the installer bundles a GPL build of ffmpeg.
-- Add install steps to the README: where to download, and that Windows SmartScreen warns on the first run because the build is unsigned. The way past it is "More info", then "Run anyway".
-- Change the repo's visibility to public, and check that CI still passes.
+- no object in the copy holds the old clip
+- every commit keeps its author, dates and message, and the files of the newest commit match this repo's byte for byte
+- GitHub takes the push and starts CI on it
 
-### 4. Cut releases
+Still to check there:
+
+- CI passes
+- **Ben** adds the rehearsal repo to the Renovate app, to see that it onboards
+- a test release publishes, once step 5 has a release workflow
+- T3 Code works in a clone, with its worktrees and checkpoints
+
+If something Clippet depends on fails, the new repo is SHA-1 and the rest of the plan stands. Delete the rehearsal repo either way.
+
+Creating a SHA-256 repo needs GitHub CLI 2.107 or later. The installed one is 2.83.2.
+
+### 4. Move to the new repo
+
+- Rename the old GitHub repo, so the name is free.
+- Create `clippet` as a private SHA-256 repo, push `main`, and wait for CI.
+- Set what a new repo does not inherit: the description, secret scanning with push protection, private vulnerability reporting, a ruleset against force-pushes and deletion on `main` and on `v*` tags, and approval before a fork's pull request runs CI.
+- **Ben** approves making it public, and adds the repo to the Renovate app.
+- Swap the `.git` folder of the working folder for the new one, in place. T3 Code and Claude Code find their threads by that folder and by the repo's name, so both keep them. Keep the old `.git` folder as a backup, outside the repo.
+
+### 5. Cut releases
 
 - Add a `publish` entry to the `build` config in `package.json` that names the GitHub repo. Set `releaseType` to `release`, because electron-builder makes drafts by default and the updater ignores drafts.
 - Add `.github/workflows/release.yml`. It runs on a `v*` tag on `windows-latest`, builds, and runs `electron-builder --win nsis --publish always` with `contents: write` permission.
@@ -107,7 +121,7 @@ How versions are bumped after `1.0.0` can wait until then.
 
 The installer is about 148 MB. GitHub allows 2 GB per file, and the blockmap lets the updater fetch only the parts that changed.
 
-### 5. Update from inside the app
+### 6. Update from inside the app
 
 - Add `electron-updater`. Check on launch, download in the background, and install when the app quits.
 - Show "restart to update" in the title bar once a download is ready.
@@ -119,6 +133,14 @@ The installer is about 148 MB. GitHub allows 2 GB per file, and the blockmap let
 Test it before anyone gets a link. Publish `0.9.0` and `0.9.1`, install the first, and watch it become the second with its settings and pending trims intact. Then release `1.0.0`.
 
 Each release freezes the upgrade steps in `config.json` and `trims.json` as they were shipped. `docs/saved-data.md` has the rules.
+
+### 7. Clean up
+
+- Delete the old GitHub repo, once the new one has been checked.
+- Delete the copies of the old clip that are left on this machine. The backup of the old `.git` folder holds one too, so it is never pushed anywhere.
+- Install the released `1.0.0` on this machine in place of the local build.
+
+T3 threads from before the move keep their conversations. Their checkpoints point at commits of the old repo and may not restore.
 
 ### Not in this plan: signing the installer
 

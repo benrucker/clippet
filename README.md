@@ -4,6 +4,12 @@ Mix and trim clips.
 
 Clippet is a Windows app for ShadowPlay captures. Open a recording, pick the part worth keeping, balance the game audio against your microphone, and export it as a clip.
 
+## Install
+
+Download the installer from the [latest release](https://github.com/benrucker/clippet/releases/latest) and run it. It installs for your Windows user only and adds Clippet to the Start menu.
+
+The installer is not signed, so Windows SmartScreen warns the first time you run it. Choose "More info", then "Run anyway".
+
 ## What it expects
 
 - You record with NVIDIA ShadowPlay.
