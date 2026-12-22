@@ -15,7 +15,7 @@ import { INK } from "@shared/palette";
 import type { TrackSetting, Trim } from "@shared/types";
 import { shortTime } from "../lib/format";
 import { PEAK_BUCKETS, type Mixer } from "../lib/mixer";
-import { MIN_SELECTION } from "../lib/selection";
+import { dragIn, dragOut } from "../lib/selection";
 
 /** A part of the recording that is already a clip. */
 export interface TimelineMark extends Trim {
@@ -234,11 +234,9 @@ export const Timeline = forwardRef<TimelineHandle, Props>(function Timeline(prop
     if (d.kind === "scrub") {
       p.onScrub(timeAt(e.clientX));
     } else if (d.kind === "in") {
-      const s = Math.min(Math.max(0, timeAt(e.clientX) - d.offset), p.trim.end - MIN_SELECTION);
-      p.onTrim({ start: Math.max(0, s), end: p.trim.end }, "in");
+      p.onTrim(dragIn(p.trim, timeAt(e.clientX) - d.offset), "in");
     } else {
-      const t = Math.max(Math.min(p.duration, timeAt(e.clientX) - d.offset), p.trim.start + MIN_SELECTION);
-      p.onTrim({ start: p.trim.start, end: Math.min(p.duration, t) }, "out");
+      p.onTrim(dragOut(p.trim, timeAt(e.clientX) - d.offset, p.duration), "out");
     }
   };
 

@@ -26,3 +26,13 @@ export function markOut(trim: Trim, at: number): Trim {
   const end = Math.max(at, MIN_SELECTION);
   return { start: end < trim.start + MIN_SELECTION ? 0 : trim.start, end };
 }
+
+/** Drag the in point to `at`. It stops at the start of the clip, and short of the out point. */
+export function dragIn(trim: Trim, at: number): Trim {
+  return { start: Math.max(0, Math.min(at, trim.end - MIN_SELECTION)), end: trim.end };
+}
+
+/** Drag the out point to `at`. It stops at the end of the clip, and short of the in point. */
+export function dragOut(trim: Trim, at: number, duration: number): Trim {
+  return { start: trim.start, end: Math.min(duration, Math.max(at, trim.start + MIN_SELECTION)) };
+}

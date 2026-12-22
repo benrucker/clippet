@@ -1,7 +1,7 @@
 import type { Dirent } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { fileKey, type Clip, type Game, type Library, type VideoFile } from "@shared/types";
+import { fileKey, type Clip, type ClipOrigin, type Game, type Library, type VideoFile } from "@shared/types";
 import { keepOrigins, originOf } from "./origins";
 
 /** The containers clippet opens, and the type each is served to the player as. */
@@ -44,8 +44,8 @@ async function videos(dir: string, entries: Dirent[]): Promise<VideoFile[]> {
   return found.sort((a, b) => b.mtimeMs - a.mtimeMs || a.name.localeCompare(b.name));
 }
 
-/** The clips in a game's `clips` folder. Which recording each belongs to is for the caller to say. */
-async function scanClips(dir: string): Promise<Clip[]> {
+/** The files in a game's `clips` folder, each with where its own tags say it came from. */
+async function scanClips(dir: string): Promise<[VideoFile, ClipOrigin][]> {
   let entries;
   try {
     entries = await fs.readdir(dir, { withFileTypes: true });
@@ -53,12 +53,7 @@ async function scanClips(dir: string): Promise<Clip[]> {
     return [];
   }
   const files = await videos(dir, entries);
-  return Promise.all(
-    files.map(async (f): Promise<Clip> => {
-      const { source, range } = await originOf(f);
-      return { path: f.path, name: f.name, mtimeMs: f.mtimeMs, size: f.size, source, range, recording: null };
-    }),
-  );
+  return Promise.all(files.map(async (f): Promise<[VideoFile, ClipOrigin]> => [f, await originOf(f)]));
 }
 
 async function scanGame(root: string, name: string): Promise<Game | null> {
@@ -70,16 +65,22 @@ async function scanGame(root: string, name: string): Promise<Game | null> {
     return null;
   }
   const clipsFolder = entries.find((e) => e.isDirectory() && e.name.toLowerCase() === CLIPS_DIR);
-  const [recordings, clips] = await Promise.all([
+  const [recordings, cut] = await Promise.all([
     videos(dir, entries),
     clipsFolder ? scanClips(path.join(dir, clipsFolder.name)) : [],
   ]);
   // A clip names its recording by file name, and the two sit in the same game's
   // folder. Windows does not tell file names apart by case, so neither does the match.
   const byName = new Map(recordings.map((r) => [path.basename(r.path).toLowerCase(), r.path]));
-  for (const clip of clips) {
-    if (clip.source !== null) clip.recording = byName.get(clip.source.toLowerCase()) ?? null;
-  }
+  const clips = cut.map(([f, { source, range }]): Clip => ({
+    path: f.path,
+    name: f.name,
+    mtimeMs: f.mtimeMs,
+    size: f.size,
+    source,
+    range,
+    recording: source === null ? null : (byName.get(source.toLowerCase()) ?? null),
+  }));
   const latest = recordings[0] ?? clips[0];
   if (!latest) return null;
   return { name, recordings, clips, latestMs: latest.mtimeMs };
