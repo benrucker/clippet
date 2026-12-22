@@ -14,6 +14,7 @@
     "typecheck": "pnpm typecheck:node && pnpm typecheck:web",
     "validate:levels": "node --no-warnings scripts/validate-levels.ts",
     "test": "node --no-warnings --test \"test/**/*.test.ts\"",
+    "test:ui": "electron-vite build && playwright test",
     "lint": "oxlint --type-aware",
     "lint:fix": "oxlint --type-aware --fix",
     "fmt": "oxfmt",
@@ -34,6 +35,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/node": "^25.6.0",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",

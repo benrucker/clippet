@@ -8,7 +8,7 @@ on:
 
 jobs:
   check:
-    name: Format, lint, typecheck, tests, audio levels
+    name: Format, lint, typecheck, tests, UI tests, audio levels
     # Windows, because the app ships ffmpeg's Windows build and the level check should run on that one.
     runs-on: windows-latest
     steps:
@@ -40,5 +40,19 @@ jobs:
       - name: Tests
         run: pnpm test
 
+      # Builds the app first, so a build that breaks fails here too.
+      - name: UI tests
+        run: pnpm test:ui
+
       - name: Audio levels
         run: pnpm validate:levels
+
+      # A failed UI test leaves its library, its app data and a trace of what the window did.
+      - name: Keep what failed UI tests left
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-test-results
+          path: test-results
+          if-no-files-found: ignore
+          retention-days: 7

@@ -27,9 +27,26 @@ This builds, packages and silently installs over the existing copy. If the insta
 - `pnpm typecheck`: type-check main and renderer
 - `pnpm lint`: lint with oxlint. `pnpm lint:fix` applies the safe fixes
 - `pnpm fmt`: format with oxfmt. `pnpm fmt:check` only reports
-- `pnpm test`: run the tests in `test/`. They check the mp4 reader against ffprobe, and what a drag on the timeline decodes and shows
+- `pnpm test`: run the unit tests in `test/`. They check the mp4 reader against ffprobe, and what a drag on the timeline decodes and shows
+- `pnpm test:ui`: build the app and run the UI tests in `test/ui/`. They click through the built app and check what its pages and the disk then hold
 - `pnpm validate:levels`: check that preview and export audio levels match within 0.1 dB per track, ignoring moments that clip
 - `pnpm icon`: regenerate `build/icon.png`
+
+## UI tests
+
+`pnpm test:ui` runs the built app under Playwright. Each test starts the app on its own copy of a small generated library and its own data folder, so it never touches the real clips or `%APPDATA%\clippet`, and it can run while the installed app is open.
+
+- The app's window stays off the screen, and its sound is muted. `pnpm test:ui --headed` shows the window.
+- `pnpm test:ui export` runs only the files whose name has "export" in it.
+- A test that fails keeps its folder in `test-results/`, with its library, its data folder and a trace. `pnpm exec playwright show-trace <trace.zip>` replays the trace.
+
+A test checks something `docs/` promises, and each file names the part it covers. When a change adds or alters such a promise, add or change the test with it.
+
+- `test/ui/app.ts` starts the app. It also holds how a test finds the things on a page.
+- `test/ui/library.ts` describes the library and the files in it.
+- Find a control the way a user does: by its role and name, its label or its text.
+- The native folder picker and "Show in folder" are answered by the test and never open.
+- Nothing tests playback yet.
 
 ## Code style
 

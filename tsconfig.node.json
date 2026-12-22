@@ -13,6 +13,7 @@
     "src/preload/**/*",
     "src/shared/**/*",
     "electron.vite.config.ts",
+    "playwright.config.ts",
     "scripts/**/*.ts",
     "test/**/*.ts",
     // What the tests check. It has no need of a page, so it runs under Node too.
