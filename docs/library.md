@@ -50,7 +50,8 @@ The player shows one clip and nothing else. A clip is a finished file, so there 
 
 - The clip starts playing when the player opens. When the app reopens on the player after a relaunch, it waits for Play.
 - A bar under the picture shows where the clip is. Clicking or dragging on it moves there.
-- The keys are the editor's: `K` or space plays and pauses, `J` and `L` jump 10 seconds, and the arrow keys jump 5.
+- A button beside Play plays the clip from its start.
+- The keys are the editor's: `K` or space plays and pauses, `J` and `L` jump 10 seconds, and the arrow keys jump 5. The keyboard icon lists them, as it does in the editor.
 - The player names the recording the clip was cut from, and the part it holds.
 - "Open recording" opens that recording in the [editor](editor.md) with the part selected. This replaces the selection saved for the recording. The button is not shown for a clip whose recording is gone.
 - "Show in folder" shows the clip's file.

@@ -50,6 +50,7 @@ If the audio engine cannot start, the video plays its own audio, which is the re
 ## Video
 
 - The video is playable.
+- A button beside Play plays from the start of the selection, wherever the playhead is. While the video is playing, it starts over from there. With nothing trimmed, the start is the start of the recording.
 - A timeline sits below the video.
 - The user can drag the playhead.
 - Dragging the playhead shows the video there. So does dragging a handle while the video is paused. In a fast drag the picture may trail the playhead slightly, and it lands on the exact frame when the drag slows or ends.
@@ -58,6 +59,7 @@ If the audio engine cannot start, the video plays its own audio, which is the re
 
 - Dragging the handles on the timeline sets the start and end.
 - Buttons labelled "set start" and "set end" set them too.
+- The row of controls gives the selection in figures. A window too narrow for the whole row leaves the figures out, so that no control is cut off.
 - The editor remembers each recording's start and end, across recordings and relaunches. An export does not clear them, so the next clip cut from the recording starts from the last one's selection.
 - The timeline outside the start and end is faded and covered in halftone dots. The dots stop short of the track names, so the names stay readable.
 
@@ -75,3 +77,5 @@ A recording can be cut into any number of clips. The timeline shows the ones it 
 - J and L skip backwards and forwards by 10 seconds. The arrow keys skip by 5 seconds.
 - K or Space plays and pauses.
 - I and O set the start and end at the playhead.
+
+A keyboard icon at the end of the row of controls lists these keys. The list shows while the pointer is on the icon, or while the icon has keyboard focus.

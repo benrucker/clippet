@@ -15,6 +15,8 @@
   gap: 14px;
   min-width: 0;
   min-height: 0;
+  /* The row of controls asks how wide the stage is. */
+  container: stage / inline-size;
 }
 
 .screen {
@@ -89,6 +91,14 @@
   }
 }
 
+/* Play from the start: the play button's lesser neighbour, closer to it than the row's other parts. */
+.play-start {
+  flex: none;
+  width: 34px;
+  padding: 0;
+  margin-left: -4px;
+}
+
 .time {
   display: flex;
   align-items: baseline;
@@ -118,6 +128,97 @@
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--red);
+}
+/* In a narrow window the editor's row has no room for the selection in figures, and would run under
+   the mixer. The timeline still shows it. */
+@container stage (max-width: 710px) {
+  .transport > .selection {
+    display: none;
+  }
+  .transport > .selection + .btn {
+    margin-left: auto;
+  }
+}
+
+/* A keyboard at the end of the row. Pointing at it, or tabbing to it, lists the keys on a card above it. */
+.keys {
+  flex: none;
+  position: relative;
+  margin: 0 -6px 0 -4px;
+}
+.keys-btn {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  color: var(--ink-2);
+  /* It has nothing to click. */
+  cursor: default;
+  transition: color 0.12s;
+}
+/* Inside the button, which reaches past the end of the row. */
+.keys-btn:focus-visible {
+  outline-offset: -4px;
+}
+.keys:hover .keys-btn,
+.keys-btn:focus-visible {
+  color: var(--ink);
+}
+.keys-tip {
+  position: absolute;
+  right: 6px;
+  bottom: calc(100% + 8px);
+  z-index: 5;
+  width: max-content;
+  padding: 12px 16px 12px 12px;
+  background: var(--paper-hi);
+  border: 1.5px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(4px);
+  transition:
+    opacity 0.12s,
+    transform 0.12s var(--ease),
+    visibility 0s 0.12s;
+}
+.keys:hover .keys-tip,
+.keys-btn:focus-visible + .keys-tip {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+  transition-delay: 0s;
+}
+.keys-tip dl {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 0;
+}
+.keys-tip dl div {
+  display: contents;
+}
+.keys-tip dt {
+  display: flex;
+  gap: 4px;
+}
+.keys-tip dd {
+  margin: 0;
+  font: 11px/1 var(--mono);
+  letter-spacing: 0.04em;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.keys-tip kbd {
+  min-width: 22px;
+  padding: 4px 5px 3px;
+  font: 500 10px/1 var(--mono);
+  text-align: center;
+  color: var(--ink);
+  background: var(--fiber);
+  border: 1.5px solid var(--ink);
 }
 
 /* ---- timeline ---------------------------------------------------------- */
@@ -324,33 +425,6 @@
   border: solid transparent;
   border-width: 8px 6px 0;
   border-top-color: var(--ink);
-}
-
-.keys {
-  flex: none;
-  margin-top: -6px;
-  font: 10px/1.6 var(--mono);
-  letter-spacing: 0.04em;
-  color: var(--ink-2);
-  white-space: nowrap;
-  overflow: hidden;
-}
-.keys kbd {
-  display: inline-block;
-  min-width: 18px;
-  margin: 0 2px 0 10px;
-  padding: 0 4px;
-  font: inherit;
-  text-align: center;
-  color: var(--ink);
-  border: 1.5px solid var(--ink);
-  background: var(--paper-hi);
-}
-.keys kbd:first-child {
-  margin-left: 0;
-}
-.keys kbd + kbd {
-  margin-left: 0;
 }
 
 /* ---- mixer ------------------------------------------------------------- */

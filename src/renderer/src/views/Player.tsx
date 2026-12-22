@@ -2,7 +2,8 @@ import { useCallback, useRef, useState, type JSX, type PointerEvent as ReactPoin
 import type { Clip, Trim } from "@shared/types";
 import { CantOpen } from "../components/CantOpen";
 import { FolderIcon } from "../components/Icons";
-import { PlayButton } from "../components/PlayButton";
+import { KeyLegend } from "../components/KeyLegend";
+import { PlayButton, PlayFromStartButton } from "../components/PlayButton";
 import { Screen } from "../components/Screen";
 import { api } from "../lib/api";
 import { baseName, clock, rangeText } from "../lib/format";
@@ -118,6 +119,7 @@ export function Player({ clipPath, clip, autoPlay, onBack, onOpenRecording }: Pr
 
         <div className="transport">
           <PlayButton playing={transport.playing} disabled={!(duration > 0)} onToggle={toggle} />
+          <PlayFromStartButton of="the clip" disabled={!(duration > 0)} onPlay={transport.playFromStart} />
           <div className="time">
             <span ref={timeText}>0:00.00</span>
             <small>/ {clock(duration)}</small>
@@ -150,14 +152,9 @@ export function Player({ clipPath, clip, autoPlay, onBack, onOpenRecording }: Pr
             <button type="button" className="btn" onClick={() => api.showInFolder(clipPath)}>
               <FolderIcon width={14} height={14} /> Show in folder
             </button>
+            <KeyLegend />
           </div>
         </div>
-
-        <p className="keys" aria-hidden>
-          <kbd>J</kbd>
-          <kbd>L</kbd> ±10 s <kbd>K</kbd> play / pause <kbd>←</kbd>
-          <kbd>→</kbd> ±5 s
-        </p>
       </section>
     </main>
   );

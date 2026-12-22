@@ -47,7 +47,7 @@ A test checks something `docs/` promises, and each file names the part it covers
 - `test/ui/library.ts` describes the library and the files in it.
 - Find a control the way a user does: by its role and name, its label or its text.
 - The native folder picker and "Show in folder" are answered by the test and never open.
-- Nothing tests playback yet.
+- Of playback, only "Play from start" is tested: that the playhead goes to the start and moves on from it.
 
 ## Code style
 

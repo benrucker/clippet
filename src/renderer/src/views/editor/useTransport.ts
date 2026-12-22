@@ -29,6 +29,8 @@ export interface Transport {
   dragTo: (time: number) => void;
   pause: () => void;
   toggle: () => void;
+  /** Play from the start of the selection, wherever the playhead is and whether or not it is playing. */
+  playFromStart: () => void;
   /** Hold playback until `dragEnd`. For a drag of the playhead, which playback would pull away from the pointer. */
   holdForScrub: () => void;
   /** The drag is over. Brings the video to the playhead, and picks playback up again if it was held. */
@@ -121,6 +123,14 @@ export function useTransport({ video, mixer, dragPicture, selection, onTime, onF
     if (video.current?.paused === false) pause();
     else play();
   }, [video, pause, play]);
+
+  const playFromStart = useCallback(() => {
+    const v = video.current;
+    const { start, duration } = selection.current;
+    if (!v || !(duration > 0)) return;
+    seekTo(start);
+    void v.play().catch(() => undefined);
+  }, [video, selection, seekTo]);
 
   const holdForScrub = useCallback(() => {
     resumeAfterScrub.current = video.current?.paused === false;
@@ -220,5 +230,5 @@ export function useTransport({ video, mixer, dragPicture, selection, onTime, onF
     return () => cancelAnimationFrame(raf);
   }, [video, mixer, selection, pause, seekTo, onTime, onFrame]);
 
-  return { playing, waiting, time, seekTo, dragTo, holdForScrub, dragEnd, pause, toggle, videoEvents };
+  return { playing, waiting, time, seekTo, dragTo, holdForScrub, dragEnd, pause, toggle, playFromStart, videoEvents };
 }

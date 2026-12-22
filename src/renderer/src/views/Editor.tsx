@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from "react";
 import type { Clip, ExportRequest, RecordingInfo } from "@shared/types";
 import { CantOpen } from "../components/CantOpen";
+import { KeyLegend } from "../components/KeyLegend";
 import { MixerPanel, type MixerPanelHandle } from "../components/MixerPanel";
-import { PlayButton } from "../components/PlayButton";
+import { PlayButton, PlayFromStartButton } from "../components/PlayButton";
 import { Screen } from "../components/Screen";
 import { Timeline, type TimelineHandle, type TimelineMark } from "../components/Timeline";
 import { api } from "../lib/api";
@@ -148,6 +149,11 @@ export function Editor({ recordingPath, cuts, onBack, rendering, failure, onExpo
 
         <div className="transport">
           <PlayButton playing={transport.playing} waiting={transport.waiting} disabled={!info} onToggle={toggle} />
+          <PlayFromStartButton
+            of={isWholeClip(selection.trim, duration) ? "the recording" : "the selection"}
+            disabled={!info}
+            onPlay={transport.playFromStart}
+          />
           <div className="time">
             <span ref={timeText}>0:00.00</span>
             <small>/ {clock(duration)}</small>
@@ -176,6 +182,7 @@ export function Editor({ recordingPath, cuts, onBack, rendering, failure, onExpo
           >
             Set end
           </button>
+          <KeyLegend trimming />
         </div>
 
         <Timeline
@@ -197,13 +204,6 @@ export function Editor({ recordingPath, cuts, onBack, rendering, failure, onExpo
           }}
           onDragEnd={transport.dragEnd}
         />
-
-        <p className="keys" aria-hidden>
-          <kbd>J</kbd>
-          <kbd>L</kbd> ±10 s <kbd>K</kbd> play / pause <kbd>←</kbd>
-          <kbd>→</kbd> ±5 s <kbd>I</kbd>
-          <kbd>O</kbd> set start / end
-        </p>
       </section>
 
       <div className="side">

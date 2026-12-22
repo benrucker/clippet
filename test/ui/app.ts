@@ -177,6 +177,15 @@ export const crumb = (page: Page, name: string): Locator =>
 /** The editor's account of the selection, which reads like "0:05.00 → 0:10.00 · 5.0 s". */
 export const selection = (page: Page): Locator => page.getByText(/^\d+:\d\d\.\d\d → \d+:\d\d\.\d\d · [\d.]+ s$/);
 
+/** Where the playhead is, as the editor and the clip player write it out: "0:05.00". */
+export const playhead = (page: Page): Locator => page.getByText(/^\d+:\d\d\.\d\d$/);
+
+/** The keyboard icon at the end of the controls, and the list of keys it shows while it is pointed at. */
+export const keyLegend = (page: Page): { icon: Locator; list: Locator } => ({
+  icon: page.getByRole("button", { name: "Keyboard shortcuts" }),
+  list: page.getByRole("tooltip"),
+});
+
 /** Resolves once the editor has read its recording, which is when the keys and the handles start to work. */
 export async function editorReady(page: Page): Promise<void> {
   await expect(page.getByRole("button", { name: "Set start" })).toBeEnabled();

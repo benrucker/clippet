@@ -36,6 +36,20 @@ export const PlayIcon = (p: SVGProps<SVGSVGElement>): JSX.Element => (
   </svg>
 );
 
+/** A stop to start from, then the play mark. */
+export const FromStartIcon = (p: SVGProps<SVGSVGElement>): JSX.Element => (
+  <svg {...base(p)} fill="currentColor" stroke="none">
+    <path d="M2.6 2.5h2.5v11H2.6zM7 2.5v11L14 8z" />
+  </svg>
+);
+
+/** A keyboard: three keys over a space bar. */
+export const KeyboardIcon = (p: SVGProps<SVGSVGElement>): JSX.Element => (
+  <svg {...base(p)} strokeWidth={1.5}>
+    <path d="M1.4 3.6h13.2v8.8H1.4zM4.3 6.6h.01M8 6.6h.01M11.7 6.6h.01M5 9.5h6" />
+  </svg>
+);
+
 /** Three quarters of a ring, which the stylesheet turns. */
 export const SpinnerIcon = (p: SVGProps<SVGSVGElement>): JSX.Element => (
   <svg {...base(p)} className="spinner" strokeWidth={2.2}>
