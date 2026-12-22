@@ -3,4 +3,5 @@ out
 dist
 .vite
 test-results
+/perf/
 scripts/fixtures/*-full.mp4
