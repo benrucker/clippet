@@ -29,7 +29,7 @@ A build never overwrites a file it could not read. It renames the file and start
 
 ## Changing a format
 
-- Raise `version` in the file's format and add the step from the old version to the new one. `src/main/config.ts` and `src/main/trims.ts` hold the formats.
+- Raise `version` in the file's format and add the step from the old version to the new one. `src/main/configFormat.ts` and `src/main/trimsFormat.ts` hold the formats, and `test/versioned.test.ts` loads a file of each version that has shipped. A new version adds one there.
 - A step that has shipped never changes. A later change is a new step.
 - A new optional setting with a default needs no new version. A rename, a change of meaning or a change of structure does.
 

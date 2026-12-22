@@ -1,50 +1,16 @@
 import fs from "node:fs";
-import { z } from "zod";
 import type { Trim } from "@shared/types";
 import { jsonWriter, userFile } from "./jsonFile";
 import { isInside } from "./library";
-import { loadVersioned, serialize, type Format } from "./versioned";
+import { trimsFormat, type Entry, type Trims } from "./trimsFormat";
+import { loadVersioned, serialize } from "./versioned";
 
 // The selection last made on each recording. It stays after an export, so the
 // next clip cut from the recording starts from it. Each entry remembers the
 // file's mtime and size, so a different file that later takes the same path
 // does not inherit a selection made for another recording.
 
-const entrySchema = z.object({ s: z.number(), e: z.number(), m: z.number(), z: z.number() });
-type Entry = z.infer<typeof entrySchema>;
-
-/** By the recording's path. Never changed in place: a change makes a new one. */
-type Trims = Readonly<Record<string, Entry>>;
-
-interface Saved {
-  /** The key is `clips` because that is what the file has always called it. */
-  clips: Trims;
-}
-
 const FILE = "trims.json";
-
-const FORMAT: Format<Saved> = {
-  version: 2,
-  steps: {
-    // Version 1 was the entries alone, with nowhere to put a version.
-    1: (clips) => ({ clips }),
-  },
-  schema: z.object({
-    clips: z
-      .record(z.string(), z.unknown())
-      .catch({})
-      // An entry that does not fit is dropped by itself. Its recording opens untrimmed.
-      .transform((all) => {
-        const clips: Record<string, Entry> = {};
-        for (const [clip, saved] of Object.entries(all)) {
-          const entry = entrySchema.safeParse(saved);
-          if (entry.success) clips[clip] = entry.data;
-        }
-        return clips;
-      }),
-  }),
-  fallback: () => ({ clips: {} }),
-};
 
 /** `all` with `entry` for `recording`. */
 const withTrim = (all: Trims, recording: string, entry: Entry): Trims => ({ ...all, [recording]: entry });
@@ -58,12 +24,12 @@ function withoutTrims(all: Trims, recordings: readonly string[]): Trims {
 
 /** The one thing here that changes, and only `update` changes it. Null until the file has been read. */
 let trims: Trims | null = null;
-const writer = jsonWriter(FILE, () => serialize(FORMAT, { clips: load() }));
+const writer = jsonWriter(FILE, () => serialize(trimsFormat, { clips: load() }));
 
 export const flushTrims = writer.flush;
 
 function load(): Trims {
-  trims ??= loadVersioned(userFile(FILE), FORMAT).clips;
+  trims ??= loadVersioned(userFile(FILE), trimsFormat).clips;
   return trims;
 }
 
