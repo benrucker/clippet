@@ -25,18 +25,33 @@ export const windowBoundsSchema = z.object({
   maximized: z.boolean().optional(),
 });
 
+/** Fader levels by audio track index. */
+const levelsSchema = z
+  // A level that does not fit becomes 0 dB in place, because a track's position is what names it.
+  .array(z.object({ db: z.number() }).catch({ db: 0 }))
+  .catch([]);
+
+/** Mono toggles by audio track index. `null` is a position that has none remembered. */
+const monoSchema = z.array(z.boolean().nullable().catch(null));
+
+// The mix is a recording's fader levels and its mono toggles. A change to
+// either is remembered three times over: for the recording, with its selection
+// in trims.json, and here for the recording's game and as the last one set
+// anywhere. A recording opens with the first of those it has.
 export const configSchema = z.object({
   clipsDir: z.string().nullable().catch(null),
   route: routeSchema.catch({ name: "games" }),
-  /** Fader levels by audio track index; shared by every recording. */
-  tracks: z
-    // A level that does not fit becomes 0 dB in place, because a track's position is what names it.
-    .array(z.object({ db: z.number() }).catch({ db: 0 }))
-    .catch([]),
+  /** The fader levels of the mix last set on any recording. */
+  tracks: levelsSchema,
   /**
-   * Mono toggles the user set by hand, by track index. Until one is set, the
-   * microphone track plays in mono and every other track in stereo.
+   * The mono toggles of the mix last set on any recording. Where none is
+   * remembered at all, the microphone track plays in mono and every other
+   * track in stereo.
    */
-  monoChoice: z.array(z.boolean().nullable().catch(null)).optional().catch(undefined),
+  monoChoice: monoSchema.optional().catch(undefined),
+  /** The fader levels of the mix last set on a recording of each game, by the game's name. */
+  gameTracks: z.record(z.string(), levelsSchema).optional().catch(undefined),
+  /** The mono toggles of the mix last set on a recording of each game, by the game's name. */
+  gameMonoChoice: z.record(z.string(), monoSchema.catch([])).optional().catch(undefined),
   window: windowBoundsSchema.optional().catch(undefined),
 });

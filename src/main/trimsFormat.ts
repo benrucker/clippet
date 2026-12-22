@@ -4,30 +4,45 @@ import type { Format } from "./versioned";
 // The format of trims.json, and the step from each version it has had to the
 // next. docs/saved-data.md has the rules for changing it.
 
-const entrySchema = z.object({ s: z.number(), e: z.number(), m: z.number(), z: z.number() });
+// A part that does not fit is forgotten by itself, and the entry keeps the others.
+const entrySchema = z.object({
+  m: z.number(),
+  z: z.number(),
+  s: z.number().optional().catch(undefined),
+  e: z.number().optional().catch(undefined),
+  db: z.array(z.number()).optional().catch(undefined),
+  mono: z.array(z.boolean()).optional().catch(undefined),
+});
 
-/** A selection, in seconds, and the modified time and size of the file it was made on. */
+/**
+ * What is remembered of a recording, and the modified time and size of the file
+ * it was remembered of. `s` and `e` are its selection in seconds, when it is
+ * trimmed. `db` and `mono` are its mix, once that has been changed: its fader
+ * levels and its mono toggles, by track.
+ */
 export type Entry = z.infer<typeof entrySchema>;
 
 /** By the recording's path. Never changed in place: a change makes a new one. */
-export type Trims = Readonly<Record<string, Entry>>;
+export type Entries = Readonly<Record<string, Entry>>;
 
 export interface Saved {
   /** The key is `clips` because that is what the file has always called it. */
-  clips: Trims;
+  clips: Entries;
 }
 
 export const trimsFormat: Format<Saved> = {
-  version: 2,
+  version: 3,
   steps: {
     // Version 1 was the entries alone, with nowhere to put a version.
     1: (clips) => ({ clips }),
+    // Every entry of version 2 held a selection and no levels. They fit as they are.
+    2: (old) => old,
   },
   schema: z.object({
     clips: z
       .record(z.string(), z.unknown())
       .catch({})
-      // An entry that does not fit is dropped by itself. Its recording opens untrimmed.
+      // An entry that does not say which file it is of is dropped by itself. Its recording opens untrimmed, with its game's mix.
       .transform((all) => {
         const clips: Record<string, Entry> = {};
         for (const [clip, saved] of Object.entries(all)) {

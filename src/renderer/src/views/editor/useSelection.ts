@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { RecordingInfo, Trim } from "@shared/types";
 import { api } from "../../lib/api";
 import { isWholeClip, markIn, markOut, restoreTrim } from "../../lib/selection";
+import { useSettledWrite } from "../../lib/useSettledWrite";
 
 export interface Selection {
   trim: Trim;
@@ -30,16 +31,13 @@ export function useSelection(recordingPath: string, info: RecordingInfo | null):
   useLayoutEffect(() => {
     latest.current = { ...trim, duration };
   }, [trim, duration]);
-  const timer = useRef<number | null>(null);
 
-  const flush = useCallback(() => {
-    if (timer.current === null) return;
-    clearTimeout(timer.current);
-    timer.current = null;
+  // A drag settles into one write, and leaving the editor does not lose one that is still waiting.
+  const { schedule, flush } = useSettledWrite(() => {
     const { start, end, duration: d } = latest.current;
     if (!(d > 0)) return;
     void api.setTrim(recordingPath, isWholeClip(latest.current, d) ? null : { start, end });
-  }, [recordingPath]);
+  });
 
   const change = useCallback(
     (next: Trim) => {
@@ -49,15 +47,10 @@ export function useSelection(recordingPath: string, info: RecordingInfo | null):
       // Updated here as well as after render, so a second change in the same frame builds on this one.
       latest.current = { ...next, duration: latest.current.duration };
       setChanged(next);
-      // A drag settles into one write.
-      if (timer.current !== null) clearTimeout(timer.current);
-      timer.current = window.setTimeout(flush, 400);
+      schedule();
     },
-    [flush],
+    [schedule],
   );
-
-  // Leaving the editor must not lose a change that is still waiting to be written.
-  useEffect(() => flush, [flush]);
 
   const setIn = useCallback((at: number) => change(markIn(latest.current, at, latest.current.duration)), [change]);
   const setOut = useCallback((at: number) => change(markOut(latest.current, at)), [change]);

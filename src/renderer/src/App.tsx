@@ -92,6 +92,7 @@ export function App(): JSX.Element {
     ) : (
       <Editor
         key={route.recording}
+        game={route.game}
         recordingPath={route.recording}
         opened={opened}
         cuts={cuts}

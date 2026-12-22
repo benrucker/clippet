@@ -17,6 +17,8 @@ import { useShortcuts } from "./editor/useShortcuts";
 import { useTransport } from "./editor/useTransport";
 
 interface Props {
+  /** The game the recording is of. A recording with no mix of its own opens with its game's. */
+  game: string;
   recordingPath: string;
   /** What reading the recording gave. It is read before the editor opens, so the editor opens whole. */
   opened: ProbeResult;
@@ -34,7 +36,16 @@ interface Props {
 /** What the meters are fed while there is no mixer to read. */
 const NO_LEVELS = new Float32Array(2);
 
-export function Editor({ recordingPath, opened, cuts, onBack, rendering, failure, onExport }: Props): JSX.Element {
+export function Editor({
+  game,
+  recordingPath,
+  opened,
+  cuts,
+  onBack,
+  rendering,
+  failure,
+  onExport,
+}: Props): JSX.Element {
   const info = opened.ok ? opened.info : null;
   const [undecodable, setUndecodable] = useState<string | null>(null);
   const loadError = opened.ok ? undecodable : opened.error;
@@ -47,7 +58,7 @@ export function Editor({ recordingPath, opened, cuts, onBack, rendering, failure
   const drawn = useRef({ version: 0, at: 0 });
 
   const selection = useSelection(recordingPath, info);
-  const audio = useAudio(info, video);
+  const audio = useAudio(info, video, game);
   const { mixer } = audio;
   const { dragPicture, dragCanvas } = useDragPicture(info, video);
 

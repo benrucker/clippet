@@ -75,6 +75,10 @@ export interface RecordingInfo {
   audio: AudioTrackInfo[];
   /** The selection saved the last time this recording was open, if it was trimmed. */
   trim?: Trim;
+  /** The fader levels of the mix last set on this recording, in dB by track, once its mix has been changed. */
+  levels?: number[];
+  /** The mono toggles of that mix, by track. */
+  mono?: boolean[];
 }
 
 /** `error` is the reason, ready to show: a rejected IPC call would arrive wrapped in Electron's own text. */
@@ -94,7 +98,7 @@ export type WindowBounds = z.infer<typeof windowBoundsSchema>;
 export type Config = z.infer<typeof configSchema>;
 
 /** The part of the config the renderer may change. The rest belongs to the main process. */
-export type RendererConfig = Pick<Config, "route" | "tracks" | "monoChoice">;
+export type RendererConfig = Pick<Config, "route" | "tracks" | "monoChoice" | "gameTracks" | "gameMonoChoice">;
 
 export type MicState = "ok" | "silent" | "none";
 
@@ -152,6 +156,8 @@ export interface ClippetApi {
    * selected). Resolves once the recording would open with it.
    */
   setTrim: (path: string, trim: Trim | null) => Promise<void>;
+  /** Remembers the mix set on a recording, by track. Resolves once the recording would open with it. */
+  setMix: (path: string, tracks: TrackSetting[]) => Promise<void>;
   encoder: () => Promise<EncoderInfo>;
   exportClip: (req: ExportRequest) => Promise<ExportResult>;
   cancelExport: () => void;

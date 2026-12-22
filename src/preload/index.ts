@@ -14,6 +14,7 @@ const api: ClippetApi = {
   thumb: (file) => ipcRenderer.invoke(IPC.thumbGet, file),
   probe: (file) => ipcRenderer.invoke(IPC.clipProbe, file),
   setTrim: (file, trim) => ipcRenderer.invoke(IPC.trimSet, file, trim),
+  setMix: (file, tracks) => ipcRenderer.invoke(IPC.mixSet, file, tracks),
   encoder: () => ipcRenderer.invoke(IPC.encoderGet),
   exportClip: (req) => ipcRenderer.invoke(IPC.exportStart, req),
   cancelExport: () => ipcRenderer.send(IPC.exportCancel),

@@ -2,8 +2,8 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { rememberTrack, resolveTrackSettings, type TrackPrefs } from "../src/renderer/src/lib/trackPrefs.ts";
-import type { AudioTrackInfo } from "../src/shared/types.ts";
+import { rememberMix, resolveTrackSettings, type TrackPrefs } from "../src/renderer/src/lib/trackPrefs.ts";
+import type { AudioTrackInfo, TrackSetting } from "../src/shared/types.ts";
 
 const track = (index: number, mic = false): AudioTrackInfo => ({
   index,
@@ -17,54 +17,79 @@ const track = (index: number, mic = false): AudioTrackInfo => ({
 const PAIR = [track(0), track(1, true)];
 const NOTHING: TrackPrefs = { tracks: [] };
 
+/** A mix of the pair: the game's level and mono toggle, then the microphone's. */
+const mix = (game: [number, boolean], mic: [number, boolean]): TrackSetting[] => [
+  { db: game[0], mono: game[1] },
+  { db: mic[0], mono: mic[1] },
+];
+/** Three mixes that differ in every level and every toggle that can tell them apart. */
+const QUIET = mix([-6, true], [3, false]);
+const LOUD = mix([6, false], [-3, true]);
+const OWN = mix([1, true], [2, true]);
+/** A mix as a recording's own, the way reading the recording gives it. */
+const own = (settings: TrackSetting[]): { levels: number[]; mono: boolean[] } => ({
+  levels: settings.map((s) => s.db),
+  mono: settings.map((s) => s.mono),
+});
+
 test("with nothing remembered, every track is at 0 dB and only the microphone is in mono", () => {
-  assert.deepEqual(resolveTrackSettings(PAIR, NOTHING), [
-    { db: 0, mono: false },
-    { db: 0, mono: true },
-  ]);
+  assert.deepEqual(resolveTrackSettings(PAIR, NOTHING, "Hades"), mix([0, false], [0, true]));
 });
 
-test("a level is remembered for its place among the tracks, and the places before it stay at 0 dB", () => {
-  const prefs = rememberTrack(NOTHING, 1, { db: 3 });
-  assert.deepEqual(prefs.tracks, [{ db: 0 }, { db: 3 }]);
+test("a recording opens with the mix last set on it, whatever its game and the others have", () => {
+  const prefs = rememberMix(rememberMix(NOTHING, "Hades", QUIET), "Rocket League", LOUD);
+  assert.deepEqual(resolveTrackSettings(PAIR, prefs, "Hades", own(OWN)), OWN);
+  assert.deepEqual(resolveTrackSettings(PAIR, prefs, "Rocket League", own(OWN)), OWN);
+});
+
+test("a recording with no mix of its own opens with the one last set in its game", () => {
+  const hades = rememberMix(NOTHING, "Hades", QUIET);
+  const both = rememberMix(hades, "Rocket League", LOUD);
+  assert.deepEqual(resolveTrackSettings(PAIR, both, "Hades"), QUIET);
+  assert.deepEqual(resolveTrackSettings(PAIR, both, "Rocket League"), LOUD);
+  // The game's mix is the last one set in it.
+  assert.deepEqual(resolveTrackSettings(PAIR, rememberMix(both, "Hades", OWN), "Hades"), OWN);
+});
+
+test("a game where no mix has been set opens with the one last set in any game", () => {
+  const hades = rememberMix(NOTHING, "Hades", QUIET);
+  assert.deepEqual(resolveTrackSettings(PAIR, hades, "Celeste"), QUIET);
+  assert.deepEqual(resolveTrackSettings(PAIR, rememberMix(hades, "Rocket League", LOUD), "Celeste"), LOUD);
+});
+
+test("the mix saved before games had their own is where every game starts", () => {
+  const saved: TrackPrefs = { tracks: [{ db: 9.7 }, { db: 12 }], monoChoice: [true, false] };
+  assert.deepEqual(resolveTrackSettings(PAIR, saved, "Hades"), mix([9.7, true], [12, false]));
+});
+
+test("a track with no toggle remembered follows what it is, and its level is remembered all the same", () => {
+  // As saved before the toggles were part of a recording's mix, or with only the second one ever set.
+  const levelsOnly = { levels: [-6, 3] };
+  assert.deepEqual(resolveTrackSettings(PAIR, NOTHING, "Hades", levelsOnly), mix([-6, false], [3, true]));
+  const second: TrackPrefs = { tracks: [], monoChoice: [null, false] };
+  assert.deepEqual(resolveTrackSettings([track(0, true), track(1)], second, "Hades"), mix([0, true], [0, false]));
+});
+
+test("a recording with fewer tracks leaves the mix of the positions it does not have", () => {
+  const pair = rememberMix(NOTHING, "Hades", QUIET);
+  const one = rememberMix(pair, "Hades", [{ db: -9, mono: false }]);
+  assert.deepEqual(one.tracks, [{ db: -9 }, { db: 3 }]);
+  assert.deepEqual(one.monoChoice, [false, false]);
+  assert.deepEqual(one.gameTracks, { Hades: [{ db: -9 }, { db: 3 }] });
+  assert.deepEqual(one.gameMonoChoice, { Hades: [false, false] });
+  // And one with more tracks than were ever set takes the rest from the next place that has them.
+  const short = rememberMix(rememberMix(NOTHING, "Rocket League", LOUD), "Hades", [{ db: -9, mono: true }]);
+  assert.deepEqual(resolveTrackSettings(PAIR, short, "Hades"), mix([-9, true], [-3, true]));
   assert.deepEqual(
-    resolveTrackSettings(PAIR, prefs).map((s) => s.db),
-    [0, 3],
+    resolveTrackSettings(PAIR, short, "Hades", { levels: [5], mono: [false] }),
+    mix([5, false], [-3, true]),
   );
-  // A recording with one track takes the first place's level.
-  assert.deepEqual(resolveTrackSettings([track(0)], rememberTrack(prefs, 0, { db: -6 })), [{ db: -6, mono: false }]);
-});
-
-test("a level that is changed leaves the other levels and every mono choice as they were", () => {
-  const before = rememberTrack(rememberTrack(NOTHING, 0, { db: -6 }), 1, { mono: false });
-  const after = rememberTrack(before, 1, { db: 3 });
-  assert.deepEqual(after.tracks, [{ db: -6 }, { db: 3 }]);
-  assert.deepEqual(after.monoChoice, before.monoChoice);
-});
-
-test("a mono choice made by hand overrides what the microphone would get", () => {
-  const off = rememberTrack(NOTHING, 1, { mono: false });
-  assert.deepEqual(
-    resolveTrackSettings(PAIR, off).map((s) => s.mono),
-    [false, false],
-  );
-  const on = rememberTrack(NOTHING, 0, { mono: true });
-  assert.deepEqual(
-    resolveTrackSettings(PAIR, on).map((s) => s.mono),
-    [true, true],
-  );
-});
-
-test("a mono choice for one track leaves the tracks before it unchosen", () => {
-  const prefs = rememberTrack(NOTHING, 1, { mono: false });
-  assert.deepEqual(prefs.monoChoice, [null, false]);
-  // The first track is still free to follow what it is.
-  assert.equal(resolveTrackSettings([track(0, true), track(1)], prefs)[0]!.mono, true);
 });
 
 test("remembering changes nothing it was given", () => {
-  const before: TrackPrefs = { tracks: [{ db: -6 }], monoChoice: [true] };
+  const before = rememberMix(NOTHING, "Hades", QUIET);
   const copy = structuredClone(before);
-  rememberTrack(before, 0, { db: 3, mono: false });
+  rememberMix(before, "Hades", LOUD);
+  rememberMix(before, "Rocket League", OWN);
   assert.deepEqual(before, copy);
 });

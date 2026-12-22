@@ -13,7 +13,7 @@ import {
   select5To10,
   test,
 } from "./app.ts";
-import { CUT, GAME_HZ, MIC_HZ, ROCKET_LEAGUE, toneLevel, UNCUT } from "./library.ts";
+import { CUT, GAME_HZ, HADES, MIC_HZ, NO_MIC, ROCKET_LEAGUE, toneLevel, UNCUT } from "./library.ts";
 
 const fader = (page: Page, track: string): Locator => page.getByRole("slider", { name: `${track} volume` });
 /** The mono toggles, in the order of the tracks: the game's, then the microphone's. */
@@ -68,7 +68,7 @@ test("the editor opens with its mix in place, and nothing moves afterwards", asy
   expect(width).toBe(first.pictureWidth);
 });
 
-test("the faders and the mono toggles are kept across recordings and a relaunch", async ({ launch }) => {
+test("the faders and the mono toggles are kept across a game's recordings and a relaunch", async ({ launch }) => {
   const first = await launch();
   await openRecording(first.page, ROCKET_LEAGUE, UNCUT);
   // Only the microphone starts in mono.
@@ -79,7 +79,7 @@ test("the faders and the mono toggles are kept across recordings and a relaunch"
   // Hovering a fader gives its exact level.
   await expect(fader(first.page, "System audio")).toHaveAttribute("title", /^−6\.0 dB/);
 
-  await test.step("another recording opens with the same mix", async () => {
+  await test.step("another recording of the game opens with the same mix", async () => {
     await crumb(first.page, ROCKET_LEAGUE).click();
     await openCard(first.page, CUT);
     await expectMix(first.page, { db: -6, mono: true }, { db: 3, mono: false });
@@ -93,6 +93,69 @@ test("the faders and the mono toggles are kept across recordings and a relaunch"
   await test.step("double-clicking a fader resets it to 0 dB", async () => {
     await fader(page, "System audio").dblclick();
     await expectMix(page, { db: 0, mono: true }, { db: 3, mono: false });
+  });
+});
+
+/** Leaves the editor for the games page, and opens a recording from there. */
+async function openFromEditor(page: Page, game: string, recording: string): Promise<void> {
+  await crumb(page, "Games").click();
+  await openRecording(page, game, recording);
+}
+
+test("a recording keeps its own mix, its game the last set in it, and a new game the last set anywhere", async ({
+  launch,
+}) => {
+  /** Three mixes, each as the game's track and then the microphone's. No two share both a level and a toggle. */
+  const first = [
+    { db: -3, mono: false },
+    { db: 3, mono: false },
+  ] as const;
+  const second = [
+    { db: -6, mono: true },
+    { db: 3, mono: false },
+  ] as const;
+  const third = [
+    { db: -3, mono: false },
+    { db: 0, mono: true },
+  ] as const;
+
+  const before = await launch();
+  await openRecording(before.page, ROCKET_LEAGUE, UNCUT);
+  await fader(before.page, "System audio").press("PageDown");
+  await fader(before.page, "Microphone").press("PageUp");
+  await monos(before.page).nth(1).click();
+  await expectMix(before.page, ...first);
+
+  await test.step("a game where no mix has been set opens with the one last set anywhere", async () => {
+    await openFromEditor(before.page, HADES, NO_MIC);
+    await expectMix(before.page, ...first);
+    await fader(before.page, "System audio").press("PageDown");
+    await monos(before.page).nth(0).click();
+    await expectMix(before.page, ...second);
+  });
+
+  await test.step("a recording with no mix of its own opens with the one last set in its game", async () => {
+    await openFromEditor(before.page, ROCKET_LEAGUE, CUT);
+    await expectMix(before.page, ...first);
+  });
+
+  // The app reopens on that recording, which still has no mix of its own.
+  await before.quit();
+  const { page } = await launch();
+  await editorReady(page);
+
+  await test.step("a game keeps its mix across a relaunch", async () => {
+    await expectMix(page, ...first);
+    await fader(page, "Microphone").press("PageDown");
+    await monos(page).nth(1).click();
+    await expectMix(page, ...third);
+  });
+
+  await test.step("and so does a recording, whatever has been set in its game since", async () => {
+    await openFromEditor(page, ROCKET_LEAGUE, UNCUT);
+    await expectMix(page, ...first);
+    await openFromEditor(page, HADES, NO_MIC);
+    await expectMix(page, ...second);
   });
 });
 

@@ -2,12 +2,12 @@
 
 clippet keeps its own files in the app's data folder, `%APPDATA%\clippet`.
 
-| File                | Holds                                                                     |
-| ------------------- | ------------------------------------------------------------------------- |
-| `config.json`       | The clips folder, the page to reopen, fader levels, mono choices, window. |
-| `trims.json`        | The start and end last selected on each recording.                        |
-| `thumbs/`           | The thumbnail cache.                                                      |
-| `clip-origins.json` | A cache of which recording each clip was cut from, and which part.        |
+| File                | Holds                                                                                    |
+| ------------------- | ---------------------------------------------------------------------------------------- |
+| `config.json`       | The clips folder, the page to reopen, the mix last set in each game and overall, window. |
+| `trims.json`        | For each recording, the start and end last selected and the mix last set.                |
+| `thumbs/`           | The thumbnail cache.                                                                     |
+| `clip-origins.json` | A cache of which recording each clip was cut from, and which part.                       |
 
 Nothing here says which clips exist or where they came from. Each clip's file carries that itself, as [Export](export.md) describes.
 

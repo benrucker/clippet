@@ -12,12 +12,14 @@ Recordings have multiple audio tracks, one for the microphone and one for system
 - The mix panel is as wide as its tracks need and no wider, so it is narrower for a recording with one track.
 - Every track has a fader for volume control and a mono toggle. The toggle sits above the fader, under the track's name.
 - The panel does not print a fader's level. A scale runs beside each fader, and hovering a fader gives its exact level. Double-clicking a fader resets it to 0 dB.
-- Volume and mono status persist across reloads and recordings.
+- A recording's mix is its fader levels and its mono toggles together. A change to either is kept across reloads. A recording opens with the first of these it has:
+  - the mix last set on that recording
+  - the mix last set on any recording of its game
+  - the mix last set on any recording at all
+  - every fader at 0 dB, and only the microphone in mono
 - Changing the volume or mono affects the preview in real time, with no buffer.
 - An Out meter shows the level of the mix. It stands apart from the tracks, behind a solid rule, because it is not one of them. Its Clip light is level with the mono toggles. It turns red when the mix passes full scale, which clips in the preview and in the export alike. The light stays red until it is clicked.
-- The microphone track is made mono automatically.
-  - The editor detects it by its name. For ShadowPlay's untitled pair of tracks, it is the second one.
-  - Toggling mono by hand overrides this, and the editor remembers that choice.
+- The editor detects the microphone track by its name. For ShadowPlay's untitled pair of tracks, it is the second one.
 
 ### Loading the audio
 

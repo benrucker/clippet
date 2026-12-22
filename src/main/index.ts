@@ -12,7 +12,8 @@ import { flushOrigins } from "./origins";
 import { probeOnce } from "./probe";
 import { installProtocol, registerScheme } from "./protocol";
 import { ensureThumb, flushThumbs, pruneThumbs } from "./thumbs";
-import { flushTrims, getTrim, pruneTrims, setTrim } from "./trims";
+import { flushTrims, getRemembered, pruneTrims, setMix, setTrim } from "./trims";
+import { isRecord } from "./versioned";
 
 registerScheme();
 // The mixer's AudioContext should run without waiting for a click.
@@ -114,6 +115,8 @@ function registerIpc(): void {
     if (patch.route) safe.route = patch.route;
     if (Array.isArray(patch.tracks)) safe.tracks = patch.tracks;
     if (Array.isArray(patch.monoChoice)) safe.monoChoice = patch.monoChoice;
+    if (isRecord(patch.gameTracks)) safe.gameTracks = patch.gameTracks;
+    if (isRecord(patch.gameMonoChoice)) safe.gameMonoChoice = patch.gameMonoChoice;
     updateConfig(safe);
   });
 
@@ -146,8 +149,8 @@ function registerIpc(): void {
   ipcMain.handle(IPC.clipProbe, async (_e, file: unknown): Promise<ProbeResult> => {
     try {
       const recording = requireClip(file);
-      const [info, trim] = await Promise.all([probeOnce(recording), getTrim(recording)]);
-      return { ok: true, info: { ...info, trim } };
+      const [info, remembered] = await Promise.all([probeOnce(recording), getRemembered(recording)]);
+      return { ok: true, info: { ...info, ...remembered } };
     } catch (e) {
       return { ok: false, error: errorMessage(e) };
     }
@@ -156,6 +159,17 @@ function registerIpc(): void {
   ipcMain.handle(IPC.trimSet, async (_e, file: unknown, trim: { start: unknown; end: unknown } | null) => {
     if (!isClipPath(file)) return;
     await setTrim(file, trim && typeof trim === "object" ? { start: Number(trim.start), end: Number(trim.end) } : null);
+  });
+
+  ipcMain.handle(IPC.mixSet, async (_e, file: unknown, tracks: unknown) => {
+    if (!isClipPath(file) || !Array.isArray(tracks)) return;
+    // `Array.from` fills a hole, which then fails the check for a level.
+    const mix = Array.from(tracks, (track: unknown) => (isRecord(track) ? track : {}));
+    await setMix(
+      file,
+      mix.map((track) => Number(track.db)),
+      mix.map((track) => track.mono === true),
+    );
   });
 
   ipcMain.handle(IPC.encoderGet, () => bestEncoder());

@@ -222,6 +222,8 @@ test("config.json of this version loads as it is, and a setting that does not fi
     clipsDir: "D:\\Clips",
     route: { name: "clip", game: "Hades", clip: "D:\\Clips\\Hades\\clips\\win.mp4" },
     tracks: [{ db: -6 }, { db: "loud" }],
+    gameTracks: { Hades: [{ db: 3 }, { db: "loud" }], Celeste: "quiet" },
+    gameMonoChoice: { Hades: [true, "both"], Celeste: "mono" },
     window: { width: "wide" },
   };
   const loaded = load(file, JSON.stringify(saved), configFormat);
@@ -229,6 +231,10 @@ test("config.json of this version loads as it is, and a setting that does not fi
   assert.deepEqual(loaded.route, saved.route);
   // A level that does not fit becomes 0 dB in its place.
   assert.deepEqual(loaded.tracks, [{ db: -6 }, { db: 0 }]);
+  // A game whose levels do not fit has none of its own, and the other games keep theirs.
+  assert.deepEqual(loaded.gameTracks, { Hades: [{ db: 3 }, { db: 0 }], Celeste: [] });
+  // A toggle that does not fit is one the game does not have.
+  assert.deepEqual(loaded.gameMonoChoice, { Hades: [true, null], Celeste: [] });
   assert.equal(loaded.window, undefined);
   assert.deepEqual(names(), ["notes.json"]);
 });
@@ -240,14 +246,39 @@ test("trims.json from before it had a version, which was the entries alone", (t)
     "D:\\Clips\\Hades\\boss.mp4": { s: 0, e: 31.5, m: 1763676602000, z: 2097152 },
   };
   assert.deepEqual(load(file, JSON.stringify(entries), trimsFormat), { clips: entries });
-  assert.deepEqual(JSON.parse(read("notes.json")), { version: 2, clips: entries });
+  assert.deepEqual(JSON.parse(read("notes.json")), { version: 3, clips: entries });
   assert.deepEqual(JSON.parse(read("notes.v1.json")), entries);
+});
+
+test("trims.json of version 2, whose every entry held a selection and no levels", (t) => {
+  const { file, names, read } = folder(t);
+  const saved = { version: 2, clips: { "D:\\Clips\\Hades\\run.mp4": { s: 5, e: 10, m: 1763762445000, z: 1048576 } } };
+  assert.deepEqual(load(file, JSON.stringify(saved), trimsFormat), { clips: saved.clips });
+  assert.deepEqual(names(), ["notes.json", "notes.v2.json"]);
+  assert.deepEqual(JSON.parse(read("notes.json")), { ...saved, version: 3 });
 });
 
 test("an entry of trims.json that does not fit is dropped by itself", (t) => {
   const { file, names } = folder(t);
-  const good = { s: 5, e: 10, m: 1763762445000, z: 1048576 };
-  const saved = { version: 2, clips: { "a.mp4": good, "b.mp4": { s: 5, e: 10 }, "c.mp4": "all of it" } };
-  assert.deepEqual(load(file, JSON.stringify(saved), trimsFormat), { clips: { "a.mp4": good } });
+  const stamp = { m: 1763762445000, z: 1048576 };
+  const good = { "a.mp4": { s: 5, e: 10, ...stamp }, "b.mp4": { db: [-6, 3], mono: [true, false], ...stamp } };
+  const bad = { "c.mp4": { s: 5, e: 10 }, "d.mp4": "all of it" };
+  const saved = { version: 3, clips: { ...good, ...bad } };
+  assert.deepEqual(load(file, JSON.stringify(saved), trimsFormat), { clips: good });
   assert.deepEqual(names(), ["notes.json"]);
+});
+
+test("a mix in trims.json that does not fit is forgotten, and the recording keeps its selection", (t) => {
+  const { file } = folder(t);
+  const trimmed = { s: 5, e: 10, m: 1763762445000, z: 1048576 };
+  const saved = {
+    version: 3,
+    clips: { "a.mp4": { ...trimmed, db: [-6, null], mono: [true, "both"] }, "b.mp4": { ...trimmed, db: "loud" } },
+  };
+  const loaded = load(file, JSON.stringify(saved), trimsFormat);
+  // As the file is next saved, which leaves out what was forgotten.
+  assert.deepEqual(JSON.parse(serialize(trimsFormat, loaded)), {
+    version: 3,
+    clips: { "a.mp4": trimmed, "b.mp4": trimmed },
+  });
 });
