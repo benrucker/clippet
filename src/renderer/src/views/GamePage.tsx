@@ -5,6 +5,7 @@ import { Thumb } from "../components/Thumb";
 import { api } from "../lib/api";
 import { baseName, fileSize, plural, rangeText, relativeDate, shortTime } from "../lib/format";
 import { useScrollMemory } from "../lib/nav";
+import { readAhead } from "../lib/readAhead";
 import { torn } from "../lib/torn";
 
 type Tab = "recordings" | "clips";
@@ -59,7 +60,7 @@ const RecordingCard = memo(function RecordingCard({
   onOpen: (recording: Recording) => void;
 }): JSX.Element {
   return (
-    <button type="button" className="card clip-card" onClick={() => onOpen(recording)}>
+    <button type="button" className="card clip-card" onClick={() => onOpen(recording)} {...readAhead(recording.path)}>
       <span className="card-face">
         <Thumb file={recording} style={{ viewTransitionName: hero ? "hero-clip" : undefined }}>
           {(thumb) => (

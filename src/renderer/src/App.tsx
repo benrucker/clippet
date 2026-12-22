@@ -32,7 +32,7 @@ export function App(): JSX.Element {
   }, []);
 
   const { job, start: startExport, cancel: cancelExport, dismiss: dismissExport } = useExportJob(rescan);
-  const { route, lastGame, lastOpened, restored, go, resetToGames } = useRoute(lib, scanned);
+  const { route, opened, lastGame, lastOpened, restored, go, resetToGames } = useRoute(lib, scanned);
 
   useEffect(() => {
     if (!clipsDir) return;
@@ -86,10 +86,14 @@ export function App(): JSX.Element {
   if (!clipsDir) {
     view = <Setup onChoose={chooseFolder} />;
   } else if (route.name === "editor") {
-    view = (
+    // Only a relaunch on the editor waits here. A page turn to it reads the recording first.
+    view = !opened ? (
+      <div className="view" />
+    ) : (
       <Editor
         key={route.recording}
         recordingPath={route.recording}
+        opened={opened}
         cuts={cuts}
         onBack={() => go({ name: "game", game: route.game })}
         rendering={job?.state === "rendering" ? job.name : null}

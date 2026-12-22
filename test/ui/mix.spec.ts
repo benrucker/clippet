@@ -1,7 +1,7 @@
 // The faders and the mono toggles: docs/editor.md, "Audio".
 
 import type { Locator, Page } from "@playwright/test";
-import { card, crumb, editorReady, expect, openRecording, select5To10, test } from "./app.ts";
+import { card, crumb, editorReady, expect, gameCard, openRecording, select5To10, test } from "./app.ts";
 import { CUT, GAME_HZ, MIC_HZ, ROCKET_LEAGUE, toneLevel, UNCUT } from "./library.ts";
 
 const fader = (page: Page, track: string): Locator => page.getByRole("slider", { name: `${track} volume` });
@@ -25,6 +25,37 @@ async function changeMix(page: Page): Promise<void> {
   await monos(page).nth(0).click();
   await monos(page).nth(1).click();
 }
+
+test("the editor opens with its mix in place, and nothing moves afterwards", async ({ launch }) => {
+  const { page } = await launch();
+  await gameCard(page, ROCKET_LEAGUE).click();
+  await expect(card(page, UNCUT)).toBeVisible();
+
+  // What the editor holds at the moment it is first on the page.
+  const atFirst = page.evaluate(
+    () =>
+      new Promise<{ faders: number; pictureWidth: number }>((resolve) => {
+        const seen = new MutationObserver(() => {
+          const picture = document.querySelector("video");
+          if (!picture) return;
+          seen.disconnect();
+          resolve({
+            faders: document.querySelectorAll('[role="slider"]').length,
+            pictureWidth: picture.getBoundingClientRect().width,
+          });
+        });
+        seen.observe(document.body, { childList: true, subtree: true });
+      }),
+  );
+  await card(page, UNCUT).click();
+  const first = await atFirst;
+  await editorReady(page);
+
+  expect(first.faders).toBe(2);
+  await expect(page.getByRole("slider")).toHaveCount(2);
+  const width = await page.locator("video").evaluate((picture) => picture.getBoundingClientRect().width);
+  expect(width).toBe(first.pictureWidth);
+});
 
 test("the faders and the mono toggles are kept across recordings and a relaunch", async ({ launch }) => {
   const first = await launch();

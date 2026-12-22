@@ -9,7 +9,7 @@ import { bestEncoder, detectEncoders } from "./encoders";
 import { cancelExport, exportClip } from "./exporter";
 import { scanLibrary } from "./library";
 import { flushOrigins } from "./origins";
-import { probe } from "./probe";
+import { probeOnce } from "./probe";
 import { installProtocol, registerScheme } from "./protocol";
 import { ensureThumb } from "./thumbs";
 import { flushTrims, getTrim, pruneTrims, setTrim } from "./trims";
@@ -142,7 +142,7 @@ function registerIpc(): void {
   ipcMain.handle(IPC.clipProbe, async (_e, file: unknown): Promise<ProbeResult> => {
     try {
       const recording = requireClip(file);
-      const [info, trim] = await Promise.all([probe(recording), getTrim(recording)]);
+      const [info, trim] = await Promise.all([probeOnce(recording), getTrim(recording)]);
       return { ok: true, info: { ...info, trim } };
     } catch (e) {
       return { ok: false, error: errorMessage(e) };

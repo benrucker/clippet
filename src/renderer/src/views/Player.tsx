@@ -8,6 +8,7 @@ import { Screen } from "../components/Screen";
 import { api } from "../lib/api";
 import { baseName, clock, rangeText } from "../lib/format";
 import type { Mixer } from "../lib/mixer";
+import { readAhead } from "../lib/readAhead";
 import { useShortcuts } from "./editor/useShortcuts";
 import { useTransport } from "./editor/useTransport";
 
@@ -140,6 +141,7 @@ export function Player({ clipPath, clip, autoPlay, onBack, onOpenRecording }: Pr
                 type="button"
                 className="btn"
                 onClick={() => onOpenRecording(recording, part)}
+                {...readAhead(recording)}
                 title={
                   part
                     ? "Open the recording in the editor, with this part selected"

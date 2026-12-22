@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef } from "react";
-import type { Library, Route } from "@shared/types";
+import type { Library, ProbeResult, Route } from "@shared/types";
 import { api } from "./api";
 import { withTransition, type NavKind } from "./nav";
 
@@ -7,6 +7,12 @@ const DEPTH: Record<Route["name"], number> = { games: 0, game: 1, editor: 2, cli
 
 interface RouteState {
   route: Route;
+  /**
+   * What reading the editor's recording gave. A page turns to the editor once this is known, so
+   * the editor opens whole. It is null on every other page, and after a relaunch on the editor
+   * until the recording has been read.
+   */
+  opened: ProbeResult | null;
   // Where the user just was, so the page they return to can land its card under the picture.
   lastGame: string | null;
   /** The recording or the clip that was last open, by its path. */
@@ -15,12 +21,27 @@ interface RouteState {
   restored: boolean;
 }
 
-const routeReducer = (from: Pick<RouteState, "lastGame" | "lastOpened">, route: Route): RouteState => ({
+const arriveAt = (
+  from: Pick<RouteState, "lastGame" | "lastOpened">,
+  route: Route,
+  opened: ProbeResult | null,
+): RouteState => ({
   route,
+  opened,
   lastGame: route.name !== "games" ? route.game : from.lastGame,
   lastOpened: route.name === "editor" ? route.recording : route.name === "clip" ? route.clip : from.lastOpened,
   restored: false,
 });
+
+/** A page was opened, or the recording of the editor the app reopened on has been read. */
+type RouteEvent = { arrived: Route; opened: ProbeResult | null } | { read: ProbeResult; recording: string };
+
+function routeReducer(state: RouteState, event: RouteEvent): RouteState {
+  if ("arrived" in event) return arriveAt(state, event.arrived, event.opened);
+  const { route } = state;
+  const awaited = route.name === "editor" && route.recording === event.recording && !state.opened;
+  return awaited ? { ...state, opened: event.read } : state;
+}
 
 function sameRoute(a: Route, b: Route): boolean {
   if (a.name !== b.name) return false;
@@ -74,37 +95,67 @@ interface RouteNavigation extends RouteState {
  * counts as gone.
  */
 export function useRoute(lib: Library | null, scanned: boolean): RouteNavigation {
-  const [state, setRoute] = useReducer(routeReducer, api.initialConfig.route, (initial) => ({
-    ...routeReducer({ lastGame: null, lastOpened: null }, initial),
+  const [state, dispatch] = useReducer(routeReducer, api.initialConfig.route, (initial) => ({
+    ...arriveAt({ lastGame: null, lastOpened: null }, initial, null),
     restored: true,
   }));
-  const { route } = state;
+  const { route, opened } = state;
   const history = useRef(historyEndingAt(api.initialConfig.route));
   const latest = useRef({ route, lib, scanned });
   useLayoutEffect(() => {
     latest.current = { route, lib, scanned };
   }, [route, lib, scanned]);
 
-  const transitionTo = useCallback((next: Route, kind?: NavKind) => {
-    const from = latest.current.route;
-    const direction = DEPTH[next.name] >= DEPTH[from.name] ? "forward" : "back";
-    api.setConfig({ route: next });
-    withTransition(kind ?? direction, () => setRoute(next));
+  /** Counts the pages asked for, so that only the last one asked for is turned to. */
+  const asked = useRef(0);
+
+  /**
+   * Turns to a page, and calls `visit` as it does. The editor's recording is read first, so that
+   * the editor is whole when the page turns to it. Pointing at a recording has read it already
+   * (see readAhead.ts), so this is a round trip to the main process and not a wait for ffprobe.
+   */
+  const transitionTo = useCallback((next: Route, kind: NavKind | undefined, visit: () => void) => {
+    const mine = ++asked.current;
+    const arrive = (read: ProbeResult | null): void => {
+      if (mine !== asked.current) return;
+      visit();
+      const from = latest.current.route;
+      const direction = DEPTH[next.name] >= DEPTH[from.name] ? "forward" : "back";
+      api.setConfig({ route: next });
+      withTransition(kind ?? direction, () => dispatch({ arrived: next, opened: read }));
+    };
+    if (next.name === "editor") void api.probe(next.recording).then(arrive);
+    else arrive(null);
   }, []);
 
   const go = useCallback(
     (next: Route, kind?: NavKind) => {
-      const { entries } = history.current;
-      entries.splice(++history.current.index, Infinity, next);
-      transitionTo(next, kind);
+      transitionTo(next, kind, () => {
+        history.current.entries.splice(++history.current.index, Infinity, next);
+      });
     },
     [transitionTo],
   );
 
   const resetToGames = useCallback(() => {
+    // A page still waiting for its recording to be read is not turned to after this.
+    asked.current++;
     history.current = historyEndingAt({ name: "games" });
-    setRoute({ name: "games" });
+    dispatch({ arrived: { name: "games" }, opened: null });
   }, []);
+
+  // The app reopened on the editor, which no page turn has read the recording for.
+  useEffect(() => {
+    if (route.name !== "editor" || opened) return;
+    const { recording } = route;
+    let live = true;
+    void api.probe(recording).then((read) => {
+      if (live) dispatch({ read, recording });
+    });
+    return () => {
+      live = false;
+    };
+  }, [route, opened]);
 
   /** Step back or forward through the visited pages, past any that are gone or would change nothing. */
   const stepThroughHistory = useCallback(
@@ -114,8 +165,9 @@ export function useRoute(lib: Library | null, scanned: boolean): RouteNavigation
       for (let index = history.current.index + step; index >= 0 && index < entries.length; index += step) {
         const entry = entries[index]!;
         if (sameRoute(entry, now.route) || (now.scanned && !routeExists(entry, now.lib))) continue;
-        history.current.index = index;
-        transitionTo(entry);
+        transitionTo(entry, undefined, () => {
+          history.current.index = index;
+        });
         return;
       }
     },

@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from "react";
-import type { Clip, ExportRequest, RecordingInfo } from "@shared/types";
+import type { Clip, ExportRequest, ProbeResult } from "@shared/types";
 import { CantOpen } from "../components/CantOpen";
 import { KeyLegend } from "../components/KeyLegend";
 import { MixerPanel, type MixerPanelHandle } from "../components/MixerPanel";
 import { PlayButton, PlayFromStartButton } from "../components/PlayButton";
 import { Screen } from "../components/Screen";
 import { Timeline, type TimelineHandle, type TimelineMark } from "../components/Timeline";
-import { api } from "../lib/api";
 import { clock } from "../lib/format";
 import { isWholeClip, restoreTrim } from "../lib/selection";
 import { ExportPanel } from "./editor/ExportPanel";
@@ -19,6 +18,8 @@ import { useTransport } from "./editor/useTransport";
 
 interface Props {
   recordingPath: string;
+  /** What reading the recording gave. It is read before the editor opens, so the editor opens whole. */
+  opened: ProbeResult;
   /** The clips already cut from this recording. The timeline marks the part each one holds. */
   cuts: Clip[];
   onBack: () => void;
@@ -33,27 +34,16 @@ interface Props {
 /** What the meters are fed while there is no mixer to read. */
 const NO_LEVELS = new Float32Array(2);
 
-export function Editor({ recordingPath, cuts, onBack, rendering, failure, onExport }: Props): JSX.Element {
-  const [info, setInfo] = useState<RecordingInfo | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+export function Editor({ recordingPath, opened, cuts, onBack, rendering, failure, onExport }: Props): JSX.Element {
+  const info = opened.ok ? opened.info : null;
+  const [undecodable, setUndecodable] = useState<string | null>(null);
+  const loadError = opened.ok ? undecodable : opened.error;
 
   const video = useRef<HTMLVideoElement>(null);
   const timeline = useRef<TimelineHandle>(null);
   const panel = useRef<MixerPanelHandle>(null);
   const timeText = useRef<HTMLSpanElement>(null);
   const lastWaveform = useRef(0);
-
-  useEffect(() => {
-    let live = true;
-    void api.probe(recordingPath).then((r) => {
-      if (!live) return;
-      if (r.ok) setInfo(r.info);
-      else setLoadError(r.error);
-    });
-    return () => {
-      live = false;
-    };
-  }, [recordingPath]);
 
   const selection = useSelection(recordingPath, info);
   const audio = useAudio(info, video);
@@ -143,7 +133,7 @@ export function Editor({ recordingPath, cuts, onBack, rendering, failure, onExpo
           // Silent, because the mixer plays the audio. Without a mixer the video plays its own.
           muted={audio.fallback !== "video"}
           onClick={toggle}
-          onError={() => setLoadError("The video could not be decoded for preview.")}
+          onError={() => setUndecodable("The video could not be decoded for preview.")}
           {...transport.videoEvents}
         />
 
@@ -209,7 +199,7 @@ export function Editor({ recordingPath, cuts, onBack, rendering, failure, onExpo
       <div className="side">
         <MixerPanel
           ref={panel}
-          tracks={info?.audio ?? null}
+          tracks={info?.audio ?? []}
           settings={audio.settings}
           fallback={audio.fallback}
           onChange={audio.change}

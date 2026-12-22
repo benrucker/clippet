@@ -1,5 +1,6 @@
+import fs from "node:fs/promises";
 import { CLIP_TAGS } from "@shared/ffgraph";
-import type { AudioTrackInfo, ClipOrigin, RecordingInfo } from "@shared/types";
+import { fileKey, type AudioTrackInfo, type ClipOrigin, type RecordingInfo } from "@shared/types";
 import { FFPROBE, run } from "./ffmpeg";
 
 interface ProbeStream {
@@ -66,6 +67,27 @@ export async function probe(file: string): Promise<RecordingInfo> {
     pixFmt: video.pix_fmt ?? "",
     audio: nameTracks(streams.filter((s) => s.codec_type === "audio")),
   };
+}
+
+/** What `probe` gave for each file it has read here, by the file as it was then. */
+const reads = new Map<string, Promise<RecordingInfo>>();
+
+/**
+ * `probe`, run once for a file for as long as the file stays as it is. ffprobe takes about 50 ms.
+ * A recording is read when it is pointed at, so that opening it does not wait for that.
+ */
+export async function probeOnce(file: string): Promise<RecordingInfo> {
+  const stat = await fs.stat(file).catch(() => null);
+  // ffprobe says what is wrong with a file that cannot be read.
+  if (!stat) return probe(file);
+  const key = fileKey({ path: file, mtimeMs: stat.mtimeMs, size: stat.size });
+  const known = reads.get(key);
+  if (known) return known;
+  const reading = probe(file);
+  reads.set(key, reading);
+  // A read that failed is made again the next time.
+  reading.catch(() => reads.delete(key));
+  return reading;
 }
 
 /**

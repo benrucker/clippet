@@ -6,6 +6,8 @@ The app overall should feel close to native. Scrolling should be buttery smooth,
 
 Hangs, crashes, and hitches are not acceptable.
 
+A click on a recording turns the page at once. The editor needs the recording read before it opens, and that read is made when the recording's card is pointed at or focused, ahead of the click.
+
 The timeline never lags while the playhead or a handle is dragged. The video keeps up as well as it can, but never at the timeline's expense.
 
 ## Measuring

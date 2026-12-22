@@ -2,11 +2,14 @@
 
 The editor opens a recording, and cuts clips from it. The [library](library.md) page says what each is.
 
+The editor opens whole. When the page turns to it, the mix panel already has every track and the timeline its length, so nothing moves or changes size afterwards.
+
 ## Audio
 
 Recordings have multiple audio tracks, one for the microphone and one for system audio. The microphone track probably has all its audio in the left channel.
 
 - The editor shows and plays every audio track, with its name.
+- The mix panel is as wide as its tracks need and no wider, so it is narrower for a recording with one track.
 - Every track has a fader for volume control and a mono toggle. The toggle sits above the fader, under the track's name.
 - The panel does not print a fader's level. A scale runs beside each fader, and hovering a fader gives its exact level. Double-clicking a fader resets it to 0 dB.
 - Volume and mono status persist across reloads and recordings.

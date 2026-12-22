@@ -18,8 +18,7 @@ export interface MixerPanelHandle {
 }
 
 interface Props {
-  /** `null` while the clip is still being read. */
-  tracks: AudioTrackInfo[] | null;
+  tracks: AudioTrackInfo[];
   settings: TrackSetting[];
   /** Set when the preview is not playing this clip's audio the usual way. The panel says so. */
   fallback?: AudioFallback;
@@ -137,7 +136,7 @@ const Scale = (): JSX.Element => (
 );
 
 export const MixerPanel = forwardRef<MixerPanelHandle, Props>(function MixerPanel(
-  { tracks: loaded, settings, fallback, onChange },
+  { tracks, settings, fallback, onChange },
   ref,
 ): JSX.Element {
   const covers = useRef<(HTMLElement | null)[]>([]);
@@ -149,7 +148,6 @@ export const MixerPanel = forwardRef<MixerPanelHandle, Props>(function MixerPane
     clipped.current = on;
     clipLight.current?.classList.toggle("is-lit", on);
   };
-  const tracks = loaded ?? [];
   const said = fallback && tracks.length > 0 ? FALLBACKS[fallback] : null;
 
   useImperativeHandle(ref, () => ({
@@ -198,7 +196,7 @@ export const MixerPanel = forwardRef<MixerPanelHandle, Props>(function MixerPane
         </span>
       </header>
       {tracks.length === 0 ? (
-        <p className="mixer-empty">{loaded && "This clip has no audio tracks."}</p>
+        <p className="mixer-empty">This clip has no audio tracks.</p>
       ) : (
         <div className="strips">
           {tracks.map((t, i) => {
