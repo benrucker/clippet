@@ -4,8 +4,8 @@ import path from "node:path";
 import { fileKey, NO_THUMB, type MicState, type ThumbResult } from "@shared/types";
 import { thumbUrl } from "@shared/urls";
 import { FFMPEG, run } from "./ffmpeg";
-import { userFile } from "./jsonFile";
-import { pool } from "./pool";
+import { jsonCache, userFile } from "./jsonFile";
+import { oneAtATime, pool } from "./pool";
 import { probe } from "./probe";
 
 // Thumbnails are cached on disk, keyed by path + mtime + size, so a file that
@@ -18,8 +18,8 @@ const CONCURRENCY = 3;
 const KEY_LENGTH = 24;
 const IMAGE_NAME = new RegExp(`^[a-f0-9]{${KEY_LENGTH}}\\.jpg$`);
 
-const thumbsDir = (): string => userFile("thumbs");
-const indexFile = (): string => path.join(thumbsDir(), "index.json");
+const THUMBS = "thumbs";
+const thumbsDir = (): string => userFile(THUMBS);
 
 /** The cached image a thumbnail URL names, or null when the name is not one of ours. */
 export function thumbPath(name: string): string | null {
@@ -30,42 +30,21 @@ interface Entry {
   d: number;
   mic: MicState;
 }
-/** Bare numbers are entries written before the microphone check existed. */
-type Index = Record<string, Entry | number>;
 
 /** A track that never rises above this is a muted or unplugged microphone, not a quiet room. */
 const SILENCE_DB = -70;
 
-let index: Promise<Index> | null = null;
-let indexTimer: NodeJS.Timeout | null = null;
-const pending = new Map<string, Promise<ThumbResult>>();
+/**
+ * What is known of each image, by its cache key. A bare number is an entry
+ * written before the microphone check existed. Thumbnails can keep coming for
+ * minutes, as a library is scrolled through for the first time.
+ */
+const index = jsonCache<Entry | number>(`${THUMBS}/index.json`, { every: 1500 });
+const making = oneAtATime<ThumbResult>();
 /** Newest request first: whatever just scrolled into view matters most. */
 const enqueue = pool(CONCURRENCY);
 
-/** One read, however many thumbnails are asked for at once: every caller shares the same object. */
-function loadIndex(): Promise<Index> {
-  index ??= (async () => {
-    await fs.mkdir(thumbsDir(), { recursive: true });
-    try {
-      return JSON.parse(await fs.readFile(indexFile(), "utf-8")) as Index;
-    } catch {
-      return {};
-    }
-  })().catch((e: unknown) => {
-    // The folder could not be made. Let the next request try again.
-    index = null;
-    throw e;
-  });
-  return index;
-}
-
-function saveIndexSoon(idx: Index): void {
-  if (indexTimer) return;
-  indexTimer = setTimeout(() => {
-    indexTimer = null;
-    fs.writeFile(indexFile(), JSON.stringify(idx)).catch(() => {});
-  }, 1500);
-}
+export const flushThumbs = index.flush;
 
 async function exists(p: string): Promise<boolean> {
   try {
@@ -114,34 +93,27 @@ async function micState(clip: string): Promise<MicState> {
   }
 }
 
+async function thumbOf(clip: string): Promise<ThumbResult> {
+  await fs.mkdir(thumbsDir(), { recursive: true });
+  const st = await fs.stat(clip);
+  const state = fileKey({ path: clip, mtimeMs: st.mtimeMs, size: st.size });
+  const key = createHash("sha1").update(state).digest("hex").slice(0, KEY_LENGTH);
+  const name = `${key}.jpg`;
+  const out = path.join(thumbsDir(), name);
+  const url = thumbUrl(name);
+  // An entry only counts while its image is still on disk.
+  const entry = index.get(key);
+  const known = entry !== undefined && (await exists(out)) ? entry : undefined;
+  if (typeof known === "object") return { url, duration: known.d, mic: known.mic };
+
+  return enqueue(async () => {
+    // A bare duration means the image is there and only the microphone check is missing.
+    const [duration, mic] = await Promise.all([known ?? generate(clip, out), micState(clip)]);
+    index.set(key, { d: duration, mic });
+    return { url, duration, mic, fresh: known === undefined };
+  });
+}
+
 export function ensureThumb(clip: string): Promise<ThumbResult> {
-  const existing = pending.get(clip);
-  if (existing) return existing;
-
-  const p = (async (): Promise<ThumbResult> => {
-    const idx = await loadIndex();
-    const st = await fs.stat(clip);
-    const state = fileKey({ path: clip, mtimeMs: st.mtimeMs, size: st.size });
-    const key = createHash("sha1").update(state).digest("hex").slice(0, KEY_LENGTH);
-    const name = `${key}.jpg`;
-    const out = path.join(thumbsDir(), name);
-    const url = thumbUrl(name);
-    // An entry only counts while its image is still on disk.
-    const entry = idx[key];
-    const known = entry !== undefined && (await exists(out)) ? entry : undefined;
-    if (typeof known === "object") return { url, duration: known.d, mic: known.mic };
-
-    return enqueue(async () => {
-      // A bare duration means the image is there and only the microphone check is missing.
-      const [duration, mic] = await Promise.all([known ?? generate(clip, out), micState(clip)]);
-      idx[key] = { d: duration, mic };
-      saveIndexSoon(idx);
-      return { url, duration, mic, fresh: known === undefined };
-    });
-  })()
-    .catch((): ThumbResult => NO_THUMB)
-    .finally(() => pending.delete(clip));
-
-  pending.set(clip, p);
-  return p;
+  return making(clip, () => thumbOf(clip).catch((): ThumbResult => NO_THUMB));
 }

@@ -11,7 +11,7 @@ import { scanLibrary } from "./library";
 import { flushOrigins } from "./origins";
 import { probeOnce } from "./probe";
 import { installProtocol, registerScheme } from "./protocol";
-import { ensureThumb } from "./thumbs";
+import { ensureThumb, flushThumbs } from "./thumbs";
 import { flushTrims, getTrim, pruneTrims, setTrim } from "./trims";
 
 registerScheme();
@@ -199,6 +199,7 @@ if (!app.requestSingleInstanceLock()) {
     flushConfig();
     flushTrims();
     flushOrigins();
+    flushThumbs();
   });
   app.on("window-all-closed", () => app.quit());
 }

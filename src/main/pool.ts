@@ -26,3 +26,19 @@ export function pool(size: number): <T>(job: () => Promise<T>) => Promise<T> {
       pump();
     });
 }
+
+/**
+ * One run of a job for a key at a time. The returned function starts `job`
+ * unless one for `key` is under way, and then gives that one's promise instead.
+ * Nothing is kept once the job is over.
+ */
+export function oneAtATime<T>(): (key: string, job: () => Promise<T>) => Promise<T> {
+  const underWay = new Map<string, Promise<T>>();
+  return (key, job) => {
+    const running = underWay.get(key);
+    if (running) return running;
+    const started = job().finally(() => underWay.delete(key));
+    underWay.set(key, started);
+    return started;
+  };
+}
