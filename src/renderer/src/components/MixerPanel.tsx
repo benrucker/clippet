@@ -13,7 +13,7 @@ import { ampToPos, dbToPos, FADER_TICKS, formatDb, posToDb } from "../lib/fader"
 import type { AudioFallback } from "../lib/mixer";
 
 export interface MixerPanelHandle {
-  /** Feed the latest post-fader peaks; called once per animation frame. */
+  /** Feed the post-fader peaks since the last call; called once per animation frame. */
   tick: (levels: Float32Array, dt: number) => void;
 }
 
@@ -168,7 +168,6 @@ export const MixerPanel = forwardRef<MixerPanelHandle, Props>(function MixerPane
       // The light stays on once that has happened, until it is clicked.
       const bus = levels.length - 2;
       if (!clipped.current && Math.max(levels[bus] ?? 0, levels[bus + 1] ?? 0) > 1) showClipped(true);
-      levels.fill(0);
     },
   }));
 

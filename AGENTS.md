@@ -27,7 +27,7 @@ This builds, packages and silently installs over the existing copy. If the insta
 - `pnpm typecheck`: type-check main and renderer
 - `pnpm lint`: lint with oxlint. `pnpm lint:fix` applies the safe fixes
 - `pnpm fmt`: format with oxfmt. `pnpm fmt:check` only reports
-- `pnpm test`: run the unit tests in `test/`. They check the mp4 reader against ffprobe, what a drag on the timeline decodes and shows, which page a click or a thumb button turns to, what playback does to the video and the mixer, what a rescan keeps, what is remembered of the mix, the rules of an export's name and encoders, and how `pnpm perf` judges a run
+- `pnpm test`: run the unit tests in `test/`. They check the mp4 reader against ffprobe, what a drag on the timeline decodes and shows, which page a click or a thumb button turns to, what playback does to the video and the mixer, how a recording's audio is streamed, what a rescan keeps, what is remembered of the mix, the rules of an export's name and encoders, and how `pnpm perf` judges a run
 - `pnpm test:ui`: build the app and run the UI tests in `test/ui/`. They click through the built app and check what its pages and the disk then hold
 - `pnpm perf`: measure playback and timeline drags on the full-resolution test clip, and compare them with earlier runs on this machine. It shows the app's window for under a minute. Run it after a change to playback, the timeline or the editor. `docs/performance.md` has what it measures
 - `pnpm validate:levels`: check that preview and export audio levels match within 0.1 dB per track, ignoring moments that clip
@@ -64,6 +64,7 @@ A decision that depends on what happened before is made in a `*State.ts` file. I
 - `dragWorkerState.ts` and `dragPictureState.ts` decide what a drag on the timeline decodes and shows. `dragWorker.ts` and `dragPicture.ts` carry it out.
 - `routeState.ts` decides which page the app is on and what Back and Forward step to. `useRoute.ts` carries it out.
 - `transportState.ts` decides what playback, a seek and a drag do to the video, the mixer and the drag picture, frame by frame. `useTransport.ts` tells it what the video and the mixer are doing and carries it out.
+- `mixerLoadState.ts` decides how a recording's audio comes in: whether it fits in memory, when a stream starts around the playhead, how far ahead it reads, and whether the audio at the playhead is ready. `mixer.ts` reads the tracks and feeds the worklet as it decides.
 
 A source file that a unit test loads runs under Node as it is. It may import from `@shared/`, which `test/shared.ts` resolves, and types from anywhere. Any other import needs the file's `.ts` extension, which the renderer's own files do not use, so keep such a file free of them.
 

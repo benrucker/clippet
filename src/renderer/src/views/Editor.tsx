@@ -43,7 +43,8 @@ export function Editor({ recordingPath, opened, cuts, onBack, rendering, failure
   const timeline = useRef<TimelineHandle>(null);
   const panel = useRef<MixerPanelHandle>(null);
   const timeText = useRef<HTMLSpanElement>(null);
-  const lastWaveform = useRef(0);
+  /** The waveforms as the timeline last drew them: which version of the mixer's, and when. */
+  const drawn = useRef({ version: 0, at: 0 });
 
   const selection = useSelection(recordingPath, info);
   const audio = useAudio(info, video);
@@ -60,10 +61,9 @@ export function Editor({ recordingPath, opened, cuts, onBack, rendering, failure
   const onFrame = useCallback(
     (dt: number, now: number) => {
       const m = mixer.current;
-      panel.current?.tick(m ? m.levels : NO_LEVELS, dt);
-      if (m?.peaksDirty && now - lastWaveform.current > 90) {
-        m.peaksDirty = false;
-        lastWaveform.current = now;
+      panel.current?.tick(m ? m.takeLevels() : NO_LEVELS, dt);
+      if (m && m.peaksVersion !== drawn.current.version && now - drawn.current.at > 90) {
+        drawn.current = { version: m.peaksVersion, at: now };
         timeline.current?.redraw();
       }
     },
