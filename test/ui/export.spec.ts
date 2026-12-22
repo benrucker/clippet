@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { card, cards, editorReady, expect, openRecording, select5To10, selection, test } from "./app.ts";
-import { CLIP, CUT, probe, ROCKET_LEAGUE, UNCUT } from "./library.ts";
+import { CLIP, CUT, HADES, NO_MIC, probe, repeat, ROCKET_LEAGUE, UNCUT } from "./library.ts";
 
 /** A file as it is now: what it holds and when it was last changed. */
 const state = (file: string): { hash: string; changed: number } => ({
@@ -84,4 +84,28 @@ test("a clip whose name is taken gets a number after it", async ({ launch, libra
   await expect(page.getByRole("status")).toContainText(`${CLIP} (2).mp4`);
   expect(fs.existsSync(library.clip(ROCKET_LEAGUE, `${CLIP} (2)`))).toBe(true);
   expect(state(library.clip(ROCKET_LEAGUE, CLIP))).toEqual(taken);
+});
+
+test("a cancelled export leaves nothing behind", async ({ launch, library }) => {
+  // Eight minutes long, so that the render is still going when Cancel is pressed.
+  const long = "Hades 2026.11.22 - 20.00.00.05.DVR";
+  repeat(library.recording(HADES, NO_MIC), library.recording(HADES, long), 40);
+  const folder = path.dirname(library.recording(HADES, long));
+  const before = fs.readdirSync(folder).sort();
+
+  const { page } = await launch();
+  await openRecording(page, HADES, long);
+  await page.getByRole("button", { name: "Export", exact: true }).click();
+
+  const readout = page.getByRole("status");
+  // Under way, and not only asked for: ffmpeg has written some of the clip.
+  await expect(readout.getByRole("progressbar")).not.toHaveAttribute("aria-valuenow", "0");
+  expect(fs.readdirSync(path.join(folder, "clips"))).toHaveLength(1);
+  await readout.getByRole("button", { name: "Cancel" }).click();
+
+  // The title bar has nothing to say of it, and the recording can be exported again.
+  await expect(readout).toHaveCount(0);
+  await expect(card(page, long)).not.toContainText("Rendering");
+  // Hades had no clips, so the folder the render was made in is gone too.
+  expect(fs.readdirSync(folder).sort()).toEqual(before);
 });

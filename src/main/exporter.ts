@@ -1,4 +1,4 @@
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { errorMessage } from "@shared/errors";
@@ -11,31 +11,30 @@ import { FFMPEG } from "./ffmpeg";
 import { CLIPS_DIR } from "./library";
 import { probe } from "./probe";
 
-/** One export at a time. `child` is the ffmpeg process of the attempt in flight. */
-interface Job {
-  child: ChildProcess | null;
-  cancelled: boolean;
-}
-
-let current: Job | null = null;
+/** How to stop the export that is running. There is one at a time. */
+let current: AbortController | null = null;
 
 export function cancelExport(): void {
-  if (!current) return;
-  current.cancelled = true;
-  current.child?.kill();
+  current?.abort();
 }
 
 const fail = (error: string): ExportResult => ({ ok: false, cancelled: false, error });
 
+/**
+ * Runs ffmpeg to its end. Aborting `signal` kills it, and the encode then
+ * counts as failed. Either way it resolves once ffmpeg has gone, and with it
+ * its hold on the file it was writing.
+ */
 function encode(
-  job: Job,
   args: string[],
   duration: number,
+  signal: AbortSignal,
   onFraction: (f: number) => void,
 ): Promise<{ ok: boolean; log: string }> {
   return new Promise((resolve) => {
     const child = spawn(FFMPEG, args, { windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
-    job.child = child;
+    const kill = (): void => void child.kill();
+    signal.addEventListener("abort", kill, { once: true });
     let log = "";
     let buf = "";
     child.stdout.on("data", (d: Buffer) => {
@@ -50,28 +49,32 @@ function encode(
     child.stderr.on("data", (d: Buffer) => {
       log = (log + d.toString()).slice(-4000);
     });
-    child.on("error", (e) => resolve({ ok: false, log: String(e) }));
-    child.on("close", (code) => resolve({ ok: code === 0, log }));
+    const over = (result: { ok: boolean; log: string }): void => {
+      signal.removeEventListener("abort", kill);
+      resolve(result);
+    };
+    child.on("error", (e) => over({ ok: false, log: String(e) }));
+    child.on("close", (code) => over({ ok: code === 0, log }));
   });
 }
 
 /**
  * Renders with the first encoder on the ladder that manages it. When none
- * does, `log` is what the last one had to say. A cancelled job starts no
- * further attempt, including the first.
+ * does, `log` is what the last one had to say. Once `signal` has aborted no
+ * further attempt is started, including the first.
  */
 async function render(
-  job: Job,
   args: Omit<ExportArgs, "encoder">,
   ladder: EncoderId[],
+  signal: AbortSignal,
   onProgress: (p: ExportProgress) => void,
 ): Promise<{ ok: boolean; log: string }> {
   let log = "";
   for (const encoder of ladder) {
-    if (job.cancelled) break;
+    if (signal.aborted) break;
     const label = ENCODER_LABELS[encoder];
     onProgress({ fraction: 0, encoder: label });
-    const r = await encode(job, exportArgs({ ...args, encoder }), args.duration, (fraction) =>
+    const r = await encode(exportArgs({ ...args, encoder }), args.duration, signal, (fraction) =>
       onProgress({ fraction, encoder: label }),
     );
     if (r.ok) return r;
@@ -130,7 +133,7 @@ async function publish(
  */
 export async function exportClip(req: ExportRequest, onProgress: (p: ExportProgress) => void): Promise<ExportResult> {
   if (current) return fail("An export is already running");
-  const job: Job = (current = { child: null, cancelled: false });
+  const { signal } = (current = new AbortController());
   const clipsFolder = path.join(path.dirname(req.path), CLIPS_DIR);
   // Rendered where it will be kept, so giving it its name is a rename and never a copy.
   const tmp = path.join(clipsFolder, `.clippet-${process.pid}-${Date.now()}.tmp`);
@@ -153,12 +156,12 @@ export async function exportClip(req: ExportRequest, onProgress: (p: ExportProgr
     }));
 
     const rendered = await render(
-      job,
       { input: req.path, output: tmp, start, duration, tracks, source: path.basename(req.path) },
       encoderLadder(available, info.pixFmt),
+      signal,
       onProgress,
     );
-    if (job.cancelled) return { ok: false, cancelled: true, error: "Export cancelled" };
+    if (signal.aborted) return { ok: false, cancelled: true, error: "Export cancelled" };
     if (!rendered.ok) {
       // oxlint-disable-next-line unicorn/prefer-array-find -- findLast is not in the ES2022 lib this compiles against
       const reason = rendered.log.trim().split("\n").filter(Boolean).pop() ?? "unknown error";

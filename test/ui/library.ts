@@ -146,6 +146,17 @@ export function layOut(media: Media, root: string): Library {
   };
 }
 
+/** Makes `to` hold `from` played `times` over. Nothing is encoded again, so it is quick. */
+export function repeat(from: string, to: string, times: number): void {
+  // oxfmt-ignore
+  run(FFMPEG, [
+    "-v", "error", "-y",
+    "-stream_loop", String(times - 1), "-i", from,
+    "-map", "0", "-c", "copy",
+    to,
+  ]);
+}
+
 /** What a video file says about itself. */
 export interface Probed {
   /** Its length in seconds. */
