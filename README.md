@@ -1,33 +1,36 @@
 # Clippet
 
-Mix and trim clips.
+> Clip it! Clip it!
 
-Clippet is a Windows app for ShadowPlay captures. Open a recording, pick the part worth keeping, balance the game audio against your microphone, and export it as a clip.
+Clippet is the perfect tool for me to use to mix/trim my ShadowPlay clips.
+
+## Why it exists
+
+ShadowPlay/NVIDIA Instant Replay records my microphone in only the left ear, so I enabled the "Separate tracks" feature. To mix the audio back into one track, I used to rely on ffmpeg scripts on my PATH and Windows 10's video trimmer in Photos. This was a multi-step process that involves 3 copies of the same clip just to get it to a point where I can send it to my friends. And it wasn't foolproof either - if my microphone was too quiet in the mix, I'd just have to live with it.
+
+Clippet consolidates the workflow into one app. It makes going through my clips fun again!
 
 ## Install
 
-Download the installer from the [latest release](https://github.com/benrucker/clippet/releases/latest) and run it. It installs for your Windows user only and adds Clippet to the Start menu.
+Download the installer from the [latest release](https://github.com/benrucker/clippet/releases/latest) and run it. It installs for your user only and adds a shortcut to the Start menu.
 
-The installer is not signed, so Windows SmartScreen warns the first time you run it. Choose "More info", then "Run anyway".
+The installer is not yet signed, so Windows SmartScreen may appear the first time you run it. Choose "More info", then "Run anyway".
 
-## What it expects
+### Note on folder structure
 
-- You record with NVIDIA ShadowPlay.
-- Your recordings live under one root folder, with a subfolder for each game.
-- Each recording has two audio tracks, one for system audio and one for the microphone.
+In order to function, Clippet expects your recordings to be divided per-game, as in one root folder contains a subfolder for each game.
 
 ## What it does
 
-- Lists your games by most recent recording, and each game's recordings and clips newest first, with thumbnails.
-- Warns you when the microphone might not be recording, and tags recordings whose microphone track is silent.
-- Plays the recording with a fader and a mono switch for every audio track. You hear changes as you make them.
-- Trims with handles on a timeline, buttons, or the keyboard.
-- Exports the part you picked with your mix, on the GPU when one is available. The clip's audio levels match what you heard in the preview.
-- Cuts as many clips from one recording as you like, and shows which recordings have none yet.
-- Plays a clip back, and opens the recording it was cut from.
-- Renders in the background, with progress in the title bar, so you can open the next recording meanwhile.
+- Lists your games by newest recording
+- Live audio preview
+- Easy trimming
+- Keyboard shortcuts for playback and trimming
+- GPU rendering when available
+- Supports multiple clips from one recording
+- Warns you when the microphone might not be recording
 
-A clip is saved in a `clips` folder inside its game's folder. Clippet never changes, moves or deletes a recording.
+Your clips get saved to a `clips` folder inside each game folder. The original recording is left where it is.
 
 ## Keyboard
 
@@ -40,18 +43,20 @@ A clip is saved in a `clips` folder inside its game's folder. Clippet never chan
 
 ## Development
 
-You need pnpm and the Node.js version in `.nvmrc`. `package.json` pins the pnpm version, and pnpm switches to it by itself. ffmpeg comes with the dependencies.
+1. First, install `pnpm` and the Node.js version in `.nvmrc`.
+2. Then, clone the repo and install dependencies:
 
 ```
+git clone https://github.com/benrucker/clippet
+cd clippet
 pnpm install
-pnpm dev
 ```
-
-`pnpm install-app` builds the Windows installer and installs it on this machine.
+3. To run Clippet from source, run `pnpm dev`
+4. To install from source, run `pnpm install-app`
 
 ## Detailed behaviour
 
-The exact rules live in `docs/`, one file per area.
+Additional documentation is in `/docs`:
 
 - [Library](docs/library.md): the games page, a game's recordings and clips, and the clip player
 - [Editor](docs/editor.md): audio tracks, the timeline and trimming
