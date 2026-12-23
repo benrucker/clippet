@@ -57,50 +57,18 @@ Ask instead, in a confirmation dialog, and let the user replace the old clip.
 
 ## Release to friends with auto-update
 
-Six steps, in order. A step marked **Ben** waits on a person.
+Four steps, in order. A step marked **Ben** waits on a person.
 
-Only `main` is published. It is copied into a new SHA-256 repo that takes over the name `clippet`, and no commit of the copy holds the old test clip. The commits keep their author address.
+This repo is a SHA-256 copy of the `main` branch of an older private one, made so that no commit holds the first test clip. The older one is now `benrucker/clippet-sha1-old` on GitHub. Its `.git` folder is kept beside this folder as `clippet-sha1-backup.git`, and is the only copy of the `tauri-*` branches.
 
-### 1. Get `main` ready to publish
+### 1. Go public
 
-- Remove the T3 worktrees. Their branches are merged.
+- **Ben** makes the repo public, and adds it to the Renovate app.
+- Then set what only a public repo can have: secret scanning with push protection, private vulnerability reporting, a ruleset against force-pushes and deletion on `main` and on `v*` tags, and approval before a fork's pull request runs CI.
 
-Nothing else is carried over. The `tauri-*` branches stay in the backup of the old `.git` folder. Pull requests 1, 2 and 3 are left behind with the old repo, and Renovate opens its own again.
+### 2. Cut releases
 
-### 2. Rehearse the copy
-
-SHA-256 repos on GitHub are a public preview, and a repo's format cannot be changed later.
-
-The copy is one command, run into an empty repo made with `git init --object-format=sha256`:
-
-```
-git fast-export --signed-commits=strip --signed-tags=strip --reencode=yes main -- . ':(exclude)scripts/fixtures/just-volleyball.mp4' | git -C <new repo> fast-import
-```
-
-A copy made this way is pushed to the private repo `benrucker/clippet-sha256-rehearsal`. Checked on it:
-
-- no object in the copy holds the old clip
-- every commit keeps its author, dates and message, and the files of the newest commit match this repo's byte for byte
-- GitHub takes the push, and CI passes on it
-- pushing the tag `v0.9.0` publishes a release, and the installer in it matches the hash in its `latest.yml`
-- Renovate reads `renovate.json5` there, and opens its dashboard issue and its pull requests
-- T3 Code runs a thread in a clone, in its own worktree, and saves a checkpoint that git can restore from
-
-Nothing Clippet depends on failed, so the new repo is SHA-256.
-
-- **Ben** deletes the rehearsal repo. Its local clone and its T3 project go with it.
-
-### 3. Move to the new repo
-
-- Rename the old GitHub repo, so the name is free.
-- Create `clippet` as a private SHA-256 repo, push `main`, and wait for CI.
-- Set what a new repo does not inherit: the description, secret scanning with push protection, private vulnerability reporting, a ruleset against force-pushes and deletion on `main` and on `v*` tags, and approval before a fork's pull request runs CI.
-- **Ben** approves making it public, and adds the repo to the Renovate app.
-- Swap the `.git` folder of the working folder for the new one, in place. T3 Code and Claude Code find their threads by that folder and by the repo's name, so both keep them. Keep the old `.git` folder as a backup, outside the repo.
-
-### 4. Cut releases
-
-Pushing a `v*` tag builds the installer and publishes it as a release at once. `AGENTS.md` has the steps. No tag is pushed until the new repo is in place.
+Pushing a `v*` tag builds the installer and publishes it as a release at once. `AGENTS.md` has the steps. No tag is pushed until the repo is public, because the update check reads its releases without signing in.
 
 - **Ben** writes release notes that a friend can read, on the release once it is out. The updater can show them.
 
@@ -110,7 +78,7 @@ How versions are bumped after `1.0.0` can wait until then.
 
 The installer is about 148 MB. GitHub allows 2 GB per file, and the blockmap lets the updater fetch only the parts that changed.
 
-### 5. Update from inside the app
+### 3. Update from inside the app
 
 - Add `electron-updater`. Check on launch, download in the background, and install when the app quits.
 - Show "restart to update" in the title bar once a download is ready.
@@ -123,9 +91,9 @@ Test it before anyone gets a link. Publish `0.9.0` and `0.9.1`, install the firs
 
 Each release freezes the upgrade steps in `config.json` and `trims.json` as they were shipped. `docs/saved-data.md` has the rules.
 
-### 6. Clean up
+### 4. Clean up
 
-- Delete the old GitHub repo, once the new one has been checked.
+- **Ben** deletes the two GitHub repos that are left over: `clippet-sha1-old` and `clippet-sha256-rehearsal`. The local clone of the rehearsal repo and its T3 project go with them.
 - Delete the copies of the old clip that are left on this machine. The backup of the old `.git` folder holds one too, so it is never pushed anywhere.
 - Install the released `1.0.0` on this machine in place of the local build.
 
