@@ -80,7 +80,7 @@ export function Settings({ clipsDir, update, exporting, onChooseFolder, onClose 
               <bdi dir="ltr">{clipsDir}</bdi>
             </span>
             <button type="button" onClick={onChooseFolder}>
-              <FolderIcon /> Change
+              <FolderIcon /> <span>Change</span>
             </button>
           </div>
         )}
@@ -97,12 +97,12 @@ export function Settings({ clipsDir, update, exporting, onChooseFolder, onClose 
                 title={exporting ? "Cannot update while an export is in progress" : undefined}
                 onClick={() => api.restartToUpdate()}
               >
-                Restart to update
+                <span>Restart to update</span>
               </button>
             ) : (
               canCheck && (
                 <button type="button" className="btn" onClick={() => api.checkForUpdates()}>
-                  Check for updates
+                  <span>Check for updates</span>
                 </button>
               )
             )}
@@ -110,12 +110,12 @@ export function Settings({ clipsDir, update, exporting, onChooseFolder, onClose 
           <ul className="settings-links">
             <li>
               <button type="button" onClick={() => api.openLink("releases")}>
-                Release notes <OutIcon />
+                <span>Release notes</span> <OutIcon />
               </button>
             </li>
             <li>
               <button type="button" onClick={() => api.openLink("issues")}>
-                Report a problem <OutIcon />
+                <span>Report a problem</span> <OutIcon />
               </button>
             </li>
           </ul>

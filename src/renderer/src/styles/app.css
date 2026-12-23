@@ -417,6 +417,9 @@ button:disabled {
 .job-error,
 .job button,
 .btn > span,
+.settings-folder-name,
+.settings-folder button > span,
+.settings-links span,
 .seg button,
 .tag,
 .tag-error::before {
@@ -607,12 +610,13 @@ button:disabled {
 }
 .settings-folder-name {
   position: absolute;
-  top: -8px;
+  /* Its capitals are centered on the box's top edge. */
+  top: -0.75px;
   left: 9px;
-  padding: 0 6px;
+  transform: translateY(-50%);
   /* Paper over the box's edge, so the edge stops for the name. */
+  padding: 3px 6px;
   background: var(--paper-hi) var(--grain);
-  line-height: 14px;
 }
 /* A long path keeps its end, which is the part that tells folders apart. */
 .settings-path {
