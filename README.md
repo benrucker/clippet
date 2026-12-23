@@ -51,6 +51,7 @@ git clone https://github.com/benrucker/clippet
 cd clippet
 pnpm install
 ```
+
 3. To run Clippet from source, run `pnpm dev`
 4. To install from source, run `pnpm install-app`
 
