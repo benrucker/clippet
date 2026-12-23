@@ -57,18 +57,13 @@ Ask instead, in a confirmation dialog, and let the user replace the old clip.
 
 ## Release to friends with auto-update
 
-Four steps, in order. A step marked **Ben** waits on a person.
+Three steps, in order. A step marked **Ben** waits on a person.
 
-This repo is a SHA-256 copy of the `main` branch of an older private one, made so that no commit holds the first test clip. The older one is now `benrucker/clippet-sha1-old` on GitHub. Its `.git` folder is kept beside this folder as `clippet-sha1-backup.git`, and is the only copy of the `tauri-*` branches.
+This repo is public. It is a SHA-256 copy of the `main` branch of an older private one, made so that no commit holds the first test clip. The older one is now `benrucker/clippet-sha1-old` on GitHub. Its `.git` folder is kept beside this folder as `clippet-sha1-backup.git`, and is the only copy of the `tauri-*` branches.
 
-### 1. Go public
+### 1. Cut releases
 
-- **Ben** makes the repo public, and adds it to the Renovate app.
-- Then set what only a public repo can have: secret scanning with push protection, private vulnerability reporting, a ruleset against force-pushes and deletion on `main` and on `v*` tags, and approval before a fork's pull request runs CI.
-
-### 2. Cut releases
-
-Pushing a `v*` tag builds the installer and publishes it as a release at once. `AGENTS.md` has the steps. No tag is pushed until the repo is public, because the update check reads its releases without signing in.
+Pushing a `v*` tag builds the installer and publishes it as a release at once. `AGENTS.md` has the steps. A ruleset keeps a `v*` tag from being moved or deleted once it is pushed.
 
 - **Ben** writes release notes that a friend can read, on the release once it is out. The updater can show them.
 
@@ -78,7 +73,7 @@ How versions are bumped after `1.0.0` can wait until then.
 
 The installer is about 148 MB. GitHub allows 2 GB per file, and the blockmap lets the updater fetch only the parts that changed.
 
-### 3. Update from inside the app
+### 2. Update from inside the app
 
 - Add `electron-updater`. Check on launch, download in the background, and install when the app quits.
 - Show "restart to update" in the title bar once a download is ready.
@@ -91,7 +86,7 @@ Test it before anyone gets a link. Publish `0.9.0` and `0.9.1`, install the firs
 
 Each release freezes the upgrade steps in `config.json` and `trims.json` as they were shipped. `docs/saved-data.md` has the rules.
 
-### 4. Clean up
+### 3. Clean up
 
 - **Ben** deletes the two GitHub repos that are left over: `clippet-sha1-old` and `clippet-sha256-rehearsal`. The local clone of the rehearsal repo and its T3 project go with them.
 - Delete the copies of the old clip that are left on this machine. The backup of the old `.git` folder holds one too, so it is never pushed anywhere.
