@@ -1,6 +1,6 @@
 {
   "name": "clippet",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "private": true,
   "description": "Mix and trim clips",
   "license": "GPL-3.0-or-later",
