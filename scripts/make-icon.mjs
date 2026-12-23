@@ -34,7 +34,7 @@ function sheet(x0, y0, x1, y1, rough) {
   return pts.join(" ");
 }
 
-/** Halftone burst: dots on a 45 degree screen that shrink away from the centre. */
+/** Halftone burst: dots on a 45 degree screen that shrink away from the center. */
 function burst(cx, cy, r, pitch) {
   let out = "";
   for (let u = -r; u <= r; u += pitch) {

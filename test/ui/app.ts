@@ -57,7 +57,7 @@ interface WorkerFixtures {
 
 /**
  * Keeps the app's windows off the screen, and the page going all the same. A
- * window that is shown still keeps going when it is minimised or covered.
+ * window that is shown still keeps going when it is minimized or covered.
  */
 async function prepareWindows(app: ElectronApplication, hidden: boolean): Promise<void> {
   await app.evaluate(({ app: electronApp, BrowserWindow }, hide) => {

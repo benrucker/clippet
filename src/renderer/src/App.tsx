@@ -69,7 +69,7 @@ export function App(): JSX.Element {
     })();
   }, [clipsDir, rescan, resetToGames]);
 
-  // Stable, so a page of memoised cards does not re-render when the app does.
+  // Stable, so a page of memoized cards does not re-render when the app does.
   const openGame = useCallback((g: Game) => go({ name: "game", game: g.name }), [go]);
   const openRecording = useCallback(
     (game: string, recording: Recording) => go({ name: "editor", game, recording: recording.path }),

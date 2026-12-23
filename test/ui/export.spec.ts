@@ -95,7 +95,7 @@ test("a clip whose name is taken gets a number after it", async ({ launch, libra
   expect(state(library.clip(ROCKET_LEAGUE, CLIP))).toEqual(taken);
 });
 
-test("a cancelled export leaves nothing behind", async ({ launch, library }) => {
+test("a canceled export leaves nothing behind", async ({ launch, library }) => {
   // Eight minutes long, so that the render is still going when Cancel is pressed.
   const long = "Hades 2026.11.22 - 20.00.00.05.DVR";
   repeat(library.recording(HADES, NO_MIC), library.recording(HADES, long), 40);

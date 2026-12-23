@@ -25,7 +25,7 @@ interface Props {
   onChange: (track: number, patch: Partial<TrackSetting>) => void;
 }
 
-/** Where unity sits on the fader's travel, for the stylesheet's unity mark and meter colours. */
+/** Where unity sits on the fader's travel, for the stylesheet's unity mark and meter colors. */
 const UNITY = { "--unity": `${(dbToPos(0) * 100).toFixed(2)}%` } as CSSProperties;
 
 /**

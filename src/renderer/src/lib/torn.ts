@@ -48,7 +48,7 @@ const cache = new Map<string, { outer: string; inner: string }>();
 
 /**
  * Two nested polygons for the same rip. Paint `outer` in bright paper-white and
- * `inner` in the sheet colour on top: the sliver between them reads as the
+ * `inner` in the sheet color on top: the sliver between them reads as the
  * fibrous core that shows when paper is torn rather than cut.
  */
 export function torn(seed: string | number, tear: Tear): { outer: string; inner: string } {
@@ -86,7 +86,7 @@ export function torn(seed: string | number, tear: Tear): { outer: string; inner:
 }
 
 /**
- * Keyframes for the page-turn: a jagged, slightly slanted rip travelling across
+ * Keyframes for the page-turn: a jagged, slightly slanted rip traveling across
  * the window. The outgoing page keeps one side of the line and the incoming
  * page the other; the thin gap between them shows bright paper core.
  */

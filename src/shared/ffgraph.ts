@@ -168,7 +168,7 @@ export function pcmArgs(
 
 /**
  * The export mix: per track stereo -> placed -> (mono) -> gain, then an
- * unnormalised sum. Each track is read from an input of its own, after the
+ * unnormalized sum. Each track is read from an input of its own, after the
  * video's, which begins where `starts` says. `frames` is how long the mix is.
  */
 function mixGraph(tracks: GraphTrack[], starts: AudioStart[], frames: number): { graph: string; out: string } {

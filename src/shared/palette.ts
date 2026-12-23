@@ -1,4 +1,4 @@
-// The colours code needs outside the stylesheet: the window before any CSS has
+// The colors code needs outside the stylesheet: the window before any CSS has
 // loaded, the generated halftones and the waveform canvas. They mirror --paper,
 // --ink and --red in the renderer's app.css.
 

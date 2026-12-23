@@ -57,7 +57,7 @@ pnpm install
 3. To run Clippet from source, run `pnpm dev`
 4. To install from source, run `pnpm install-app`
 
-## Detailed behaviour
+## Detailed behavior
 
 Additional documentation is in `/docs`:
 
@@ -70,13 +70,13 @@ Additional documentation is in `/docs`:
 - [Updates](docs/updates.md): how an installed copy keeps itself up to date
 - [Settings](docs/settings.md): the clips folder, the version and the update's status
 
-## Licence
+## License
 
 Copyright (C) 2026 Ben Rucker
 
 Clippet is free software. You may share it and change it under the GNU General Public License, version 3 or any later version. It comes with no warranty. The full text is in [LICENSE](LICENSE).
 
-The installer also holds two programs that Clippet runs. Both are builds of FFmpeg, under version 3 of the same licence.
+The installer also holds two programs that Clippet runs. Both are builds of FFmpeg, under version 3 of the same license.
 
 - ffmpeg 6.1.1, built by gyan.dev from [FFmpeg at commit e38092ef93](https://github.com/FFmpeg/FFmpeg/commit/e38092ef93)
 - ffprobe 4.0.2, built by Zeranoe from [FFmpeg 4.0.2](https://github.com/FFmpeg/FFmpeg/tree/n4.0.2)

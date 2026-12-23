@@ -62,7 +62,7 @@ test("a file of this build's version loads as it is, and is left alone", (t) => 
 
 test("a key this build does not know is dropped", (t) => {
   const { file } = folder(t);
-  const text = JSON.stringify({ version: 3, title: "Clips", pages: 4, colour: "red" });
+  const text = JSON.stringify({ version: 3, title: "Clips", pages: 4, color: "red" });
   assert.deepEqual(load(file, text, NOTES), { title: "Clips", pages: 4 });
 });
 

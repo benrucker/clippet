@@ -24,7 +24,7 @@ function fade(color: string, cell: number, rows: number, cols: number): string {
   return svg(cols * cell, Math.ceil(rows * rowH), `<g fill='${color}'>${dots}</g>`);
 }
 
-/** A round burst: dots at a 45° screen angle, largest at the centre. */
+/** A round burst: dots at a 45° screen angle, largest at the center. */
 function burst(color: string, size: number, cell: number): string {
   const c = size / 2;
   let dots = "";
@@ -43,7 +43,7 @@ function burst(color: string, size: number, cell: number): string {
   return svg(size, size, `<g fill='${color}'>${dots}</g>`);
 }
 
-/** Fine paper grain: one small noise tile, rasterised once and repeated. */
+/** Fine paper grain: one small noise tile, rasterized once and repeated. */
 const GRAIN = svg(
   220,
   220,

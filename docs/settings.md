@@ -6,7 +6,7 @@ The gear at the right of the title bar opens the settings, over whichever page i
 
 - Shows the clips folder, and changes it through the system's folder picker. Before a folder is chosen, the settings leave this out: the first run's page is where one is chosen.
 - A new folder is read at once, and the games page opens on it.
-- A cancelled picker changes nothing.
+- A canceled picker changes nothing.
 
 ## Version and updates
 

@@ -63,7 +63,7 @@ If the audio engine cannot start, the video plays its own audio, which is the re
 ## Trimming
 
 - Dragging the handles on the timeline sets the start and end.
-- Buttons labelled "set start" and "set end" set them too.
+- Buttons labeled "set start" and "set end" set them too.
 - The row of controls gives the selection in figures. A window too narrow for the whole row leaves the figures out, so that no control is cut off.
 - The editor remembers each recording's start and end, across recordings and relaunches. An export does not clear them, so the next clip cut from the recording starts from the last one's selection.
 - The timeline outside the start and end is faded and covered in halftone dots. The dots stop short of the track names, so the names stay readable.

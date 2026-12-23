@@ -1,7 +1,7 @@
 import type { Clip, Game, Library, Recording, VideoFile } from "@shared/types";
 
 // A scan arrives as all new objects, even for files that have not changed. The
-// pages hold a memoised card for every file, and a card is skipped only when
+// pages hold a memoized card for every file, and a card is skipped only when
 // it is handed the very object it had before. So what a scan did not change is
 // given back as the object the last scan made.
 

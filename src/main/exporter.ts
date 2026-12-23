@@ -19,7 +19,7 @@ export function cancelExport(): void {
   current?.abort();
 }
 
-const fail = (error: string): ExportResult => ({ ok: false, cancelled: false, error });
+const fail = (error: string): ExportResult => ({ ok: false, canceled: false, error });
 
 /**
  * Runs ffmpeg to its end. Aborting `signal` kills it, and the encode then
@@ -167,7 +167,7 @@ export async function exportClip(req: ExportRequest, onProgress: (p: ExportProgr
       signal,
       onProgress,
     );
-    if (signal.aborted) return { ok: false, cancelled: true, error: "Export cancelled" };
+    if (signal.aborted) return { ok: false, canceled: true, error: "Export canceled" };
     if (!rendered.ok) {
       // oxlint-disable-next-line unicorn/prefer-array-find -- findLast is not in the ES2022 lib this compiles against
       const reason = rendered.log.trim().split("\n").filter(Boolean).pop() ?? "unknown error";

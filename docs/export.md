@@ -49,7 +49,7 @@ The title bar reports the result in the same place, and keeps it until the user 
 
 - A saved clip shows its file name and a "Show in folder" button. A long name is cut short.
 - A failed export shows the reason. "Open recording" returns to the editor, which has the name that was typed and the full reason. The recording's selection and levels are as they were.
-- A cancelled or failed export leaves nothing behind, not even an empty `clips` folder.
+- A canceled or failed export leaves nothing behind, not even an empty `clips` folder.
 - The recording keeps its selection after an export.
 
 ## Under the Export button

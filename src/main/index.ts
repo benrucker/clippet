@@ -109,7 +109,7 @@ function createWindow(): void {
   else void win.loadFile(path.join(__dirname, "../renderer/index.html"));
 }
 
-/** Shows a render's progress on the taskbar button, where it can be seen with the window minimised. */
+/** Shows a render's progress on the taskbar button, where it can be seen with the window minimized. */
 function showTaskbarProgress(fraction: number | null): void {
   if (!win || win.isDestroyed()) return;
   // Below zero takes the bar away. Above one makes it pulse, for a render that has not reported yet.
