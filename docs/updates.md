@@ -1,5 +1,7 @@
 # Updates
 
+Setup lets you choose where to install Clippet. Silent updates reuse that folder.
+
 Clippet keeps itself up to date from the [releases](https://github.com/benrucker/clippet/releases) of its GitHub repo.
 
 - It looks for a newer release each time it starts, and downloads one in the background while you carry on.

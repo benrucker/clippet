@@ -85,6 +85,7 @@
       "icon": "build/icon.png"
     },
     "nsis": {
+      "guid": "d284ecce-43cb-5012-9ff4-b6c8602e5022",
       "oneClick": true,
       "perMachine": false,
       "createDesktopShortcut": false,

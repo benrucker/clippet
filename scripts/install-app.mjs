@@ -2,7 +2,6 @@
 // Run with: pnpm install-app
 import { execFileSync, execSync, spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 
 if (process.platform !== "win32") {
@@ -13,29 +12,36 @@ if (process.platform !== "win32") {
 const root = path.resolve(import.meta.dirname, "..");
 const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf-8"));
 const product = pkg.build.productName;
-// A one-click install for one user goes in a folder named after the package, not the product.
-const installed = path.join(
-  process.env.LOCALAPPDATA ?? path.join(os.homedir(), "AppData", "Local"),
-  "Programs",
-  pkg.name,
-  `${product}.exe`,
-);
+// NSIS remembers the chosen folder across silent installs.
+function installedExe() {
+  const folder = execFileSync(
+    "powershell",
+    [
+      "-NoProfile",
+      "-Command",
+      `[Console]::OutputEncoding = [Text.Encoding]::UTF8
+       [Microsoft.Win32.Registry]::GetValue('HKEY_CURRENT_USER\\Software\\${pkg.build.nsis.guid}', 'InstallLocation', $null)`,
+    ],
+    { encoding: "utf8" },
+  ).trim();
+  return folder && path.join(folder, `${product}.exe`);
+}
 
 /** Is the installed copy (not a dev build) running right now? */
-function isRunning() {
+function isRunning(installed) {
   const r = spawnSync(
     "powershell",
     [
       "-NoProfile",
       "-Command",
-      `(Get-Process -Name '${product}' -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq '${installed}' } | Measure-Object).Count`,
+      `(Get-Process -Name '${product}' -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $env:CLIPPET_EXE } | Measure-Object).Count`,
     ],
-    { encoding: "utf-8" },
+    { encoding: "utf-8", env: { ...process.env, CLIPPET_EXE: installed } },
   );
   return Number(r.stdout.trim()) > 0;
 }
 
-const wasRunning = isRunning();
+const wasRunning = isRunning(installedExe());
 const step = (label) => console.log(`\n> ${label}`);
 
 step("Building and packaging");
@@ -51,6 +57,7 @@ if (!fs.existsSync(setup)) {
 step("Installing");
 execFileSync(setup, ["/S"], { stdio: "inherit" });
 
+const installed = installedExe();
 if (!fs.existsSync(installed)) {
   console.error(`The installer finished, but ${installed} is missing.`);
   process.exit(1);
