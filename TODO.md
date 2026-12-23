@@ -79,9 +79,10 @@ An installed copy now updates itself, as `docs/updates.md` describes. It has bee
 
 Test it before anyone gets a link:
 
-- Release `0.9.0`, and install it from the release page.
-- Release `0.9.1`, open the installed copy, and watch it become `0.9.1`: once by closing it, and once with "Restart to update".
-- Check that its settings and a selection that was just made are intact afterwards.
+`0.9.0` and `0.9.1` are released for this. `0.9.1` has the tape on the setup page stuck over the sheet's edge, which is how to tell the two apart.
+
+- **Ben** installs `0.9.0` from [its release page](https://github.com/benrucker/clippet/releases/tag/v0.9.0), opens it, and watches it become `0.9.1`: once with "Restart to update", and once, after installing `0.9.0` again, by closing it.
+- **Ben** checks that its settings and a selection that was just made are intact afterwards.
 - Then release `1.0.0`.
 
 Each release freezes the upgrade steps in `config.json` and `trims.json` as they were shipped. `docs/saved-data.md` has the rules.
