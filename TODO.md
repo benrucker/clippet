@@ -57,41 +57,28 @@ Ask instead, in a confirmation dialog, and let the user replace the old clip.
 
 ## Release to friends with auto-update
 
-Three steps, in order. A step marked **Ben** waits on a person.
+What is left. A line marked **Ben** waits on a person.
 
 This repo is public. It is a SHA-256 copy of the `main` branch of an older private one, made so that no commit holds the first test clip. The older one is now `benrucker/clippet-sha1-old` on GitHub. Its `.git` folder is kept beside this folder as `clippet-sha1-backup.git`, and is the only copy of the `tauri-*` branches.
 
-### 1. Cut releases
+### 1. Releases
+
+`v1.0.0` is out, and is the first one friends get. `v0.9.0` and `v0.9.1` were test releases: an installed `v0.9.0` was watched becoming `v0.9.1`, with its settings intact.
 
 Pushing a `v*` tag builds the installer and publishes it as a release at once. `AGENTS.md` has the steps. A ruleset keeps a `v*` tag from being moved or deleted once it is pushed.
 
-- **Ben** writes release notes that a friend can read, on the release once it is out. The updater can show them.
-
-The version in `package.json` is `0.9.0`, because nothing has been released yet. Test releases are `0.9.x`, and the first one friends get is `1.0.0`.
-
-How versions are bumped after `1.0.0` can wait until then.
-
-The installer is about 148 MB. GitHub allows 2 GB per file, and the blockmap lets the updater fetch only the parts that changed.
-
-### 2. Try an update for real
-
-An installed copy now updates itself, as `docs/updates.md` describes. It has been tried against a made-up release on this machine, up to the title bar offering the restart. Putting the new version in has not been tried, because that replaces the installed copy.
-
-Test it before anyone gets a link:
-
-`0.9.0` and `0.9.1` are released for this. Windows shows which one is installed, under Settings, Apps, Installed apps.
-
-- **Ben** installs `0.9.0` from [its release page](https://github.com/benrucker/clippet/releases/tag/v0.9.0), opens it, and watches it become `0.9.1`: once with "Restart to update", and once, after installing `0.9.0` again, by closing it.
-- **Ben** checks that its settings and a selection that was just made are intact afterwards.
-- Then release `1.0.0`.
+- **Ben** writes release notes that a friend can read, on [the release](https://github.com/benrucker/clippet/releases/tag/v1.0.0). The updater can show them.
+- How versions are bumped from here is not decided.
 
 Each release freezes the upgrade steps in `config.json` and `trims.json` as they were shipped. `docs/saved-data.md` has the rules.
 
-### 3. Clean up
+The installer is about 146 MB. GitHub allows 2 GB per file, and the blockmap lets the updater fetch only the parts that changed.
+
+### 2. Clean up
 
 - **Ben** deletes the two GitHub repos that are left over: `clippet-sha1-old` and `clippet-sha256-rehearsal`. The local clone of the rehearsal repo and its T3 project go with them.
 - Delete the copies of the old clip that are left on this machine. The backup of the old `.git` folder holds one too, so it is never pushed anywhere.
-- Install the released `1.0.0` on this machine in place of the local build.
+- **Ben** opens Clippet on this machine and checks that its settings then say `v1.0.0`. The copy here is the released `v0.9.1`, which updates itself.
 
 T3 threads from before the move keep their conversations. Their checkpoints point at commits of the old repo and may not restore.
 
