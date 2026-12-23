@@ -23,7 +23,7 @@
     "fmt:check": "oxfmt --check",
     "prepare": "lefthook install",
     "icon": "electron scripts/make-icon.mjs --force-device-scale-factor=1",
-    "dist": "electron-vite build && electron-builder --win nsis",
+    "dist": "electron-vite build && electron-builder --win nsis --publish never",
     "install-app": "node scripts/install-app.mjs"
   },
   "dependencies": {
@@ -87,7 +87,13 @@
       "perMachine": false,
       "createDesktopShortcut": false,
       "createStartMenuShortcut": true,
-      "shortcutName": "Clippet"
+      "shortcutName": "Clippet",
+      "artifactName": "${productName}-Setup-${version}.${ext}"
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "benrucker",
+      "repo": "clippet"
     },
     "compression": "store"
   }

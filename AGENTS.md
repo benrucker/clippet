@@ -21,6 +21,12 @@ pnpm install-app
 
 This builds, packages and silently installs over the existing copy. If the installed app was open, it is closed and reopened. Run it once the change is verified, not after every edit.
 
+## Cutting a release
+
+Set `version` in `package.json`, commit, and push a tag named `v` and that version, such as `v1.0.0`. The tag must match the version, or the release stops.
+
+`.github/workflows/release.yml` then builds the installer and publishes it as a GitHub release, public at once. Edit the release on GitHub to write its notes.
+
 ## Useful commands
 
 - `pnpm dev`: run with hot reload

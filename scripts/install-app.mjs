@@ -41,7 +41,7 @@ const step = (label) => console.log(`\n> ${label}`);
 step("Building and packaging");
 execSync("pnpm dist", { cwd: root, stdio: "inherit" });
 
-const setup = path.join(root, "dist", `${product} Setup ${pkg.version}.exe`);
+const setup = path.join(root, "dist", `${product}-Setup-${pkg.version}.exe`);
 if (!fs.existsSync(setup)) {
   console.error(`Expected the installer at ${setup}, but it is not there.`);
   process.exit(1);

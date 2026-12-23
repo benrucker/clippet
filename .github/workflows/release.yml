@@ -1,0 +1,52 @@
+name: Release
+
+# Pushing a tag such as v1.0.0 builds the installer and publishes it as a GitHub release.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build the installer and publish it
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      # The installer and the update check both take the version from package.json, not from the tag.
+      - name: Tag matches the version
+        shell: bash
+        run: |
+          version="v$(node -p "require('./package.json').version")"
+          if [ "$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but package.json says $version."
+            exit 1
+          fi
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Electron's install script can exit cleanly without unpacking its binary.
+      - name: Electron binary
+        run: pnpm exec electron --version
+
+      - name: Build and package
+        run: pnpm dist
+
+      # electron-builder can publish too, but it starts one upload per file and each makes its own release.
+      - name: Publish
+        shell: bash
+        run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "${GITHUB_REF_NAME#v}" --generate-notes \
+            dist/*.exe dist/*.exe.blockmap dist/latest.yml
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

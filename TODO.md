@@ -82,11 +82,11 @@ A copy made this way is pushed to the private repo `benrucker/clippet-sha256-reh
 - no object in the copy holds the old clip
 - every commit keeps its author, dates and message, and the files of the newest commit match this repo's byte for byte
 - GitHub takes the push, and CI passes on it
+- pushing the tag `v0.9.0` publishes a release, and the installer in it matches the hash in its `latest.yml`
 
 Still to check there:
 
 - **Ben** adds the rehearsal repo to the Renovate app, to see that it onboards
-- a test release publishes, once step 4 has a release workflow
 - T3 Code works in a clone, with its worktrees and checkpoints
 
 If something Clippet depends on fails, the new repo is SHA-1 and the rest of the plan stands. Delete the rehearsal repo either way.
@@ -103,9 +103,9 @@ Creating a SHA-256 repo needs GitHub CLI 2.107 or later. The installed one is 2.
 
 ### 4. Cut releases
 
-- Add a `publish` entry to the `build` config in `package.json` that names the GitHub repo. Set `releaseType` to `release`, because electron-builder makes drafts by default and the updater ignores drafts.
-- Add `.github/workflows/release.yml`. It runs on a `v*` tag on `windows-latest`, builds, and runs `electron-builder --win nsis --publish always` with `contents: write` permission.
-- Write release notes that a friend can read. The updater can show them.
+Pushing a `v*` tag builds the installer and publishes it as a release at once. `AGENTS.md` has the steps. No tag is pushed until the new repo is in place.
+
+- **Ben** writes release notes that a friend can read, on the release once it is out. The updater can show them.
 
 The version in `package.json` is `0.9.0`, because nothing has been released yet. Test releases are `0.9.x`, and the first one friends get is `1.0.0`.
 
