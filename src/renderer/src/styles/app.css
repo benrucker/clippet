@@ -463,6 +463,10 @@ button:disabled {
 /* A torn sheet: a bright fibrous core showing around a slightly smaller face. */
 .sheet {
   position: relative;
+}
+/* The paper casts the shadow. What is stuck over it does not. */
+.sheet-paper {
+  position: relative;
   filter: drop-shadow(5px 6px 0 rgba(28, 25, 21, 0.88));
 }
 .sheet-core {
@@ -475,9 +479,10 @@ button:disabled {
   background: var(--paper-hi) var(--grain);
 }
 
+/* Tape that holds a sheet up: half of it on the paper, half on what is behind. */
 .tape {
   position: absolute;
-  top: -4px;
+  top: -13px;
   left: 50%;
   width: 118px;
   height: 30px;

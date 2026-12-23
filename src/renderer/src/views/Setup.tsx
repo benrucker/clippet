@@ -6,8 +6,12 @@ export function Setup({ onChoose }: { onChoose: () => void }): JSX.Element {
   return (
     <main className="view setup">
       <div className="setup-burst" aria-hidden />
-      <Sheet seed="setup" tear={{ top: 7, bottom: 9, left: 4, right: 5 }} className="setup-sheet">
-        <span className="tape" aria-hidden />
+      <Sheet
+        seed="setup"
+        tear={{ top: 7, bottom: 9, left: 4, right: 5 }}
+        className="setup-sheet"
+        over={<span className="tape" aria-hidden />}
+      >
         <p className="kicker">Mix &amp; trim your ShadowPlay clips</p>
         <h1 className="setup-title">Clippet</h1>
         <p className="setup-copy">
