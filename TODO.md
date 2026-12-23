@@ -83,10 +83,10 @@ A copy made this way is pushed to the private repo `benrucker/clippet-sha256-reh
 - every commit keeps its author, dates and message, and the files of the newest commit match this repo's byte for byte
 - GitHub takes the push, and CI passes on it
 - pushing the tag `v0.9.0` publishes a release, and the installer in it matches the hash in its `latest.yml`
+- Renovate reads `renovate.json5` there, and opens its dashboard issue and its pull requests
 
 Still to check there:
 
-- **Ben** adds the rehearsal repo to the Renovate app, to see that it onboards
 - T3 Code works in a clone, with its worktrees and checkpoints
 
 If something Clippet depends on fails, the new repo is SHA-1 and the rest of the plan stands. Delete the rehearsal repo either way.
