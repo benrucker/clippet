@@ -1,6 +1,6 @@
 # Clippet
 
-> [Clip it! Clip it!](https://youtu.be/F1rleoAkiiE?si=-Vw8PAQtNlpErRyL&t=372)
+> [Clip it! Clip it!](https://youtu.be/F1rleoAkiiE?t=372)
 
 Clippet is the perfect tool for me to use to mix/trim my ShadowPlay clips.
 
