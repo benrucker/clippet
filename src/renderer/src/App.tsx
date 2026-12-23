@@ -193,7 +193,7 @@ export function App(): JSX.Element {
             title={`Clippet ${update} is downloaded. Closing Clippet puts it in too.`}
             onClick={() => api.restartToUpdate()}
           >
-            Restart to update
+            <span>Restart to update</span>
           </button>
         )}
       </header>

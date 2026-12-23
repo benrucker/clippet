@@ -181,6 +181,8 @@ button:disabled {
 /* A newer version is downloaded. It sits at the right, short of the window's buttons. */
 .bar-update {
   flex: none;
+  display: flex;
+  align-items: center;
   margin-left: auto;
   height: 28px;
   padding: 0 10px;
@@ -195,6 +197,10 @@ button:disabled {
 }
 .bar-update:hover {
   background: var(--red);
+}
+/* The line's box is cut down to its capitals, so they sit in the middle and not the font's taller box. */
+.bar-update span {
+  text-box: trim-both cap alphabetic;
 }
 /* The export, in the middle of the title bar: its progress, then how it ended.
    A box of its own paper sets it apart from the breadcrumbs and from the page behind the bar. */
