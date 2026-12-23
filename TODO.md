@@ -77,21 +77,18 @@ The copy is one command, run into an empty repo made with `git init --object-for
 git fast-export --signed-commits=strip --signed-tags=strip --reencode=yes main -- . ':(exclude)scripts/fixtures/just-volleyball.mp4' | git -C <new repo> fast-import
 ```
 
-A copy made this way is pushed to the private repo `benrucker/clippet-sha256-rehearsal`. Checked on it so far:
+A copy made this way is pushed to the private repo `benrucker/clippet-sha256-rehearsal`. Checked on it:
 
 - no object in the copy holds the old clip
 - every commit keeps its author, dates and message, and the files of the newest commit match this repo's byte for byte
 - GitHub takes the push, and CI passes on it
 - pushing the tag `v0.9.0` publishes a release, and the installer in it matches the hash in its `latest.yml`
 - Renovate reads `renovate.json5` there, and opens its dashboard issue and its pull requests
+- T3 Code runs a thread in a clone, in its own worktree, and saves a checkpoint that git can restore from
 
-Still to check there:
+Nothing Clippet depends on failed, so the new repo is SHA-256.
 
-- T3 Code works in a clone, with its worktrees and checkpoints
-
-If something Clippet depends on fails, the new repo is SHA-1 and the rest of the plan stands. Delete the rehearsal repo either way.
-
-Creating a SHA-256 repo needs GitHub CLI 2.107 or later. The installed one is 2.83.2.
+- **Ben** deletes the rehearsal repo. Its local clone and its T3 project go with it.
 
 ### 3. Move to the new repo
 
