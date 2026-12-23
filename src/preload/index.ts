@@ -1,10 +1,11 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from "electron";
 import { IPC } from "@shared/ipc";
-import type { ClippetApi, Config, ExportProgress } from "@shared/types";
+import type { ClippetApi, Config, ExportProgress, UpdateStatus } from "@shared/types";
 
 const api: ClippetApi = {
   // Read synchronously so the very first render already knows where to go.
   initialConfig: ipcRenderer.sendSync(IPC.configGet) as Config,
+  version: ipcRenderer.sendSync(IPC.appVersion) as string,
   // Reported in kilobytes.
   memoryBytes: process.getSystemMemoryInfo().total * 1024,
   freeMemoryBytes: () => process.getSystemMemoryInfo().free * 1024,
@@ -24,13 +25,15 @@ const api: ClippetApi = {
     return () => ipcRenderer.removeListener(IPC.exportProgress, listener);
   },
   showInFolder: (file) => ipcRenderer.send(IPC.clipShow, file),
-  readyUpdate: () => ipcRenderer.invoke(IPC.updateGet),
-  onUpdateReady: (cb) => {
-    const listener = (_e: IpcRendererEvent, version: string): void => cb(version);
-    ipcRenderer.on(IPC.updateReady, listener);
-    return () => ipcRenderer.removeListener(IPC.updateReady, listener);
+  updateStatus: () => ipcRenderer.invoke(IPC.updateGet),
+  onUpdateStatus: (cb) => {
+    const listener = (_e: IpcRendererEvent, status: UpdateStatus): void => cb(status);
+    ipcRenderer.on(IPC.updateStatus, listener);
+    return () => ipcRenderer.removeListener(IPC.updateStatus, listener);
   },
+  checkForUpdates: () => ipcRenderer.send(IPC.updateCheck),
   restartToUpdate: () => ipcRenderer.send(IPC.updateRestart),
+  openLink: (link) => ipcRenderer.send(IPC.linkOpen, link),
 };
 
 contextBridge.exposeInMainWorld("clippet", api);

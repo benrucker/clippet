@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from "react";
 import type { Clip, Game, Library, Recording } from "@shared/types";
 import { ExportReadout } from "./components/ExportReadout";
+import { GearIcon } from "./components/Icons";
+import { Settings } from "./components/Settings";
 import { api } from "./lib/api";
 import { baseName } from "./lib/format";
 import { keepUnchanged } from "./lib/keepUnchanged";
 import { withTransition } from "./lib/nav";
 import { useExportJob } from "./lib/useExportJob";
-import { useReadyUpdate } from "./lib/useReadyUpdate";
 import { useRoute } from "./lib/useRoute";
+import { useUpdateStatus } from "./lib/useUpdateStatus";
 import { Editor } from "./views/Editor";
 import { GamePage } from "./views/GamePage";
 import { Games } from "./views/Games";
@@ -34,7 +36,8 @@ export function App(): JSX.Element {
 
   const { job, start: startExport, cancel: cancelExport, dismiss: dismissExport } = useExportJob(rescan);
   const { route, opened, lastGame, lastOpened, restored, go, resetToGames } = useRoute(lib, scanned);
-  const update = useReadyUpdate();
+  const update = useUpdateStatus();
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   useEffect(() => {
     if (!clipsDir) return;
@@ -186,18 +189,36 @@ export function App(): JSX.Element {
           onOpen={() => job && go({ name: "editor", game: job.game, recording: job.recording })}
         />
         {/* An export has the title bar to itself, and a restart would throw a running one away. */}
-        {update && !job && (
+        {update?.state === "ready" && !job && (
           <button
             type="button"
             className="bar-update"
-            title={`Clippet ${update} is downloaded. Closing Clippet puts it in too.`}
+            title={`Update to v${update.version}. Will install automatically on close.`}
             onClick={() => api.restartToUpdate()}
           >
             <span>Restart to update</span>
           </button>
         )}
+        <button
+          type="button"
+          className="bar-gear"
+          onClick={() => setSettingsOpen(true)}
+          title="Settings"
+          aria-label="Settings"
+        >
+          <GearIcon />
+        </button>
       </header>
       {view}
+      {settingsOpen && (
+        <Settings
+          clipsDir={clipsDir}
+          update={update}
+          exporting={job?.state === "rendering"}
+          onChooseFolder={chooseFolder}
+          onClose={() => setSettingsOpen(false)}
+        />
+      )}
     </div>
   );
 }

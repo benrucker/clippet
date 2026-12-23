@@ -8,6 +8,7 @@ Clippet keeps itself up to date from the [releases](https://github.com/benrucker
 - Clippet never restarts while an export is running. The offer waits while the title bar shows an export, running or just ended.
 - An update keeps your settings and what is remembered of each recording. [Saved data](saved-data.md) has how an older file is upgraded.
 - When the check or the download fails, as it does offline, Clippet says nothing. It looks again the next time it starts.
+- The [settings](settings.md) say how far an update has got, and can look for one again.
 
 ## Which copies update
 

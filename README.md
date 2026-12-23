@@ -68,6 +68,7 @@ Additional documentation is in `/docs`:
 - [Performance](docs/performance.md): responsiveness requirements
 - [Saved data](docs/saved-data.md): the app's own files and how their formats change
 - [Updates](docs/updates.md): how an installed copy keeps itself up to date
+- [Settings](docs/settings.md): the clips folder, the version and the update's status
 
 ## Licence
 

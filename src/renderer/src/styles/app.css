@@ -112,7 +112,8 @@ button:disabled {
   align-items: center;
   gap: 18px;
   height: var(--bar-h);
-  padding: 0 150px 0 16px;
+  /* The window's buttons are at the right, and the gear beside them. */
+  padding: 0 184px 0 16px;
   -webkit-app-region: drag;
   view-transition-name: bar;
 }
@@ -177,6 +178,24 @@ button:disabled {
 .crumbs button:hover {
   color: var(--red);
   border-color: currentColor;
+}
+/* The way into the settings, beside the window's buttons on every page. */
+.bar-gear {
+  position: absolute;
+  top: 6px;
+  right: 146px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  color: var(--ink-2);
+  transition:
+    color 0.12s,
+    transform 0.3s var(--ease);
+}
+.bar-gear:hover {
+  color: var(--red);
+  transform: rotate(45deg);
 }
 /* A newer version is downloaded. It sits at the right, short of the window's buttons. */
 .bar-update {
@@ -437,35 +456,6 @@ button:disabled {
   box-shadow: none;
 }
 
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  max-width: 420px;
-  height: 28px;
-  padding: 0 10px;
-  font: 11px/1 var(--mono);
-  color: var(--ink-2);
-  border: 1.5px dashed var(--ink-3);
-  transition:
-    color 0.12s,
-    border-color 0.12s;
-}
-.chip svg {
-  flex: none;
-}
-.chip:hover {
-  color: var(--ink);
-  border-color: var(--ink);
-  border-style: solid;
-}
-.chip-path {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  direction: rtl;
-}
-
 /* A torn sheet: a bright fibrous core showing around a slightly smaller face. */
 .sheet {
   position: relative;
@@ -534,6 +524,157 @@ button:disabled {
 .empty p {
   color: var(--ink-2);
   user-select: text;
+}
+
+/* ---- settings ---------------------------------------------------------- */
+
+.settings {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  /* The sheet's shadow and its tilt reach past the dialog's own box. */
+  overflow: visible;
+}
+.settings::backdrop {
+  background: rgba(28, 25, 21, 0.45);
+}
+.settings-sheet {
+  width: min(500px, 86vw);
+  transform: rotate(-0.6deg);
+  animation: settle 0.4s var(--ease) both;
+}
+.settings-sheet .sheet-face {
+  padding: 30px 34px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.settings-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.settings-head h2 {
+  font: 44px/1 var(--display);
+  text-transform: uppercase;
+}
+.settings-x {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-right: -6px;
+  color: var(--ink-2);
+}
+.settings-x:hover {
+  color: var(--red);
+}
+/* The folder and the way to change it, in one box that carries its name on its top edge. */
+.settings-folder {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  min-height: 44px;
+  margin-top: 4px;
+  border: 1.5px solid var(--ink);
+}
+.settings-folder-name {
+  position: absolute;
+  top: -8px;
+  left: 9px;
+  padding: 0 6px;
+  /* Paper over the box's edge, so the edge stops for the name. */
+  background: var(--paper-hi) var(--grain);
+  line-height: 14px;
+}
+/* A long path keeps its end, which is the part that tells folders apart. */
+.settings-path {
+  flex: 1;
+  align-self: center;
+  min-width: 0;
+  padding: 0 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+  text-align: left;
+  font: 12px/1.4 var(--mono);
+  user-select: text;
+}
+.settings-folder button {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px;
+  border-left: 1.5px solid var(--ink);
+  font: 500 11px/1 var(--mono);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  transition:
+    background-color 0.12s,
+    color 0.12s;
+}
+.settings-folder button:hover {
+  background: var(--ink);
+  color: var(--fiber);
+}
+.settings-folder button:focus-visible {
+  outline-offset: -5px;
+}
+.settings-about {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+}
+/* A rule between the two, when the folder is there to be ruled off. */
+.settings-folder + .settings-about {
+  padding-top: 22px;
+  border-top: 1.5px solid var(--ink);
+}
+/* The version, what is known of a newer one, and what can be done about it, as one stack. */
+.settings-version {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 0;
+}
+.settings-version span {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.settings-version .btn {
+  margin-top: 11px;
+}
+/* One to a line, each underlined, so that two links never read as one. */
+.settings-links {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  margin: 3px 0 0;
+  padding: 0;
+  list-style: none;
+  font: 500 11px/1 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.settings-links button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  padding: 3px 0 4px;
+  border-bottom: 1.5px solid var(--ink-3);
+}
+.settings-links button:hover {
+  color: var(--red);
+  border-color: currentColor;
 }
 
 /* ---- setup ------------------------------------------------------------- */

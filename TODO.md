@@ -106,7 +106,6 @@ Ideas that nobody has designed yet. One that gets picked up moves into a section
 - Change the playback speed.
 - Show the date of a recording somewhere in the UI.
 - An option on a track for a highpass filter that takes out 60 Hz hum.
-- A settings menu for changing how the app works.
 - A scrollbar that lies over the content instead of pushing it to the side.
 - An "all clips" view: every clip inline, newest first.
 - An option to export two files at once: a more compressed one for Discord, and one closer to full quality to keep.

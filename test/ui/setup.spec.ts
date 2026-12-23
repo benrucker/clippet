@@ -1,6 +1,6 @@
 // The first run: docs/library.md, "Setup" and "Persistence".
 
-import { expect, gameCards, test } from "./app.ts";
+import { expect, gameCards, settings, test } from "./app.ts";
 import { HADES, ROCKET_LEAGUE } from "./library.ts";
 
 test.use({ firstRun: true });
@@ -18,7 +18,8 @@ test("a first run asks for the clips folder, lists its games, and remembers it",
     new RegExp(`${HADES}.*1 recording`),
     new RegExp(`${ROCKET_LEAGUE}.*2 recordings`),
   ]);
-  await expect(app.page.getByTitle("Change clips folder")).toHaveText(library.root);
+  await settings(app.page).gear.click();
+  await expect(settings(app.page).dialog).toContainText(library.root);
 
   await app.quit();
   const { page } = await launch();

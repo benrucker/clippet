@@ -78,10 +78,6 @@ export function Games({ lib, root, heroGame, onOpen, onChooseFolder }: Props): J
             <p className="kicker">
               {plural(games.length, "game")} · {plural(total, "recording")}
             </p>
-            <button type="button" className="chip" onClick={onChooseFolder} title="Change clips folder">
-              <FolderIcon />
-              <span className="chip-path">{root}</span>
-            </button>
           </div>
         </header>
 

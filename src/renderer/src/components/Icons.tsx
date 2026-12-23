@@ -62,3 +62,18 @@ export const PauseIcon = (p: SVGProps<SVGSVGElement>): JSX.Element => (
     <path d="M3.5 2.5h3.2v11H3.5zM9.3 2.5h3.2v11H9.3z" />
   </svg>
 );
+
+/** An arrow up and out to the right, on what opens in the browser. */
+export const OutIcon = (p: SVGProps<SVGSVGElement>): JSX.Element => (
+  <svg {...base(p)} width={11} height={11} viewBox="0 0 12 12" strokeWidth={1.6}>
+    <path d="M2.5 9.5 9.3 2.7M4.2 2.5h5.3v5.3" />
+  </svg>
+);
+
+/** A gear, for the settings. */
+export const GearIcon = (p: SVGProps<SVGSVGElement>): JSX.Element => (
+  <svg {...base(p)} strokeWidth={1.5} strokeLinejoin="round">
+    <path d="M6.9 3.23 7.1 1.56h1.8l.2 1.67 1.5.61 1.31-1.03 1.28 1.28-1.03 1.31.61 1.5 1.67.2v1.8l-1.67.2-.61 1.5 1.03 1.31-1.28 1.28-1.31-1.03-1.5.61-.2 1.67H7.1l-.2-1.67-1.5-.61-1.31 1.03-1.28-1.28 1.03-1.31-.61-1.5-1.67-.2V7.1l1.67-.2.61-1.5-1.03-1.31 1.28-1.28 1.31 1.03z" />
+    <circle cx="8" cy="8" r="1.9" />
+  </svg>
+);

@@ -7,7 +7,7 @@ Clippet deals in two kinds of video.
 
 ## Setup
 
-The user configures a clips directory. Clippet expects ShadowPlay's layout: one root folder, divided into a subfolder for each game.
+The user chooses a clips folder on the first run, and can change it in the [settings](settings.md). Clippet expects ShadowPlay's layout: one root folder, divided into a subfolder for each game.
 
 - The video files directly inside a game's folder are its recordings.
 - The video files in the `clips` folder inside a game's folder are its clips.

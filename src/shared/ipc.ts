@@ -14,6 +14,9 @@ export const IPC = {
   exportCancel: "export:cancel",
   exportProgress: "export:progress",
   updateGet: "update:get",
-  updateReady: "update:ready",
+  updateStatus: "update:status",
+  updateCheck: "update:check",
   updateRestart: "update:restart",
+  appVersion: "app:version",
+  linkOpen: "link:open",
 } as const;

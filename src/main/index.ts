@@ -3,7 +3,7 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, screen, shell } from "electr
 import { errorMessage } from "@shared/errors";
 import { IPC } from "@shared/ipc";
 import { INK, PAPER } from "@shared/palette";
-import type { ExportRequest, Library, ProbeResult, RendererConfig } from "@shared/types";
+import type { AppLink, ExportRequest, Library, ProbeResult, RendererConfig } from "@shared/types";
 import { flushConfig, getConfig, isClipPath, loadConfig, updateConfig } from "./config";
 import { dataFolder } from "./dataFolder";
 import { bestEncoder, detectEncoders } from "./encoders";
@@ -14,7 +14,7 @@ import { probeOnce } from "./probe";
 import { installProtocol, registerScheme } from "./protocol";
 import { ensureThumb, flushThumbs, pruneThumbs } from "./thumbs";
 import { flushTrims, getRemembered, pruneTrims, setMix, setTrim } from "./trims";
-import { lookForUpdates, readyUpdate, updateHappened } from "./updates";
+import { startUpdates, updateHappened, updateStatus } from "./updates";
 import { isRecord } from "./versioned";
 
 // Name the data folder before anything reads a path, since reading one can create it under the default name,
@@ -24,6 +24,12 @@ app.setPath("userData", dataFolder(app.getPath("appData"), app.commandLine.getSw
 registerScheme();
 // The mixer's AudioContext should run without waiting for a click.
 app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
+
+/** The pages the app opens in the browser. The window names one, and never passes an address. */
+const LINKS: Record<AppLink, string> = {
+  releases: "https://github.com/benrucker/clippet/releases",
+  issues: "https://github.com/benrucker/clippet/issues",
+};
 
 let win: BrowserWindow | null = null;
 /** A scan kicked off before the window exists, so the first paint has data sooner. */
@@ -115,6 +121,10 @@ function registerIpc(): void {
     e.returnValue = getConfig();
   });
 
+  ipcMain.on(IPC.appVersion, (e) => {
+    e.returnValue = app.getVersion();
+  });
+
   ipcMain.on(IPC.configSet, (_e, patch: Partial<RendererConfig>) => {
     // The clips folder only ever changes through the native folder picker.
     const safe: Partial<RendererConfig> = {};
@@ -200,9 +210,15 @@ function registerIpc(): void {
     if (isClipPath(file)) shell.showItemInFolder(file);
   });
 
-  ipcMain.handle(IPC.updateGet, () => readyUpdate());
+  ipcMain.handle(IPC.updateGet, () => updateStatus());
+
+  ipcMain.on(IPC.updateCheck, () => updateHappened({ what: "check asked" }));
 
   ipcMain.on(IPC.updateRestart, () => updateHappened({ what: "restart asked" }));
+
+  ipcMain.on(IPC.linkOpen, (_e, link: unknown) => {
+    if (typeof link === "string" && Object.hasOwn(LINKS, link)) void shell.openExternal(LINKS[link as AppLink]);
+  });
 }
 
 if (!app.requestSingleInstanceLock()) {
@@ -224,8 +240,8 @@ if (!app.requestSingleInstanceLock()) {
     createWindow();
     // Find the GPU encoder while the user is still browsing, not when they hit export.
     setTimeout(() => void detectEncoders(), 2500);
-    lookForUpdates((version) => {
-      if (win && !win.isDestroyed()) win.webContents.send(IPC.updateReady, version);
+    startUpdates((status) => {
+      if (win && !win.isDestroyed()) win.webContents.send(IPC.updateStatus, status);
     });
   });
 

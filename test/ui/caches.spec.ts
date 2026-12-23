@@ -2,7 +2,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { cards, crumb, expect, gameCard, gameCards, tab, test } from "./app.ts";
+import { cards, crumb, expect, gameCard, gameCards, settings, tab, test } from "./app.ts";
 import { HADES, layOut, NO_MIC, ROCKET_LEAGUE, UNCUT } from "./library.ts";
 
 test("a scan drops the thumbnails of files that are gone or changed, and keeps another folder's", async ({
@@ -29,8 +29,11 @@ test("a scan drops the thumbnails of files that are gone or changed, and keeps a
   await test.step("another folder's thumbnails are added to the first one's", async () => {
     await crumb(page, "Games").click();
     await first.pickFolder(other.root);
-    await page.getByTitle("Change clips folder").click();
-    await expect(page.getByTitle("Change clips folder")).toHaveText(other.root);
+    const { gear, dialog } = settings(page);
+    await gear.click();
+    await dialog.getByRole("button", { name: "Change" }).click();
+    await expect(dialog).toContainText(other.root);
+    await page.keyboard.press("Escape");
     await expect(gameCards(page)).toHaveCount(2);
     // The games page shows the newest recording of each game.
     await expect.poll(() => images().length).toBe(7);

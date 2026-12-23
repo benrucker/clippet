@@ -34,6 +34,8 @@ export interface App {
   pickFolder: (folder: string | null) => Promise<void>;
   /** The files "Show in folder" has been asked to show. Explorer never opens. */
   shownInFolder: () => Promise<string[]>;
+  /** The addresses the app has asked the browser to open. The browser never opens. */
+  openedInBrowser: () => Promise<string[]>;
   /** Quits the app as closing its window does, and waits until it is gone. */
   quit: () => Promise<void>;
 }
@@ -118,6 +120,14 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
         };
         return files;
       });
+      const opened = await app.evaluateHandle(({ shell }) => {
+        const addresses: string[] = [];
+        shell.openExternal = (address) => {
+          addresses.push(address);
+          return Promise.resolve();
+        };
+        return addresses;
+      });
       const pickFolder: App["pickFolder"] = (folder) =>
         app.evaluate(({ dialog }, picked) => {
           dialog.showOpenDialog = () =>
@@ -141,7 +151,13 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
       // until the editor leaves things out.
       await page.setViewportSize({ width: 1320, height: 860 });
       page.on("pageerror", (error) => pageErrors.push(error));
-      return { page, pickFolder, shownInFolder: () => shown.jsonValue(), quit };
+      return {
+        page,
+        pickFolder,
+        shownInFolder: () => shown.jsonValue(),
+        openedInBrowser: () => opened.jsonValue(),
+        quit,
+      };
     });
 
     for (const quit of quits) await quit();
@@ -179,6 +195,12 @@ export const tab = (page: Page, name: string): Locator => page.getByRole("tab", 
 /** A link in the title bar to a page above this one: "Games", or the game's name. */
 export const crumb = (page: Page, name: string): Locator =>
   page.getByRole("navigation", { name: "Location" }).getByRole("button", { name });
+
+/** The gear in the title bar, and the settings it opens. */
+export const settings = (page: Page): { gear: Locator; dialog: Locator } => ({
+  gear: page.getByRole("button", { name: "Settings" }),
+  dialog: page.getByRole("dialog", { name: "Settings" }),
+});
 
 /** The editor's account of the selection, which reads like "0:05.00 → 0:10.00 · 5.0 s". */
 export const selection = (page: Page): Locator => page.getByText(/^\d+:\d\d\.\d\d → \d+:\d\d\.\d\d · [\d.]+ s$/);

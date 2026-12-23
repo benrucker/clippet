@@ -137,8 +137,28 @@ export interface EncoderInfo {
   gpu: boolean;
 }
 
+/** How far an update of the app has got. */
+export type UpdateStatus =
+  /** This copy does not update itself. */
+  | { state: "off" }
+  /** It has not looked yet. */
+  | { state: "unchecked" }
+  | { state: "checking" }
+  /** It looked, and there is nothing newer. */
+  | { state: "current" }
+  | { state: "downloading"; version: string }
+  /** Downloaded. It goes in when the app next quits. */
+  | { state: "ready"; version: string }
+  /** The check or the download failed, as it does offline. */
+  | { state: "failed" };
+
+/** A page the app opens in the browser. */
+export type AppLink = "releases" | "issues";
+
 export interface ClippetApi {
   initialConfig: Config;
+  /** The version of this copy of the app. */
+  version: string;
   /** Physical memory installed in this machine. */
   memoryBytes: number;
   /**
@@ -163,9 +183,11 @@ export interface ClippetApi {
   cancelExport: () => void;
   onExportProgress: (cb: (p: ExportProgress) => void) => () => void;
   showInFolder: (path: string) => void;
-  /** The version of the app that is downloaded and goes in at the next quit, if one is. */
-  readyUpdate: () => Promise<string | null>;
-  onUpdateReady: (cb: (version: string) => void) => () => void;
+  updateStatus: () => Promise<UpdateStatus>;
+  onUpdateStatus: (cb: (status: UpdateStatus) => void) => () => void;
+  /** Looks for a newer release now. Does nothing while a check or a download is under way. */
+  checkForUpdates: () => void;
   /** Quits, puts the downloaded version in and opens it. Does nothing while an export runs. */
   restartToUpdate: () => void;
+  openLink: (link: AppLink) => void;
 }
