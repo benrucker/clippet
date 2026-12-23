@@ -79,7 +79,7 @@ An installed copy now updates itself, as `docs/updates.md` describes. It has bee
 
 Test it before anyone gets a link:
 
-`0.9.0` and `0.9.1` are released for this. `0.9.1` has the tape on the setup page stuck over the sheet's edge, which is how to tell the two apart.
+`0.9.0` and `0.9.1` are released for this. Windows shows which one is installed, under Settings, Apps, Installed apps.
 
 - **Ben** installs `0.9.0` from [its release page](https://github.com/benrucker/clippet/releases/tag/v0.9.0), opens it, and watches it become `0.9.1`: once with "Restart to update", and once, after installing `0.9.0` again, by closing it.
 - **Ben** checks that its settings and a selection that was just made are intact afterwards.
