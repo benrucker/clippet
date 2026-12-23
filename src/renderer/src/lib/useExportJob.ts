@@ -44,14 +44,14 @@ export function useExportJob(onSettled: () => Promise<unknown>): ExportJobs {
         try {
           result = await api.exportClip(req);
         } catch (e) {
-          result = { ok: false, canceled: false, error: errorMessage(e) };
+          result = { ok: false, cancelled: false, error: errorMessage(e) };
         }
         // The library is read again first, so the new clip is on its page by the time the readout says "Saved".
         await onSettled().catch(() => undefined);
         running.current = false;
         if (result.ok)
           setJob({ ...base, name: baseName(result.outputPath), state: "done", outputPath: result.outputPath });
-        else setJob(result.canceled ? null : { ...base, state: "failed", error: result.error });
+        else setJob(result.cancelled ? null : { ...base, state: "failed", error: result.error });
       })();
     },
     [onSettled],

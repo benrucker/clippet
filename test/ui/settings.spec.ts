@@ -23,7 +23,7 @@ test("the gear opens the settings on any page, and Esc and the cross close them"
   await expect(crumb(page, "Games")).toBeVisible();
 });
 
-test("changing the clips folder lists the new folder's games, and a canceled picker changes nothing", async ({
+test("changing the clips folder lists the new folder's games, and a cancelled picker changes nothing", async ({
   launch,
   library,
   media,

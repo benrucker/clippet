@@ -130,7 +130,7 @@ export interface ExportProgress {
   encoder: string;
 }
 
-export type ExportResult = { ok: true; outputPath: string } | { ok: false; canceled: boolean; error: string };
+export type ExportResult = { ok: true; outputPath: string } | { ok: false; cancelled: boolean; error: string };
 
 export interface EncoderInfo {
   label: string;
