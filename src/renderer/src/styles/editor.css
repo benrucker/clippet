@@ -123,7 +123,14 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+/* The two lines sit beside the play button as one block. It runs from the top of the capitals in the first
+   line to the foot of the figures in the second and no further, so the middle of it is the middle of what
+   is seen. The rule for a label in app.css says why. */
+.selection span {
+  text-box: trim-end cap alphabetic;
+}
 .selection small {
+  text-box: trim-start cap alphabetic;
   font-size: 9.5px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -692,6 +699,11 @@
   text-transform: uppercase;
   color: var(--ink-2);
 }
+/* Labels in capitals, which sit in the middle of what holds them. The rule for a label in app.css says how. */
+.mono,
+.clip-light span {
+  text-box: trim-both cap alphabetic;
+}
 .clip-light::before {
   content: "";
   width: 7px;
@@ -815,9 +827,10 @@
   min-width: 0;
   margin-left: 0;
 }
+/* Cut off at its sides only: the line's box ends at the foot of its letters, and a name can reach below that. */
 .player-tools .selection span {
   max-width: 100%;
-  overflow: hidden;
+  overflow-x: clip;
   text-overflow: ellipsis;
 }
 .player-tools .btn {

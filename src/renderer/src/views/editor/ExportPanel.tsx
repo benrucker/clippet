@@ -31,7 +31,7 @@ export function ExportPanel({ exporter }: { exporter: Export }): JSX.Element {
       </div>
       {(nameProblem || error) && <p className="export-error">{nameProblem ?? error}</p>}
       <button type="button" className="btn btn-primary" onClick={run} disabled={!canSubmit}>
-        Export
+        <span>Export</span>
       </button>
       {note && <p className="export-note">{note}</p>}
     </section>

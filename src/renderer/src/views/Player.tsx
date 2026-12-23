@@ -144,11 +144,11 @@ export function Player({ clipPath, clip, autoPlay, onBack, onOpenRecording }: Pr
                     : "Open the recording in the editor"
                 }
               >
-                Open recording
+                <span>Open recording</span>
               </button>
             )}
             <button type="button" className="btn" onClick={() => api.showInFolder(clipPath)}>
-              <FolderIcon width={14} height={14} /> Show in folder
+              <FolderIcon width={14} height={14} /> <span>Show in folder</span>
             </button>
             <KeyLegend />
           </div>

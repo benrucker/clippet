@@ -184,7 +184,7 @@ export function GamePage({ game, lastOpened, renderingRecording, onBack, onOpen,
           />
           <div className="banner-text">
             <button type="button" className="btn btn-quiet" onClick={onBack}>
-              <BackIcon /> Games
+              <BackIcon /> <span>Games</span>
             </button>
             <h1>{game.name}</h1>
             <p className="kicker">

@@ -91,7 +91,7 @@ export function Games({ lib, root, heroGame, onOpen, onChooseFolder }: Props): J
               {relativeDate(latest.mtimeMs).toLowerCase()}) has no microphone audio.
             </p>
             <button type="button" className="btn" onClick={() => open(latestGame)}>
-              Show recording
+              <span>Show recording</span>
             </button>
           </div>
         )}
@@ -104,7 +104,7 @@ export function Games({ lib, root, heroGame, onOpen, onChooseFolder }: Props): J
               deep.
             </p>
             <button type="button" className="btn" onClick={onChooseFolder}>
-              <FolderIcon /> Choose another folder
+              <FolderIcon /> <span>Choose another folder</span>
             </button>
           </div>
         ) : (

@@ -19,7 +19,7 @@ export function Setup({ onChoose }: { onChoose: () => void }): JSX.Element {
           lays them out.
         </p>
         <button type="button" className="btn btn-primary" onClick={onChoose}>
-          <FolderIcon /> Choose clips folder
+          <FolderIcon /> <span>Choose clips folder</span>
         </button>
       </Sheet>
     </main>

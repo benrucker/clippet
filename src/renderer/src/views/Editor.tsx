@@ -172,7 +172,7 @@ export function Editor({
             disabled={!info}
             title="Start the clip at the playhead (I)"
           >
-            Set start
+            <span>Set start</span>
           </button>
           <button
             type="button"
@@ -181,7 +181,7 @@ export function Editor({
             disabled={!info}
             title="End the clip at the playhead (O)"
           >
-            Set end
+            <span>Set end</span>
           </button>
           <KeyLegend trimming />
         </div>

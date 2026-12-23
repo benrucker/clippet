@@ -17,7 +17,7 @@ export function CantOpen({ title, reason, back, onBack }: Props): JSX.Element {
         <h2>{title}</h2>
         <p>{reason}</p>
         <button type="button" className="btn" onClick={onBack}>
-          <BackIcon /> {back}
+          <BackIcon /> <span>{back}</span>
         </button>
       </div>
     </main>

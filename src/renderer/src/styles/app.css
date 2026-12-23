@@ -136,10 +136,11 @@ button:disabled {
 }
 
 .bar-logo {
+  height: 26px;
+  padding: 0 9px;
   font: 21px/1 var(--display);
   letter-spacing: 0.02em;
   text-transform: uppercase;
-  padding: 2px 9px 3px;
   background: var(--ink);
   color: var(--paper-hi);
   transition: background-color 0.15s;
@@ -163,8 +164,10 @@ button:disabled {
   font-style: normal;
   color: var(--ink-3);
 }
+/* Cut off at its sides only. Its box is no taller than its capitals, and a name can reach below them. */
 .crumbs span {
-  overflow: hidden;
+  min-width: 0;
+  overflow-x: clip;
   text-overflow: ellipsis;
   color: var(--ink);
 }
@@ -177,7 +180,7 @@ button:disabled {
 }
 .crumbs button:hover {
   color: var(--red);
-  border-color: currentColor;
+  border-bottom-color: currentColor;
 }
 /* The way into the settings, beside the window's buttons on every page. */
 .bar-gear {
@@ -217,10 +220,6 @@ button:disabled {
 .bar-update:hover {
   background: var(--red);
 }
-/* The line's box is cut down to its capitals, so they sit in the middle and not the font's taller box. */
-.bar-update span {
-  text-box: trim-both cap alphabetic;
-}
 /* The export, in the middle of the title bar: its progress, then how it ended.
    A box of its own paper sets it apart from the breadcrumbs and from the page behind the bar. */
 .job {
@@ -250,8 +249,7 @@ button:disabled {
 .job-state {
   flex: none;
   align-self: stretch;
-  display: flex;
-  align-items: center;
+  align-content: center;
   padding: 0 9px;
   letter-spacing: 0.1em;
   color: var(--ink);
@@ -269,7 +267,7 @@ button:disabled {
   flex: 0 1 auto;
   min-width: 6ch;
   max-width: 24ch;
-  overflow: hidden;
+  overflow-x: clip;
   text-overflow: ellipsis;
   color: var(--ink);
 }
@@ -304,7 +302,7 @@ button:disabled {
 .job-error {
   flex: 0 100 auto;
   min-width: 0;
-  overflow: hidden;
+  overflow-x: clip;
   text-overflow: ellipsis;
   letter-spacing: 0.02em;
   text-transform: none;
@@ -318,7 +316,7 @@ button:disabled {
 }
 .job button:hover {
   color: var(--red);
-  border-color: currentColor;
+  border-bottom-color: currentColor;
 }
 .job .job-x {
   display: grid;
@@ -329,6 +327,15 @@ button:disabled {
   margin-right: -7px;
   padding: 0;
   border: 0;
+}
+/* A link in the title bar. Inside, it is as tall as the line its text was in, which keeps its underline
+   where it was. The underline is its lower border. It has the same border above, which never shows: with
+   both, its capitals are in the middle of it, level with the plain text beside it. */
+.crumbs button,
+.job button:not(.job-x) {
+  box-sizing: content-box;
+  height: 1em;
+  border-top: 1.5px solid transparent;
 }
 
 .view {
@@ -395,6 +402,25 @@ button:disabled {
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--ink-2);
+}
+
+/* A label in capitals. Its line's box is cut down to the capitals, so that they sit in the middle of
+   whatever holds the label. The font's own box has more room below the capitals than above, and
+   centering that leaves them high: by a pixel or two where the display is scaled above 100%.
+   The cut needs an element to act on, so a button's text is in a span. */
+.bar-logo,
+.bar-update span,
+.crumbs > *,
+.job-state,
+.job-name,
+.job-pct,
+.job-error,
+.job button,
+.btn > span,
+.seg button,
+.tag,
+.tag-error::before {
+  text-box: trim-both cap alphabetic;
 }
 
 .btn {
@@ -1097,6 +1123,9 @@ button:disabled {
   position: absolute;
   left: 6px;
   top: 6px;
+  /* The height of its line and the room above and below it. Its capitals sit in the middle of that. */
+  height: calc(1em + 6px);
+  align-content: center;
   padding: 3px 6px;
   font: 500 10.5px/1 var(--mono);
   letter-spacing: 0.06em;
@@ -1149,6 +1178,8 @@ button:disabled {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  /* The circle is taller than the line, and gives the tag its height. */
+  height: auto;
   background: var(--red);
   color: var(--fiber);
   /* The face ignores the pointer. The tag takes it back so its tooltip still shows. */
@@ -1156,8 +1187,8 @@ button:disabled {
 }
 .tag-error::before {
   content: "!";
-  display: inline-grid;
-  place-items: center;
+  align-content: center;
+  text-align: center;
   width: 11px;
   height: 11px;
   border-radius: 50%;

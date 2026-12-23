@@ -233,7 +233,7 @@ export const MixerPanel = forwardRef<MixerPanelHandle, Props>(function MixerPane
               onClick={() => showClipped(false)}
               title="Turns red when the mix passes full scale and clips. Click to clear it."
             >
-              Clip
+              <span>Clip</span>
             </button>
             <div className="strip-body">{meter(tracks.length)}</div>
           </div>

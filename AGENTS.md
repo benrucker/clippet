@@ -66,6 +66,8 @@ A pre-commit hook formats and lints the staged files. CI runs the same checks.
 
 ffmpeg argument lists keep each flag on the same line as its value, so they carry `// oxfmt-ignore`. Write new ones the same way.
 
+A label in capitals is centered by its capitals, not by its line. The rule above `.btn` in `app.css` does it, and it needs an element to act on: put the text of a `.btn` in a `<span>`, and add any other new label to that rule.
+
 An indexed read is typed as possibly missing (`noUncheckedIndexedAccess`). Guard it, or give it a default. Use `!` only where the bounds are certain: the per-sample audio loops, and reads the loop condition already bounds.
 
 Code that runs outside render (timers, the animation loop, pointer handlers) reads the latest props through a ref. Write that ref in a `useLayoutEffect`, never during render.
