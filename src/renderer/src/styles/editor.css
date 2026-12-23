@@ -91,7 +91,7 @@
   }
 }
 
-/* Play from the start: the play button's lesser neighbour, closer to it than the row's other parts. */
+/* Play from the start: the play button's lesser neighbor, closer to it than the row's other parts. */
 .play-start {
   flex: none;
   width: 34px;

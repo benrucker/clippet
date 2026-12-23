@@ -879,7 +879,7 @@ button:disabled {
   opacity: 1;
 }
 
-/* Game art is printed: one ink, a dot screen. Hovering brings the colour back. */
+/* Game art is printed: one ink, a dot screen. Hovering brings the color back. */
 .thumb-print img {
   filter: grayscale(1) contrast(1.12) brightness(1.04);
   transition:

@@ -2,7 +2,7 @@
 
 `README.md` is the public overview. Keep intricate detail out of it.
 
-The spec lives in `docs/`, one file per area. Read the file for the area you are changing, and keep it accurate when behaviour changes.
+The spec lives in `docs/`, one file per area. Read the file for the area you are changing, and keep it accurate when behavior changes.
 
 - `docs/library.md`: the games page, a game's recordings and clips, and the clip player
 - `docs/editor.md`: audio tracks, the timeline, trimming and keyboard
