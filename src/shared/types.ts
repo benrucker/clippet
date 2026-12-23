@@ -163,4 +163,9 @@ export interface ClippetApi {
   cancelExport: () => void;
   onExportProgress: (cb: (p: ExportProgress) => void) => () => void;
   showInFolder: (path: string) => void;
+  /** The version of the app that is downloaded and goes in at the next quit, if one is. */
+  readyUpdate: () => Promise<string | null>;
+  onUpdateReady: (cb: (version: string) => void) => () => void;
+  /** Quits, puts the downloaded version in and opens it. Does nothing while an export runs. */
+  restartToUpdate: () => void;
 }

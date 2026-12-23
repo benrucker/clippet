@@ -24,6 +24,13 @@ const api: ClippetApi = {
     return () => ipcRenderer.removeListener(IPC.exportProgress, listener);
   },
   showInFolder: (file) => ipcRenderer.send(IPC.clipShow, file),
+  readyUpdate: () => ipcRenderer.invoke(IPC.updateGet),
+  onUpdateReady: (cb) => {
+    const listener = (_e: IpcRendererEvent, version: string): void => cb(version);
+    ipcRenderer.on(IPC.updateReady, listener);
+    return () => ipcRenderer.removeListener(IPC.updateReady, listener);
+  },
+  restartToUpdate: () => ipcRenderer.send(IPC.updateRestart),
 };
 
 contextBridge.exposeInMainWorld("clippet", api);

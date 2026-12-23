@@ -14,6 +14,7 @@ import { probeOnce } from "./probe";
 import { installProtocol, registerScheme } from "./protocol";
 import { ensureThumb, flushThumbs, pruneThumbs } from "./thumbs";
 import { flushTrims, getRemembered, pruneTrims, setMix, setTrim } from "./trims";
+import { lookForUpdates, readyUpdate, updateHappened } from "./updates";
 import { isRecord } from "./versioned";
 
 // Name the data folder before anything reads a path, since reading one can create it under the default name,
@@ -181,12 +182,16 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.exportStart, async (e, req: ExportRequest) => {
     requireClip(req.path);
-    const result = await exportClip(req, (p) => {
-      if (!e.sender.isDestroyed()) e.sender.send(IPC.exportProgress, p);
-      showTaskbarProgress(p.fraction);
-    });
-    showTaskbarProgress(null);
-    return result;
+    updateHappened({ what: "export started" });
+    try {
+      return await exportClip(req, (p) => {
+        if (!e.sender.isDestroyed()) e.sender.send(IPC.exportProgress, p);
+        showTaskbarProgress(p.fraction);
+      });
+    } finally {
+      showTaskbarProgress(null);
+      updateHappened({ what: "export over" });
+    }
   });
 
   ipcMain.on(IPC.exportCancel, () => cancelExport());
@@ -194,6 +199,10 @@ function registerIpc(): void {
   ipcMain.on(IPC.clipShow, (_e, file: unknown) => {
     if (isClipPath(file)) shell.showItemInFolder(file);
   });
+
+  ipcMain.handle(IPC.updateGet, () => readyUpdate());
+
+  ipcMain.on(IPC.updateRestart, () => updateHappened({ what: "restart asked" }));
 }
 
 if (!app.requestSingleInstanceLock()) {
@@ -215,6 +224,9 @@ if (!app.requestSingleInstanceLock()) {
     createWindow();
     // Find the GPU encoder while the user is still browsing, not when they hit export.
     setTimeout(() => void detectEncoders(), 2500);
+    lookForUpdates((version) => {
+      if (win && !win.isDestroyed()) win.webContents.send(IPC.updateReady, version);
+    });
   });
 
   app.on("before-quit", () => {

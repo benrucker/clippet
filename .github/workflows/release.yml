@@ -39,8 +39,11 @@ jobs:
       - name: Electron binary
         run: pnpm exec electron --version
 
+      # Only an installer built here looks for updates. docs/updates.md has why.
       - name: Build and package
         run: pnpm dist
+        env:
+          CLIPPET_RELEASE: "1"
 
       # electron-builder can publish too, but it starts one upload per file and each makes its own release.
       - name: Publish

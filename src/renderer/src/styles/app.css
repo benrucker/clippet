@@ -178,6 +178,24 @@ button:disabled {
   color: var(--red);
   border-color: currentColor;
 }
+/* A newer version is downloaded. It sits at the right, short of the window's buttons. */
+.bar-update {
+  flex: none;
+  margin-left: auto;
+  height: 28px;
+  padding: 0 10px;
+  background: var(--ink);
+  color: var(--fiber);
+  font: 500 11px/1 var(--mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition: background-color 0.15s;
+  animation: vt-fade 0.25s ease-out both;
+}
+.bar-update:hover {
+  background: var(--red);
+}
 /* The export, in the middle of the title bar: its progress, then how it ended.
    A box of its own paper sets it apart from the breadcrumbs and from the page behind the bar. */
 .job {

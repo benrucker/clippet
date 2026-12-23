@@ -73,16 +73,16 @@ How versions are bumped after `1.0.0` can wait until then.
 
 The installer is about 148 MB. GitHub allows 2 GB per file, and the blockmap lets the updater fetch only the parts that changed.
 
-### 2. Update from inside the app
+### 2. Try an update for real
 
-- Add `electron-updater`. Check on launch, download in the background, and install when the app quits.
-- Show "restart to update" in the title bar once a download is ready.
-- Never restart while an export is running or waiting.
-- Stay quiet when the check fails, as it will offline.
-- Turn the check off in builds that `pnpm install-app` makes. Without that, a local build older than the latest release replaces itself with the released one.
-- Write `docs/updates.md`, and add how to cut a release to `AGENTS.md`.
+An installed copy now updates itself, as `docs/updates.md` describes. It has been tried against a made-up release on this machine, up to the title bar offering the restart. Putting the new version in has not been tried, because that replaces the installed copy.
 
-Test it before anyone gets a link. Publish `0.9.0` and `0.9.1`, install the first, and watch it become the second with its settings and pending trims intact. Then release `1.0.0`.
+Test it before anyone gets a link:
+
+- Release `0.9.0`, and install it from the release page.
+- Release `0.9.1`, open the installed copy, and watch it become `0.9.1`: once by closing it, and once with "Restart to update".
+- Check that its settings and a selection that was just made are intact afterwards.
+- Then release `1.0.0`.
 
 Each release freezes the upgrade steps in `config.json` and `trims.json` as they were shipped. `docs/saved-data.md` has the rules.
 

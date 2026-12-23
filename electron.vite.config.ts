@@ -29,6 +29,8 @@ export default defineConfig({
   main: {
     plugins: [externalizeDepsPlugin()],
     resolve: { alias },
+    // Only the release workflow sets this, so only its installers look for updates.
+    define: { __RELEASE__: JSON.stringify(process.env.CLIPPET_RELEASE === "1") },
     build: { rollupOptions: { input: { index: resolve(__dirname, "src/main/index.ts") } } },
   },
   preload: {

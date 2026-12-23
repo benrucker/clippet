@@ -6,6 +6,7 @@ import { baseName } from "./lib/format";
 import { keepUnchanged } from "./lib/keepUnchanged";
 import { withTransition } from "./lib/nav";
 import { useExportJob } from "./lib/useExportJob";
+import { useReadyUpdate } from "./lib/useReadyUpdate";
 import { useRoute } from "./lib/useRoute";
 import { Editor } from "./views/Editor";
 import { GamePage } from "./views/GamePage";
@@ -33,6 +34,7 @@ export function App(): JSX.Element {
 
   const { job, start: startExport, cancel: cancelExport, dismiss: dismissExport } = useExportJob(rescan);
   const { route, opened, lastGame, lastOpened, restored, go, resetToGames } = useRoute(lib, scanned);
+  const update = useReadyUpdate();
 
   useEffect(() => {
     if (!clipsDir) return;
@@ -183,6 +185,17 @@ export function App(): JSX.Element {
           onDismiss={dismissExport}
           onOpen={() => job && go({ name: "editor", game: job.game, recording: job.recording })}
         />
+        {/* An export has the title bar to itself, and a restart would throw a running one away. */}
+        {update && !job && (
+          <button
+            type="button"
+            className="bar-update"
+            title={`Clippet ${update} is downloaded. Closing Clippet puts it in too.`}
+            onClick={() => api.restartToUpdate()}
+          >
+            Restart to update
+          </button>
+        )}
       </header>
       {view}
     </div>

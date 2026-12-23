@@ -16,6 +16,8 @@ Download the installer from the [latest release](https://github.com/benrucker/cl
 
 The installer is not yet signed, so Windows SmartScreen may appear the first time you run it. Choose "More info", then "Run anyway".
 
+After that, Clippet updates itself: it downloads a new release in the background and puts it in the next time you close it.
+
 ### Note on folder structure
 
 In order to function, Clippet expects your recordings to be divided per-game, as in one root folder contains a subfolder for each game.
@@ -65,6 +67,7 @@ Additional documentation is in `/docs`:
 - [Audio levels](docs/audio-levels.md): how closely the export must match the preview
 - [Performance](docs/performance.md): responsiveness requirements
 - [Saved data](docs/saved-data.md): the app's own files and how their formats change
+- [Updates](docs/updates.md): how an installed copy keeps itself up to date
 
 ## Licence
 
