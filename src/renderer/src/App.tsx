@@ -7,6 +7,7 @@ import { api } from "./lib/api";
 import { baseName } from "./lib/format";
 import { keepUnchanged } from "./lib/keepUnchanged";
 import { withTransition } from "./lib/nav";
+import { restartTitle } from "./lib/updateWords";
 import { useExportJob } from "./lib/useExportJob";
 import { useRoute } from "./lib/useRoute";
 import { useUpdateStatus } from "./lib/useUpdateStatus";
@@ -193,7 +194,7 @@ export function App(): JSX.Element {
           <button
             type="button"
             className="bar-update"
-            title={`Restart to update to v${update.version}`}
+            title={restartTitle(update.version)}
             aria-label="Restart to update"
             onClick={() => api.restartToUpdate()}
           >

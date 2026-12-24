@@ -6,6 +6,7 @@ const api: ClippetApi = {
   // Read synchronously so the very first render already knows where to go.
   initialConfig: ipcRenderer.sendSync(IPC.configGet) as Config,
   version: ipcRenderer.sendSync(IPC.appVersion) as string,
+  localBuild: ipcRenderer.sendSync(IPC.appLocalBuild) as boolean,
   // Reported in kilobytes.
   memoryBytes: process.getSystemMemoryInfo().total * 1024,
   freeMemoryBytes: () => process.getSystemMemoryInfo().free * 1024,

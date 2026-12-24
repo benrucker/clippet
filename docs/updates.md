@@ -14,4 +14,14 @@ Clippet keeps itself up to date from the [releases](https://github.com/benrucker
 
 ## Which copies update
 
-Only a copy installed from a release looks for updates. One built on your own machine, with `pnpm install-app` or `pnpm dev`, never does. The latest release can be older than such a copy, and would replace it.
+Every installed copy looks for updates: one installed from a release, and one built on your own machine with `pnpm install-app`. A copy run with `pnpm dev` never does.
+
+A copy is only ever offered a release whose version number is higher than its own. One with the same number or a lower one is never downloaded or offered.
+
+## A local build
+
+A copy built with `pnpm install-app` is a local build. Its version number is the one in `package.json` when it was built, so it is the number of the last release it was built on top of.
+
+- Its button says it is a local build when pointed at, and names the release that would replace it.
+- Pressing the button puts the release in over the local build. Whatever the build held that was not released is gone, and the copy is a release copy from then on. Its settings and what is remembered of each recording are kept.
+- A local build made after a release is not offered that release. One made before it is.

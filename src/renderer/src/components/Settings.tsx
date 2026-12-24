@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, type JSX } from "react";
 import type { UpdateStatus } from "@shared/types";
 import { api } from "../lib/api";
+import { restartTitle } from "../lib/updateWords";
 import { CloseIcon, FolderIcon, OutIcon } from "./Icons";
 import { Sheet } from "./Sheet";
 
@@ -17,8 +18,6 @@ interface Props {
 /** What is said of updating, under the version. */
 function updateLine(update: UpdateStatus | null): string {
   switch (update?.state) {
-    case "off":
-      return "Local build";
     case "checking":
       return "Checking for updates…";
     case "current":
@@ -29,6 +28,8 @@ function updateLine(update: UpdateStatus | null): string {
       return `Ready to install v${update.version}`;
     case "failed":
       return "Could not find an update";
+    // A copy that never looks has nothing to say of it.
+    case "off":
     case "unchecked":
     case undefined:
       return "";
@@ -87,14 +88,23 @@ export function Settings({ clipsDir, update, exporting, onChooseFolder, onClose 
 
         <section className="settings-about" aria-label="About Clippet">
           <div className="settings-version">
-            <b>Clippet v{api.version}</b>
+            <b>
+              Clippet v{api.version}
+              {api.localBuild && " (local build)"}
+            </b>
             {line && <span role="status">{line}</span>}
-            {state === "ready" ? (
+            {update?.state === "ready" ? (
               <button
                 type="button"
                 className="btn btn-primary"
                 disabled={exporting}
-                title={exporting ? "Cannot update while an export is in progress" : undefined}
+                title={
+                  exporting
+                    ? "Cannot update while an export is in progress"
+                    : api.localBuild
+                      ? restartTitle(update.version)
+                      : undefined
+                }
                 onClick={() => api.restartToUpdate()}
               >
                 <span>Restart to update</span>

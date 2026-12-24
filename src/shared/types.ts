@@ -151,7 +151,7 @@ export interface EncoderInfo {
 
 /** How far an update of the app has got. */
 export type UpdateStatus =
-  /** This copy does not update itself. */
+  /** This copy never looks for a release: it runs from source. */
   | { state: "off" }
   /** It has not looked yet. */
   | { state: "unchecked" }
@@ -171,6 +171,8 @@ export interface ClippetApi {
   initialConfig: Config;
   /** The version of this copy of the app. */
   version: string;
+  /** This copy was built on this machine, and not by the release workflow. A release that replaces it is not the same app. */
+  localBuild: boolean;
   /** Physical memory installed in this machine. */
   memoryBytes: number;
   /**

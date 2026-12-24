@@ -16,7 +16,7 @@ import { probeOnce } from "./probe";
 import { installProtocol, registerScheme } from "./protocol";
 import { ensureThumb, flushThumbs, pruneThumbs } from "./thumbs";
 import { flushTrims, getRemembered, pruneTrims, setMix, setTrim } from "./trims";
-import { startUpdates, updateHappened, updateStatus } from "./updates";
+import { localBuild, startUpdates, updateHappened, updateStatus } from "./updates";
 import { isRecord } from "./versioned";
 
 // Name the data folder before anything reads a path, since reading one can create it under the default name,
@@ -125,6 +125,10 @@ function registerIpc(): void {
 
   ipcMain.on(IPC.appVersion, (e) => {
     e.returnValue = app.getVersion();
+  });
+
+  ipcMain.on(IPC.appLocalBuild, (e) => {
+    e.returnValue = localBuild();
   });
 
   ipcMain.on(IPC.configSet, (_e, patch: Partial<RendererConfig>) => {

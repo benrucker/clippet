@@ -6,6 +6,8 @@ import type { UpdateStatus } from "@shared/types";
 
 export interface Updates {
   status: UpdateStatus;
+  /** This copy's own version, such as "1.2.0". Only a release with a higher one is taken. */
+  version: string;
   /** An export is running. */
   exporting: boolean;
 }
@@ -34,17 +36,46 @@ export interface Step {
 }
 
 /**
- * Only an installed copy that the release workflow built looks for updates. A
- * copy built on this machine would otherwise replace itself with the latest
- * release, which can be older than it.
+ * An installed copy looks for updates, whoever built it. A copy run from source
+ * does not: it is not installed, so a release has nothing of its own to replace.
  */
-export function looksForUpdates(build: { packaged: boolean; release: boolean }): boolean {
-  return build.packaged && build.release;
+export function looksForUpdates(build: { packaged: boolean }): boolean {
+  return build.packaged;
+}
+
+/**
+ * A copy the release workflow did not build. A release that replaces it takes
+ * away whatever it held that was not released, so it says what it is.
+ */
+export function isLocalBuild(build: { release: boolean }): boolean {
+  return !build.release;
+}
+
+/** The numbers of a version such as "1.2.0", or `null` for anything else. */
+function numbers(version: string): [number, number, number] | null {
+  const found = /^(\d+)\.(\d+)\.(\d+)$/.exec(version);
+  return found ? [Number(found[1]), Number(found[2]), Number(found[3])] : null;
+}
+
+/**
+ * Whether `version` is a higher number than `own`. An equal or a lower one is
+ * not, and nor is one that cannot be read: a copy is never replaced by a release
+ * that is not known to be newer than it.
+ */
+export function isNewer(version: string, own: string): boolean {
+  const theirs = numbers(version);
+  const ours = numbers(own);
+  if (!theirs || !ours) return false;
+  const [major, minor, patch] = theirs;
+  const [ownMajor, ownMinor, ownPatch] = ours;
+  if (major !== ownMajor) return major > ownMajor;
+  if (minor !== ownMinor) return minor > ownMinor;
+  return patch > ownPatch;
 }
 
 /** What is known when the app starts. */
-export function atStart(looks: boolean): Updates {
-  return { status: { state: looks ? "unchecked" : "off" }, exporting: false };
+export function atStart(copy: { looks: boolean; version: string }): Updates {
+  return { status: { state: copy.looks ? "unchecked" : "off" }, version: copy.version, exporting: false };
 }
 
 export function step(known: Updates, happened: Happened): Step {
@@ -67,12 +98,17 @@ export function step(known: Updates, happened: Happened): Step {
       if (state !== "unchecked" && state !== "current" && state !== "failed") return stay;
       return { ...now({ state: "checking" }), check: true };
     case "found":
+      if (off || state === "ready") return stay;
+      // A release that is no newer is the same as none.
+      if (!isNewer(happened.version, known.version)) return state === "checking" ? now({ state: "current" }) : stay;
       // It is downloaded straight away.
-      return off || state === "ready" ? stay : now({ state: "downloading", version: happened.version });
+      return now({ state: "downloading", version: happened.version });
     case "none found":
       return state === "checking" ? now({ state: "current" }) : stay;
     case "downloaded":
-      return off ? stay : now({ state: "ready", version: happened.version });
+      return off || !isNewer(happened.version, known.version)
+        ? stay
+        : now({ state: "ready", version: happened.version });
     case "failed":
       // A version that is already downloaded stays ready.
       return state === "checking" || state === "downloading" ? now({ state: "failed" }) : stay;

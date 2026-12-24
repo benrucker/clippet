@@ -39,7 +39,7 @@ jobs:
       - name: Electron binary
         run: pnpm exec electron --version
 
-      # Only an installer built here looks for updates. docs/updates.md has why.
+      # An installer built without this is a local build, and says so. docs/updates.md has what that changes.
       - name: Build and package
         run: pnpm dist
         env:

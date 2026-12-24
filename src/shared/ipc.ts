@@ -19,5 +19,6 @@ export const IPC = {
   updateCheck: "update:check",
   updateRestart: "update:restart",
   appVersion: "app:version",
+  appLocalBuild: "app:local-build",
   linkOpen: "link:open",
 } as const;

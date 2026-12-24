@@ -1,13 +1,13 @@
 import { app } from "electron";
 import { autoUpdater } from "electron-updater";
 import type { UpdateStatus } from "@shared/types";
-import { atStart, LOOKS_EVERY_MS, looksForUpdates, step, type Happened } from "./updatesState";
+import { atStart, isLocalBuild, LOOKS_EVERY_MS, looksForUpdates, step, type Happened } from "./updatesState";
 
 // Looks for a newer release when the app starts and every hour after, downloads
 // it in the background, and puts it in when the app is asked to restart for it.
 // docs/updates.md has the rules.
 
-let known = atStart(false);
+let known = atStart({ looks: false, version: app.getVersion() });
 /** Tells the window how far an update has got. */
 let announce: (status: UpdateStatus) => void = () => undefined;
 
@@ -24,10 +24,13 @@ export function updateHappened(happened: Happened): void {
 
 export const updateStatus = (): UpdateStatus => known.status;
 
+/** Whether this copy was built on this machine, and not by the release workflow. */
+export const localBuild = (): boolean => isLocalBuild({ release: __RELEASE__ });
+
 export function startUpdates(tell: (status: UpdateStatus) => void): void {
   announce = tell;
-  if (!looksForUpdates({ packaged: app.isPackaged, release: __RELEASE__ })) return;
-  known = atStart(true);
+  if (!looksForUpdates({ packaged: app.isPackaged })) return;
+  known = atStart({ looks: true, version: app.getVersion() });
   autoUpdater.logger = null;
   // A downloaded version waits for the restart that is asked for. Closing the app puts nothing in.
   autoUpdater.autoInstallOnAppQuit = false;
