@@ -27,6 +27,8 @@ This builds, packages and silently installs over the existing copy. If the insta
 
 Set `version` in `package.json`, commit, and push a tag named `v` and that version, such as `v1.0.0`. The tag must match the version, or the release stops.
 
+A release that adds a feature takes the next minor version, as `v1.1.0` followed `v1.0.2`. One that only fixes things takes the next patch version.
+
 `.github/workflows/release.yml` then builds the installer and publishes it as a GitHub release, public at once. Edit the release on GitHub to write its notes.
 
 Every copy installed from an earlier release downloads the new one the next time it starts. Only the workflow's installers look for updates, because it builds them with `CLIPPET_RELEASE` set.

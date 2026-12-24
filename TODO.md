@@ -68,7 +68,6 @@ This repo is public. It is a SHA-256 copy of the `main` branch of an older priva
 Pushing a `v*` tag builds the installer and publishes it as a release at once. `AGENTS.md` has the steps. A ruleset keeps a `v*` tag from being moved or deleted once it is pushed.
 
 - **Ben** writes release notes that a friend can read, on [the release](https://github.com/benrucker/clippet/releases/tag/v1.0.0). The updater can show them.
-- How versions are bumped from here is not decided.
 
 Each release freezes the upgrade steps in `config.json` and `trims.json` as they were shipped. `docs/saved-data.md` has the rules.
 
