@@ -159,7 +159,7 @@ export type UpdateStatus =
   /** It looked, and there is nothing newer. */
   | { state: "current" }
   | { state: "downloading"; version: string }
-  /** Downloaded. It goes in when the app next quits. */
+  /** Downloaded. It goes in when the app is asked to restart for it. */
   | { state: "ready"; version: string }
   /** The check or the download failed, as it does offline. */
   | { state: "failed" };

@@ -16,7 +16,7 @@ Download the installer from the [latest release](https://github.com/benrucker/cl
 
 The installer is not yet signed, so Windows SmartScreen may appear the first time you run it. Choose "More info", then "Run anyway".
 
-After that, Clippet updates itself: it downloads a new release in the background and puts it in the next time you close it.
+After that, Clippet updates itself: it downloads a new release in the background, and a button in the title bar restarts it into the new version.
 
 ### Note on folder structure
 

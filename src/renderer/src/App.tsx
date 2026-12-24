@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from "react";
 import type { Clip, Game, Library, Recording } from "@shared/types";
 import { ExportReadout } from "./components/ExportReadout";
-import { GearIcon } from "./components/Icons";
+import { GearIcon, UpdateIcon } from "./components/Icons";
 import { Settings } from "./components/Settings";
 import { api } from "./lib/api";
 import { baseName } from "./lib/format";
@@ -193,10 +193,11 @@ export function App(): JSX.Element {
           <button
             type="button"
             className="bar-update"
-            title={`Update to v${update.version}. Will install automatically on close.`}
+            title={`Restart to update to v${update.version}`}
+            aria-label="Restart to update"
             onClick={() => api.restartToUpdate()}
           >
-            <span>Restart to update</span>
+            <UpdateIcon />
           </button>
         )}
         <button

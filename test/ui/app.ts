@@ -19,6 +19,8 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test";
+import { IPC } from "../../src/shared/ipc.ts";
+import type { UpdateStatus } from "../../src/shared/types.ts";
 import { CLIP, layOut, makeMedia, type Library, type Media } from "./library.ts";
 
 export { expect };
@@ -38,6 +40,10 @@ export interface App {
   draggedOut: () => Promise<string[]>;
   /** The addresses the app has asked the browser to open. The browser never opens. */
   openedInBrowser: () => Promise<string[]>;
+  /** Tells the window how far an update has got, as the app does. A test's copy never looks for one itself. */
+  tellUpdate: (status: UpdateStatus) => Promise<void>;
+  /** How many times the window has asked to restart for an update. A test's copy has none to put in, and stays open. */
+  restartsAsked: () => Promise<number>;
   /** Quits the app as closing its window does, and waits until it is gone. */
   quit: () => Promise<void>;
 }
@@ -141,6 +147,18 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
         };
         return addresses;
       });
+      const restarts = await app.evaluateHandle(({ ipcMain }, channel) => {
+        const asked: number[] = [];
+        ipcMain.on(channel, () => asked.push(asked.length));
+        return asked;
+      }, IPC.updateRestart);
+      const tellUpdate: App["tellUpdate"] = (status) =>
+        app.evaluate(
+          ({ BrowserWindow }, [channel, told]) => {
+            for (const window of BrowserWindow.getAllWindows()) window.webContents.send(channel, told);
+          },
+          [IPC.updateStatus, status] as const,
+        );
       const pickFolder: App["pickFolder"] = (folder) =>
         app.evaluate(({ dialog }, picked) => {
           dialog.showOpenDialog = () =>
@@ -170,6 +188,8 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
         shownInFolder: () => shown.jsonValue(),
         draggedOut: () => dragged.jsonValue(),
         openedInBrowser: () => opened.jsonValue(),
+        tellUpdate,
+        restartsAsked: async () => (await restarts.jsonValue()).length,
         quit,
       };
     });
@@ -215,6 +235,10 @@ export const settings = (page: Page): { gear: Locator; dialog: Locator } => ({
   gear: page.getByRole("button", { name: "Settings" }),
   dialog: page.getByRole("dialog", { name: "Settings" }),
 });
+
+/** The title bar's button that restarts the app into a downloaded version. The settings have one of the same name. */
+export const updateButton = (page: Page): Locator =>
+  page.getByRole("banner").getByRole("button", { name: "Restart to update" });
 
 /** The editor's account of the selection, which reads like "0:05.00 → 0:10.00 · 5.0 s". */
 export const selection = (page: Page): Locator => page.getByText(/^\d+:\d\d\.\d\d → \d+:\d\d\.\d\d · [\d.]+ s$/);

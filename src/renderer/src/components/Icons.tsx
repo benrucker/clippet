@@ -77,6 +77,13 @@ export const LowCutIcon = (p: SVGProps<SVGSVGElement>): JSX.Element => (
   </svg>
 );
 
+/** An arrow down onto a line, on the button that puts a downloaded version in. */
+export const UpdateIcon = (p: SVGProps<SVGSVGElement>): JSX.Element => (
+  <svg {...base(p)}>
+    <path d="M8 2.2v7.6M4.6 6.9 8 10.3l3.4-3.4M3 13.6h10" />
+  </svg>
+);
+
 /** A gear, for the settings. */
 export const GearIcon = (p: SVGProps<SVGSVGElement>): JSX.Element => (
   <svg {...base(p)} strokeWidth={1.5} strokeLinejoin="round">

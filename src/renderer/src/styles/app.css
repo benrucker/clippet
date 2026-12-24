@@ -202,20 +202,16 @@ button:disabled {
   color: var(--red);
   transform: rotate(45deg);
 }
-/* A newer version is downloaded. It sits at the right, short of the window's buttons. */
+/* A newer version is downloaded. A square the size of the gear, at the left of it. */
 .bar-update {
   flex: none;
-  display: flex;
-  align-items: center;
+  display: grid;
+  place-items: center;
   margin-left: auto;
+  width: 28px;
   height: 28px;
-  padding: 0 10px;
   background: var(--ink);
   color: var(--fiber);
-  font: 500 11px/1 var(--mono);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  white-space: nowrap;
   transition: background-color 0.15s;
   animation: vt-fade 0.25s ease-out both;
 }
@@ -411,7 +407,6 @@ button:disabled {
    centering that leaves them high: by a pixel or two where the display is scaled above 100%.
    The cut needs an element to act on, so a button's text is in a span. */
 .bar-logo,
-.bar-update span,
 .crumbs > *,
 .job-state,
 .job-name,

@@ -1,10 +1,11 @@
 import { app } from "electron";
 import { autoUpdater } from "electron-updater";
 import type { UpdateStatus } from "@shared/types";
-import { atStart, looksForUpdates, step, type Happened } from "./updatesState";
+import { atStart, LOOKS_EVERY_MS, looksForUpdates, step, type Happened } from "./updatesState";
 
-// Looks for a newer release when the app starts, downloads it in the
-// background, and puts it in when the app quits. docs/updates.md has the rules.
+// Looks for a newer release when the app starts and every hour after, downloads
+// it in the background, and puts it in when the app is asked to restart for it.
+// docs/updates.md has the rules.
 
 let known = atStart(false);
 /** Tells the window how far an update has got. */
@@ -28,9 +29,13 @@ export function startUpdates(tell: (status: UpdateStatus) => void): void {
   if (!looksForUpdates({ packaged: app.isPackaged, release: __RELEASE__ })) return;
   known = atStart(true);
   autoUpdater.logger = null;
+  // A downloaded version waits for the restart that is asked for. Closing the app puts nothing in.
+  autoUpdater.autoInstallOnAppQuit = false;
   autoUpdater.on("error", () => updateHappened({ what: "failed" }));
   autoUpdater.on("update-available", (info) => updateHappened({ what: "found", version: info.version }));
   autoUpdater.on("update-not-available", () => updateHappened({ what: "none found" }));
   autoUpdater.on("update-downloaded", (info) => updateHappened({ what: "downloaded", version: info.version }));
   updateHappened({ what: "check asked" });
+  // A copy that is left open hears of a release too.
+  setInterval(() => updateHappened({ what: "check asked" }), LOOKS_EVERY_MS);
 }

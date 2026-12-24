@@ -10,8 +10,11 @@ export interface Updates {
   exporting: boolean;
 }
 
+/** How long a copy that is left open waits before it looks for a release again. */
+export const LOOKS_EVERY_MS = 60 * 60 * 1000;
+
 export type Happened =
-  /** At launch, and from "Check for updates" in the settings. */
+  /** At launch, each time `LOOKS_EVERY_MS` has passed, and from "Check for updates" in the settings. */
   | { what: "check asked" }
   | { what: "found"; version: string }
   | { what: "none found" }
@@ -57,7 +60,7 @@ export function step(known: Updates, happened: Happened): Step {
     case "export over":
       return { ...stay, known: { ...known, exporting: false } };
     case "restart asked":
-      // A restart would throw the running export away, so it is not done. The update still goes in at the next quit.
+      // A restart would throw the running export away, so it is not done. The update waits to be asked for again.
       return { ...stay, restart: state === "ready" && !known.exporting };
     case "check asked":
       // Not while one is under way, and not once a version is waiting to go in.
