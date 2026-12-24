@@ -14,3 +14,7 @@ export function run(bin: string, args: string[]): Buffer {
   if (r.status !== 0) throw new Error(`${path.basename(bin)} failed:\n${r.stderr.toString().slice(-2000)}`);
   return r.stdout;
 }
+
+/** Raw float samples as ffmpeg printed them. Copied, because a Buffer's bytes need not start on a 4-byte boundary. */
+export const floats = (out: Buffer): Float32Array =>
+  new Float32Array(out.buffer.slice(out.byteOffset, out.byteOffset + (out.byteLength & ~3)));

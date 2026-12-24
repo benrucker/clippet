@@ -70,6 +70,13 @@ export const OutIcon = (p: SVGProps<SVGSVGElement>): JSX.Element => (
   </svg>
 );
 
+/** A filter that takes the lows out, as a graph draws one: a slope up from the left, a bend, then flat. */
+export const LowCutIcon = (p: SVGProps<SVGSVGElement>): JSX.Element => (
+  <svg {...base(p)} width={14} height={14} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
+    <path d="M2 13.5 5.83 5.84Q6.5 4.5 8 4.5h6.5" />
+  </svg>
+);
+
 /** A gear, for the settings. */
 export const GearIcon = (p: SVGProps<SVGSVGElement>): JSX.Element => (
   <svg {...base(p)} strokeWidth={1.5} strokeLinejoin="round">

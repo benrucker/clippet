@@ -183,6 +183,7 @@ export class Mixer {
       whole,
       gains: settings.map((s) => dbToGain(s.db)),
       monos: settings.map((s) => (s.mono ? 1 : 0)),
+      dehums: settings.map((s) => (s.effects.dehum ? 1 : 0)),
     });
     this.loading = this.open(sources, clipFrames, whole, gen, this.peaks, this.loaded);
     // The worklet starts every clip at frame 0. Audio is fetched around the
@@ -368,7 +369,7 @@ export class Mixer {
   }
 
   setTrack(track: number, s: TrackSetting): void {
-    this.post({ type: "params", track, gain: dbToGain(s.db), mono: s.mono ? 1 : 0 });
+    this.post({ type: "params", track, gain: dbToGain(s.db), mono: s.mono ? 1 : 0, dehum: s.effects.dehum ? 1 : 0 });
   }
 
   /** How far ahead of the speakers the worklet's clock runs. */

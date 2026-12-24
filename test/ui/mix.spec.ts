@@ -1,4 +1,4 @@
-// The faders and the mono toggles: docs/editor.md, "Audio".
+// The faders, the mono toggles and the microphone's Dehum: docs/editor.md, "Audio".
 
 import type { Locator, Page } from "@playwright/test";
 import {
@@ -13,11 +13,13 @@ import {
   select5To10,
   test,
 } from "./app.ts";
-import { CUT, GAME_HZ, HADES, MIC_HZ, NO_MIC, ROCKET_LEAGUE, toneLevel, UNCUT } from "./library.ts";
+import { CUT, GAME_HZ, HADES, HUM_HZ, MIC_HZ, NO_MIC, ROCKET_LEAGUE, toneLevel, UNCUT } from "./library.ts";
 
 const fader = (page: Page, track: string): Locator => page.getByRole("slider", { name: `${track} volume` });
 /** The mono toggles, in the order of the tracks: the game's, then the microphone's. */
 const monos = (page: Page): Locator => page.getByRole("button", { name: "Mono" });
+/** The Dehum toggle. Only the microphone has one. */
+const dehum = (page: Page): Locator => page.getByRole("button", { name: "Dehum" });
 
 /** What the mix panel shows: each fader's level in dB, and whether each track is in mono. */
 async function expectMix(page: Page, game: { db: number; mono: boolean }, mic: { db: number; mono: boolean }) {
@@ -157,6 +159,63 @@ test("a recording keeps its own mix, its game the last set in it, and a new game
     await openFromEditor(page, HADES, NO_MIC);
     await expectMix(page, ...second);
   });
+});
+
+test("the microphone's Dehum toggle is kept as the rest of the mix is, and no other track has one", async ({
+  launch,
+}) => {
+  const first = await launch();
+  await openRecording(first.page, ROCKET_LEAGUE, UNCUT);
+  // One toggle for two tracks, and the filter starts out.
+  await expect(dehum(first.page)).toHaveCount(1);
+  await expect(dehum(first.page)).toHaveAttribute("aria-pressed", "false");
+  await dehum(first.page).click();
+  await expect(dehum(first.page)).toHaveAttribute("aria-pressed", "true");
+
+  await test.step("another recording of the game opens with it in", async () => {
+    await crumb(first.page, ROCKET_LEAGUE).click();
+    await openCard(first.page, CUT);
+    await expect(dehum(first.page)).toHaveAttribute("aria-pressed", "true");
+  });
+
+  await test.step("so does a game where no mix has been set, and taking it out there is that game's alone", async () => {
+    await openFromEditor(first.page, HADES, NO_MIC);
+    await expect(dehum(first.page)).toHaveAttribute("aria-pressed", "true");
+    await dehum(first.page).click();
+    await expect(dehum(first.page)).toHaveAttribute("aria-pressed", "false");
+    await openFromEditor(first.page, ROCKET_LEAGUE, UNCUT);
+    await expect(dehum(first.page)).toHaveAttribute("aria-pressed", "true");
+  });
+
+  // The app reopens on that recording.
+  await first.quit();
+  const { page } = await launch();
+  await editorReady(page);
+  await expect(dehum(page)).toHaveAttribute("aria-pressed", "true");
+});
+
+test("an export with Dehum in has the microphone's hum taken out and its tone left", async ({ launch, library }) => {
+  const { page } = await launch();
+  await openRecording(page, ROCKET_LEAGUE, UNCUT);
+  await select5To10(page);
+
+  /** Exports the selection as `name`, and gives how loud the microphone's hum and its tone are in the clip. */
+  const exported = async (name: string): Promise<Record<"hum" | "tone", number>> => {
+    await exportAs(page, name);
+    const clip = library.clip(ROCKET_LEAGUE, name);
+    return { hum: toneLevel(clip, 0, HUM_HZ).left, tone: toneLevel(clip, 0, MIC_HZ).left };
+  };
+
+  const asRecorded = await exported("With hum");
+  // The hum is there to begin with, as loud as the tone.
+  expect(asRecorded.hum).toBeCloseTo(asRecorded.tone, 0);
+
+  await openCard(page, UNCUT);
+  await dehum(page).click();
+  const filtered = await exported("Without hum");
+  expect(filtered.hum).toBeLessThan(asRecorded.hum - 40);
+  // The tone is as loud as it was, within half a dB.
+  expect(filtered.tone).toBeCloseTo(asRecorded.tone, 0);
 });
 
 test("an export is mixed as the faders and the mono toggles are set", async ({ launch, library }) => {

@@ -11,8 +11,10 @@ import { useSettledWrite } from "../../lib/useSettledWrite";
 let prefs: TrackPrefs = {
   tracks: api.initialConfig.tracks,
   monoChoice: api.initialConfig.monoChoice,
+  effectsChoice: api.initialConfig.effectsChoice,
   gameTracks: api.initialConfig.gameTracks,
   gameMonoChoice: api.initialConfig.gameMonoChoice,
+  gameEffectsChoice: api.initialConfig.gameEffectsChoice,
 };
 
 export interface Audio {
@@ -76,9 +78,10 @@ export function useAudio(info: RecordingInfo | null, video: RefObject<HTMLVideoE
     (track: number, patch: Partial<TrackSetting>) => {
       const current = latest.current[track];
       if (!current) return;
-      const setting = { ...current, ...patch };
       // A fader held against its end, or in the notch at 0 dB, reports moves that change nothing.
-      if (setting.db === current.db && setting.mono === current.mono) return;
+      const keys = Object.keys(patch) as (keyof TrackSetting)[];
+      if (keys.every((key) => patch[key] === current[key])) return;
+      const setting = { ...current, ...patch };
       const next = latest.current.slice();
       next[track] = setting;
       latest.current = next;

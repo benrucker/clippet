@@ -34,10 +34,23 @@ const levelsSchema = z
 /** Mono toggles by audio track index. `null` is a position that has none remembered. */
 const monoSchema = z.array(z.boolean().nullable().catch(null));
 
-// The mix is a recording's fader levels and its mono toggles. A change to
-// either is remembered three times over: for the recording, with its selection
-// in trims.json, and here for the recording's game and as the last one set
-// anywhere. A recording opens with the first of those it has.
+/**
+ * The effects switched in on one track, each under its own name. An effect the
+ * track does not have, or has nothing remembered for, is left out. A new effect
+ * is a new optional key here, which needs no new version of a saved file.
+ */
+export const effectsSchema = z.object({
+  /** The Dehum filter, which only the microphone's track has. */
+  dehum: z.boolean().optional().catch(undefined),
+});
+
+/** Effects by audio track index. `null` is a position that has none remembered. */
+const effectsListSchema = z.array(effectsSchema.nullable().catch(null));
+
+// The mix is a recording's fader levels, its mono toggles and its effects. A
+// change to any is remembered three times over: for the recording, with its
+// selection in trims.json, and here for the recording's game and as the last
+// one set anywhere. A recording opens with the first of those it has.
 export const configSchema = z.object({
   clipsDir: z.string().nullable().catch(null),
   route: routeSchema.catch({ name: "games" }),
@@ -49,9 +62,13 @@ export const configSchema = z.object({
    * track in stereo.
    */
   monoChoice: monoSchema.optional().catch(undefined),
+  /** The effects of the mix last set on any recording. Where none is remembered for a track, it has none switched in. */
+  effectsChoice: effectsListSchema.optional().catch(undefined),
   /** The fader levels of the mix last set on a recording of each game, by the game's name. */
   gameTracks: z.record(z.string(), levelsSchema).optional().catch(undefined),
   /** The mono toggles of the mix last set on a recording of each game, by the game's name. */
   gameMonoChoice: z.record(z.string(), monoSchema.catch([])).optional().catch(undefined),
+  /** The effects of the mix last set on a recording of each game, by the game's name. */
+  gameEffectsChoice: z.record(z.string(), effectsListSchema.catch([])).optional().catch(undefined),
   window: windowBoundsSchema.optional().catch(undefined),
 });

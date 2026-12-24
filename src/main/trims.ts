@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import type { Trim } from "@shared/types";
+import type { TrackEffects, Trim } from "@shared/types";
 import { jsonWriter, userFile } from "./jsonFile";
 import { isInside } from "./library";
 import { trimsFormat, type Entries } from "./trimsFormat";
@@ -94,10 +94,10 @@ export function setTrim(recording: string, trim: Trim | null): Promise<void> {
   return remember(recording, { s: start, e: end });
 }
 
-/** The mix set on `recording`: its fader levels in dB and its mono toggles, by track. */
-export function setMix(recording: string, levels: number[], mono: boolean[]): Promise<void> {
+/** The mix set on `recording`: its fader levels in dB, its mono toggles and its effects, by track. */
+export function setMix(recording: string, levels: number[], mono: boolean[], effects: TrackEffects[]): Promise<void> {
   if (levels.length === 0 || !levels.every(Number.isFinite)) return Promise.resolve();
-  return remember(recording, { db: levels, mono });
+  return remember(recording, { db: levels, mono, fx: effects });
 }
 
 /**

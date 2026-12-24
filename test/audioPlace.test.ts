@@ -8,16 +8,15 @@
 // whose stamps jump far enough to move a track.
 
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { audioStart, exportArgs, pcmArgs } from "../src/shared/ffgraph.ts";
 import { SAMPLE_RATE } from "../src/shared/mix.ts";
-import { readAudioStamps } from "../src/shared/mp4box.ts";
-import { FFMPEG, run } from "./ffmpeg.ts";
+import { CAPTURE, stampsOf } from "./capture.ts";
+import { FFMPEG, floats, run } from "./ffmpeg.ts";
 
-const CAPTURE = join(import.meta.dirname, "..", "scripts", "fixtures", "deadlock.mp4");
 /** The capture's tracks: the game, then the mic. */
 const TRACKS = [0, 1];
 /** How many samples a packet of AAC holds. */
@@ -26,16 +25,9 @@ const PACKET = 1024;
 const work = mkdtempSync(join(tmpdir(), "clippet-place-"));
 after(() => rmSync(work, { recursive: true, force: true }));
 
-/** When the packets of each of a file's audio tracks are stamped, read as the app reads them. */
-function stampsOf(file: string): Promise<(Float64Array | null)[]> {
-  const bytes = new Uint8Array(readFileSync(file));
-  return readAudioStamps((from, length) => Promise.resolve(bytes.slice(from, from + length)));
-}
-
 /** A track as the preview decodes it: interleaved stereo. With `start`, from that many seconds in. */
 function decode(file: string, track: number, start = 0, stamps?: Float64Array | null): Float32Array {
-  const out = run(FFMPEG, pcmArgs(file, track, 2, start, stamps));
-  return new Float32Array(out.buffer.slice(out.byteOffset, out.byteOffset + (out.byteLength & ~3)));
+  return floats(run(FFMPEG, pcmArgs(file, track, 2, start, stamps)));
 }
 
 /**
@@ -61,6 +53,13 @@ test("without stamps, a track is decoded from the start of the recording and cut
 test("a decode begins two packets or more before the sample wanted, in the middle of a packet", () => {
   // Packet 44 begins at 45056. The seek is 511 samples into it, as far as can be from both of its ends.
   assert.deepEqual(audioStart(even(100), 48000), { seek: 45567, origin: 0, skip: 2433 });
+});
+
+test("a decode for a filter begins that much earlier, for the filter to run over first", () => {
+  // A quarter of a second more: packet 33 begins at 33792, and the seek is 511 samples into it.
+  assert.deepEqual(audioStart(even(100), 48000, 12000), { seek: 34303, origin: 0, skip: 13697 });
+  // Too near the start for that, the decode begins at the start, as the preview's filter does.
+  assert.deepEqual(audioStart(even(100), 12000, 12000), { seek: null, origin: 0, skip: 12000 });
 });
 
 test("too near the start for that, a track is decoded from the start", () => {

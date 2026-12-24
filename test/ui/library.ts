@@ -14,7 +14,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { exportArgs } from "../../src/shared/ffgraph.ts";
-import { FFMPEG, FFPROBE, run } from "../ffmpeg.ts";
+import { FFMPEG, FFPROBE, floats, run } from "../ffmpeg.ts";
 
 export const HADES = "Hades";
 export const ROCKET_LEAGUE = "Rocket League";
@@ -37,6 +37,8 @@ export const SECONDS = 12;
 export const GAME_HZ = 440;
 /** The tone the microphone picks up, in the left ear only. */
 export const MIC_HZ = 220;
+/** The mains hum the microphone picks up with it, as loud as the tone. Its Dehum filter takes this out. */
+export const HUM_HZ = 60;
 
 /**
  * A recording as ShadowPlay saves one: H.264 with no B-frames, a key frame
@@ -95,7 +97,11 @@ export function makeMedia(dir: string): Media {
     clip: path.join(dir, "clip.mp4"),
     orphan: path.join(dir, "orphan.mp4"),
   };
-  record(media.recording, `sine=frequency=${MIC_HZ}:sample_rate=48000`);
+  record(
+    media.recording,
+    `sine=frequency=${MIC_HZ}:sample_rate=48000[tone];sine=frequency=${HUM_HZ}:sample_rate=48000[hum];` +
+      "[tone][hum]amix=inputs=2:normalize=0",
+  );
   record(media.noMic, "anullsrc=channel_layout=mono:sample_rate=48000");
   cut(media.recording, media.clip, CUT, CLIP_PART);
   cut(media.recording, media.orphan, GONE, { start: 4, end: 6 });
@@ -186,8 +192,7 @@ export function toneLevel(file: string, track: number, hz: number): { left: numb
     "-f", "f32le", "-ac", "2", "-ar", String(RATE),
     "pipe:1",
   ]);
-  // Copied, because a Buffer's bytes need not start on a 4-byte boundary.
-  const samples = new Float32Array(pcm.buffer.slice(pcm.byteOffset, pcm.byteOffset + (pcm.byteLength & ~3)));
+  const samples = floats(pcm);
   const from = RATE / 2;
   // A whole number of seconds, over which the two tones do not show up in each other's measure.
   const frames = Math.floor(((samples.length >> 1) - RATE) / RATE) * RATE;

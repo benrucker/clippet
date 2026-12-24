@@ -654,11 +654,18 @@
   will-change: transform;
 }
 
-.mono {
+/* The switches on a track, in a row under its name: Mono, and beside it on the microphone's strip, Dehum. */
+.toggles {
   flex: none;
-  width: 68px;
-  height: 26px;
-  font: 500 10px/1 var(--mono);
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+.toggle {
+  flex: none;
+  width: 50px;
+  height: 22px;
+  font: 500 9px/1 var(--mono);
   letter-spacing: 0.14em;
   text-transform: uppercase;
   border: 1.5px solid var(--ink);
@@ -670,11 +677,17 @@
     transform 0.1s;
   box-shadow: 2px 2px 0 var(--ink);
 }
-.mono[aria-pressed="true"] {
+.toggle[aria-pressed="true"] {
   background: var(--ink);
   color: var(--paper-hi);
   box-shadow: none;
   transform: translate(2px, 2px);
+}
+/* A switch with a drawing for its label: a square as tall as the others. */
+.toggle-drawn {
+  display: grid;
+  place-items: center;
+  width: 22px;
 }
 
 /* The mix as a whole, which is not one of the tracks: a solid rule and more room set it apart from them. */
@@ -686,13 +699,13 @@
   border-left: 2px solid var(--ink);
 }
 /* A light that comes on when the mix clips, and stays on until it is clicked.
-   It takes the row the mono buttons have, so every meter starts at the same height. */
+   It takes the row the Mono toggles have, so every meter starts at the same height. */
 .clip-light {
   flex: none;
   display: flex;
   align-items: center;
   gap: 5px;
-  height: 26px;
+  height: 22px;
   padding: 0 2px;
   font: 10px/1 var(--mono);
   letter-spacing: 0.14em;
@@ -700,7 +713,7 @@
   color: var(--ink-2);
 }
 /* Labels in capitals, which sit in the middle of what holds them. The rule for a label in app.css says how. */
-.mono,
+.toggle,
 .clip-light span {
   text-box: trim-both cap alphabetic;
 }

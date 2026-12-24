@@ -11,14 +11,14 @@ export type Stamp = Pick<Entry, "m" | "z">;
 export type Part = Omit<Entry, keyof Stamp>;
 
 /** What a recording opens with. */
-export type Remembered = Pick<RecordingInfo, "trim" | "levels" | "mono">;
+export type Remembered = Pick<RecordingInfo, "trim" | "levels" | "mono" | "effects">;
 
 /** True when `entry` was remembered of the file that is `now` at its path. */
 export const isOf = (entry: Entry, now: Stamp): boolean => entry.m === now.m && entry.z === now.z;
 
 export function remembered(entry: Entry): Remembered {
   const trim = entry.s !== undefined && entry.e !== undefined ? { start: entry.s, end: entry.e } : undefined;
-  return { trim, levels: entry.db, mono: entry.mono };
+  return { trim, levels: entry.db, mono: entry.mono, effects: entry.fx };
 }
 
 /**
@@ -37,7 +37,7 @@ export function withoutTrim(all: Entries, recording: string): Entries {
   if (old?.s === undefined && old?.e === undefined) return all;
   const { s: _s, e: _e, ...rest } = old;
   // With nothing else remembered of it, the recording needs no entry.
-  const none = rest.db === undefined && rest.mono === undefined;
+  const none = rest.db === undefined && rest.mono === undefined && rest.fx === undefined;
   return none ? withoutEntries(all, [recording]) : { ...all, [recording]: rest };
 }
 

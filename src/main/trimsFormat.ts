@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { effectsSchema } from "@shared/configSchema";
 import type { Format } from "./versioned";
 
 // The format of trims.json, and the step from each version it has had to the
@@ -12,13 +13,14 @@ const entrySchema = z.object({
   e: z.number().optional().catch(undefined),
   db: z.array(z.number()).optional().catch(undefined),
   mono: z.array(z.boolean()).optional().catch(undefined),
+  fx: z.array(effectsSchema).optional().catch(undefined),
 });
 
 /**
  * What is remembered of a recording, and the modified time and size of the file
  * it was remembered of. `s` and `e` are its selection in seconds, when it is
- * trimmed. `db` and `mono` are its mix, once that has been changed: its fader
- * levels and its mono toggles, by track.
+ * trimmed. `db`, `mono` and `fx` are its mix, once that has been changed: its
+ * fader levels, its mono toggles and its effects, by track.
  */
 export type Entry = z.infer<typeof entrySchema>;
 

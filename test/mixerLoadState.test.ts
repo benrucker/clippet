@@ -138,6 +138,9 @@ test("the picture waits until every track has the audio at the playhead", () => 
   assert.equal(isReady(both, s(300.5)), true);
   assert.equal(isReady(both, s(300.6)), false);
   assert.equal(isReady(both, s(294)), false);
+  // A quarter of a second is wanted before the playhead too, for a track's filter to run over first.
+  assert.equal(isReady(both, s(295.25)), true);
+  assert.equal(isReady(both, s(295.2)), false);
 });
 
 test("a decoder that is a minute ahead of the playhead is held back until the playhead moves on", () => {
@@ -169,8 +172,21 @@ test("a decoder that is a minute ahead of the playhead is held back until the pl
 test("a jump to where the stream is, or will be within 10 seconds, starts no other", () => {
   const streaming = streamingFrom5Min(20);
   // It holds 295 s to 315 s.
-  for (const to of [295, 300, 315, 325]) assert.deepEqual(ending(false, [...streaming, jump(to)]).effects, []);
+  for (const to of [295.25, 300, 315, 325]) assert.deepEqual(ending(false, [...streaming, jump(to)]).effects, []);
   for (const to of [294, 326, 100]) assert.deepEqual(kinds(ending(false, [...streaming, jump(to)]).effects), ["wait"]);
+});
+
+test("a jump to where the stream has less than a filter's run-up before it starts another", () => {
+  // It holds 295 s on, which leaves a filter nothing to run over before 295 s and too little before 295.2 s.
+  const streaming = streamingFrom5Min(20);
+  for (const to of [295, 295.2]) assert.deepEqual(kinds(ending(false, [...streaming, jump(to)]).effects), ["wait"]);
+  // The new one starts 5 seconds before the playhead, as every stream does, which is run-up enough.
+  const again = ending(false, [...streaming, jump(295), waited(2, 295)]);
+  assert.deepEqual(again.effects, [{ type: "restream", run: 2, seconds: 290 }]);
+  // At the start of the recording there is nothing before the playhead to want.
+  const fromStart = [jump(2), waited(1, 2), block(1, 0, 6, 2), block(1, 1, 6, 2)];
+  assert.equal(isReady(ending(false, fromStart).state, 0), true);
+  assert.deepEqual(ending(false, [...fromStart, jump(0)]).effects, []);
 });
 
 test("a jump forward frees a decoder that was held back", () => {

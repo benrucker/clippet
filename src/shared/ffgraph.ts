@@ -1,5 +1,7 @@
-// ffmpeg argument builders. Pure (no imports) so the validation script can run
-// the exact graph the app exports with.
+// ffmpeg argument builders. Pure (no imports but of types) so the validation
+// script can run the exact graph the app exports with.
+
+import type { Biquad, Filter } from "./dehum";
 
 export type EncoderId = "nvenc-cuda" | "nvenc" | "qsv" | "amf" | "x264";
 
@@ -11,6 +13,8 @@ export interface GraphTrack {
   /** Linear gain. */
   gain: number;
   mono: boolean;
+  /** The filter the track goes through first, where one is switched in. */
+  filter?: Filter;
 }
 
 /** Bring any channel layout to stereo, identically for preview and export. */
@@ -21,6 +25,13 @@ function toStereo(channels: number): string[] {
 }
 
 const MONO = "pan=stereo|c0=0.5*c0+0.5*c1|c1=0.5*c0+0.5*c1";
+
+/**
+ * One section of a filter, in the form and the precision the preview runs it
+ * in. A number is written out in full, so ffmpeg reads the very one the preview has.
+ */
+const biquad = ([b0, b1, b2, a1, a2]: Biquad): string =>
+  `biquad=b0=${b0}:b1=${b1}:b2=${b2}:a0=1:a1=${a1}:a2=${a2}:transform=tdii:precision=f64`;
 
 // Where a track's audio sits in time.
 //
@@ -71,8 +82,11 @@ export interface AudioStart {
  * samples from the start of the recording. `stamps` is when each of its
  * packets is stamped, as `readAudioStamps` gives it. Without them the decode
  * begins at the start of the recording, which is always right and takes longer.
+ *
+ * `lead` is how many samples more are decoded before the one wanted, for a
+ * filter to run over first.
  */
-export function audioStart(stamps: Float64Array | null | undefined, frame: number): AudioStart {
+export function audioStart(stamps: Float64Array | null | undefined, frame: number, lead = 0): AudioStart {
   let best: AudioStart = { seek: null, origin: 0, skip: frame };
   if (!stamps) return best;
   // Follows the rule packet by packet, as the resampler does. `cursor` is where
@@ -91,7 +105,7 @@ export function audioStart(stamps: Float64Array | null | undefined, frame: numbe
     } else if (stray < -STRAY) {
       drop -= stray;
     }
-    if (cursor + WARM_UP > frame) break;
+    if (cursor + WARM_UP + lead > frame) break;
 
     // ffmpeg decodes every packet and then cuts at the seek by the stamps: it
     // leaves out a packet stamped to end by then, and the part before the seek
@@ -127,13 +141,22 @@ const seekArgs = (at: AudioStart): string[] => (at.seek === null ? [] : ["-ss", 
  * The resampler is told where the first sample sits, and moves the track only
  * for a stamp that is more than `STRAY_SECONDS` out. What comes out is then
  * counted, not stamped, so the samples before the one wanted are cut by number.
+ *
+ * `filter` goes in before the cut, so that it has been over the samples that
+ * lead up to the first one kept. It starts cold where the preview's does, its
+ * `lead` before that sample or at the start of the recording, so the two give
+ * the same samples from the first.
  */
-function placed(at: AudioStart, frames?: number): string[] {
-  const place = `aresample=${RATE}:min_comp=${STRAY_SECONDS}:min_hard_comp=${STRAY_SECONDS}:first_pts=${at.origin}`;
-  if (at.skip === 0 && frames === undefined) return [place];
-  const end = frames === undefined ? "" : `:end_sample=${at.skip + frames}`;
+function placed(at: AudioStart, frames?: number, filter?: Filter): string[] {
+  const chain = [`aresample=${RATE}:min_comp=${STRAY_SECONDS}:min_hard_comp=${STRAY_SECONDS}:first_pts=${at.origin}`];
+  /** How many of the samples before the one wanted are still there at the cut: those the filter runs over. */
+  const run = filter ? Math.min(at.skip, filter.lead) : at.skip;
+  if (at.skip > run) chain.push(`atrim=start_sample=${at.skip - run}`);
+  if (filter) chain.push(...filter.sections.map(biquad));
+  if (run === 0 && frames === undefined) return chain;
+  const end = frames === undefined ? "" : `:end_sample=${run + frames}`;
   // The cut leaves each sample stamped as it was. The first one left is the start of what is made.
-  return [place, `atrim=start_sample=${at.skip}${end}`, "asetpts=N/SR/TB"];
+  return [...chain, `atrim=start_sample=${run}${end}`, "asetpts=N/SR/TB"];
 }
 
 /**
@@ -167,15 +190,15 @@ export function pcmArgs(
 }
 
 /**
- * The export mix: per track stereo -> placed -> (mono) -> gain, then an
- * unnormalized sum. Each track is read from an input of its own, after the
+ * The export mix: per track stereo -> placed, (filtered) -> (mono) -> gain,
+ * then an unnormalized sum. Each track is read from an input of its own, after the
  * video's, which begins where `starts` says. `frames` is how long the mix is.
  */
 function mixGraph(tracks: GraphTrack[], starts: AudioStart[], frames: number): { graph: string; out: string } {
   const parts: string[] = [];
   const labels: string[] = [];
   tracks.forEach((t, i) => {
-    const chain = [...toStereo(t.channels), ...placed(starts[i]!, frames)];
+    const chain = [...toStereo(t.channels), ...placed(starts[i]!, frames, t.filter)];
     if (t.mono) chain.push(MONO);
     chain.push(`volume=${t.gain.toFixed(8)}`);
     parts.push(`[${i + 1}:a:${i}]${chain.join(",")}[t${i}]`);
@@ -249,7 +272,7 @@ export function exportArgs(o: ExportArgs): string[] {
     // The video is cut by its stamps. A track of audio is cut by the count of
     // its samples, and from a seek of its own, so each is an input by itself.
     const frames = Math.round(o.duration * RATE);
-    const starts = o.tracks.map((_, i) => audioStart(o.stamps?.[i], Math.round(o.start * RATE)));
+    const starts = o.tracks.map((t, i) => audioStart(o.stamps?.[i], Math.round(o.start * RATE), t.filter?.lead));
     for (const at of starts) args.push(...seekArgs(at), "-i", o.input);
     const { graph, out } = mixGraph(o.tracks, starts, frames);
     args.push("-filter_complex", graph, "-map", "0:v:0", "-map", out);

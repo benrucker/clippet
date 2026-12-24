@@ -5,8 +5,9 @@
 //   node scripts/validate-levels.ts [encoder]      (encoder defaults to x264)
 //
 // "Preview" here is the real preview signal path: the same ffmpeg decode the
-// app streams into the AudioWorklet, pushed through the same mixTrack() kernel
-// the worklet runs. "Export" is the real export command line, decoded back.
+// app streams into the AudioWorklet, pushed through the same filterTrack() and
+// mixTrack() kernels the worklet runs. "Export" is the real export command
+// line, decoded back.
 //
 // Two clips are checked: a synthetic one (noise and a tone, generated here) and
 // a real capture, scripts/fixtures/deadlock.mp4. The fixture is a 60 s
@@ -21,6 +22,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { coefficients, coldState, DEHUM, filterTrack } from "../src/shared/dehum.ts";
 import { exportArgs, pcmArgs, type EncoderId } from "../src/shared/ffgraph.ts";
 import { dbToGain, mixTrack, MIN_DB, SAMPLE_RATE } from "../src/shared/mix.ts";
 import { readAudioStamps } from "../src/shared/mp4box.ts";
@@ -85,6 +87,7 @@ function rmsDb(x: Float32Array, n: number, skip: Uint8Array): number {
 interface Setting {
   db: number;
   mono: boolean;
+  dehum: boolean;
 }
 interface Source {
   name: string;
@@ -103,6 +106,7 @@ interface Clip {
   cases: Case[];
 }
 
+const COEFFS = coefficients(DEHUM);
 const dir = mkdtempSync(join(tmpdir(), "clippet-validate-"));
 const DUR = 14;
 
@@ -139,6 +143,14 @@ function preview(pcm: Float32Array[], settings: Setting[], start: number, end: n
   const L = new Float32Array(n);
   const R = new Float32Array(n);
   const peaks = new Float32Array(2);
+  // A track's Dehum filter is run from cold over what leads up to the start, as the worklet runs it.
+  const states = pcm.map((p, t) => {
+    if (!settings[t]!.dehum) return null;
+    const state = coldState(COEFFS);
+    filterTrack(p, p.length >> 1, f0 - DEHUM.lead, DEHUM.lead, null, 1, 1, COEFFS, state);
+    return state;
+  });
+  const wet = new Float32Array(256);
   // Render in worklet-sized quanta, exactly as the preview does.
   for (let o = 0; o < n; o += 128) {
     const c = Math.min(128, n - o);
@@ -146,7 +158,10 @@ function preview(pcm: Float32Array[], settings: Setting[], start: number, end: n
       const setting = settings[t]!;
       const g = dbToGain(setting.db);
       const m = setting.mono ? 1 : 0;
-      mixTrack(p, p.length >> 1, f0 + o, c, L.subarray(o), R.subarray(o), g, g, m, m, peaks, 0);
+      const state = states[t];
+      if (!state) return mixTrack(p, p.length >> 1, f0 + o, c, L.subarray(o), R.subarray(o), g, g, m, m, peaks, 0);
+      filterTrack(p, p.length >> 1, f0 + o, c, wet, 1, 1, COEFFS, state);
+      mixTrack(wet, c, 0, c, L.subarray(o), R.subarray(o), g, g, m, m, peaks, 0);
     });
   }
 
@@ -184,6 +199,7 @@ function exported(
         channels: sources[i]!.channels,
         gain: dbToGain(s.db),
         mono: s.mono,
+        filter: s.dehum ? DEHUM : undefined,
       })),
     }),
   );
@@ -198,10 +214,14 @@ function exported(
   return { L, R };
 }
 
-const s = (db: number, mono = false): Setting => ({ db, mono });
+const s = (db: number, mono = false, dehum = false): Setting => ({ db, mono, dehum });
 
 // The mic records on the left channel only and is always folded to mono in
 // practice, so every case sets it to mono; left-only playback is not tested.
+//
+// The synthetic mic is brown noise, which is mostly below 100 Hz, so its Dehum
+// filter takes a good part of it away. A filter that differed between the
+// preview and the export would show there at once.
 
 const CLIPS: Clip[] = [
   {
@@ -222,6 +242,8 @@ const CLIPS: Clip[] = [
         settings: [s(3.5, true), s(-14.2, true), s(-30, true)],
       },
       { label: "quiet", start: 1, end: 13, settings: [s(-40), s(-24.7, true), s(11)] },
+      { label: "mic through Dehum", start: 0, end: DUR, settings: [s(0), s(0, true, true), s(0)] },
+      { label: "mic through Dehum +6, from partway", start: 3.7, end: 9.4, settings: [s(-9), s(6, true, true), s(-3)] },
       // Loud enough that the system audio clips, to exercise the clipping exclusion.
       { label: "system boosted into clipping", start: 6, end: 12, settings: [s(12), s(-12, true), s(-30)] },
     ],
@@ -241,6 +263,8 @@ const CLIPS: Clip[] = [
       { label: "mic boosted, game ducked", start: 11.313, end: 19.85, settings: [s(-12), s(12, true)] },
       { label: "both mono, short", start: 13.3, end: 16.05, settings: [s(3, true), s(7.5, true)] },
       { label: "tail of the clip", start: 48.5, end: 59.9, settings: [s(6), s(12, true)] },
+      { label: "game +6, mic +12 mono through Dehum", start: 0, end: 59.9, settings: [s(6), s(12, true, true)] },
+      { label: "mic through Dehum, short", start: 13.3, end: 16.05, settings: [s(3), s(7.5, true, true)] },
     ],
   },
 ];
@@ -263,8 +287,8 @@ try {
         ...clip.sources.map((source, t) => {
           const own = c.settings[t]!;
           return {
-            label: `${source.name} @ ${own.db} dB${own.mono ? " mono" : ""}`,
-            settings: c.settings.map((x, i) => (i === t ? x : { db: MIN_DB, mono: x.mono })),
+            label: `${source.name} @ ${own.db} dB${own.mono ? " mono" : ""}${own.dehum ? " dehum" : ""}`,
+            settings: c.settings.map((x, i) => (i === t ? x : { ...x, db: MIN_DB })),
           };
         }),
         { label: "full mix", settings: c.settings },

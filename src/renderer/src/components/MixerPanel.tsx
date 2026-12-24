@@ -8,9 +8,10 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { MAX_DB, MIN_DB } from "@shared/mix";
-import { DEFAULT_TRACK, type AudioTrackInfo, type TrackSetting } from "@shared/types";
+import { DEFAULT_TRACK, hasDehum, type AudioTrackInfo, type TrackSetting } from "@shared/types";
 import { ampToPos, dbToPos, FADER_TICKS, formatDb, posToDb } from "../lib/fader";
 import type { AudioFallback } from "../lib/mixer";
+import { LowCutIcon } from "./Icons";
 
 export interface MixerPanelHandle {
   /** Feed the post-fader peaks since the last call; called once per animation frame. */
@@ -205,15 +206,29 @@ export const MixerPanel = forwardRef<MixerPanelHandle, Props>(function MixerPane
                 <div className="strip-label" title={`${t.name} — ${t.hint}`}>
                   <b>{t.name}</b>
                 </div>
-                <button
-                  type="button"
-                  className="mono"
-                  aria-pressed={s.mono}
-                  onClick={() => onChange(i, { mono: !s.mono })}
-                  title="Play the average of left and right in both ears"
-                >
-                  Mono
-                </button>
+                <div className="toggles">
+                  <button
+                    type="button"
+                    className="toggle"
+                    aria-pressed={s.mono}
+                    onClick={() => onChange(i, { mono: !s.mono })}
+                    title="Play the average of left and right in both ears"
+                  >
+                    Mono
+                  </button>
+                  {hasDehum(t) && (
+                    <button
+                      type="button"
+                      className="toggle toggle-drawn"
+                      aria-label="Dehum"
+                      aria-pressed={s.effects.dehum ?? false}
+                      onClick={() => onChange(i, { effects: { ...s.effects, dehum: !s.effects.dehum } })}
+                      title="Dehum: take out 60 Hz mains hum and the rumble below it"
+                    >
+                      <LowCutIcon />
+                    </button>
+                  )}
+                </div>
                 <div className="strip-body">
                   <Scale />
                   <Fader db={s.db} label={t.name} onChange={(db) => onChange(i, { db })} />

@@ -224,6 +224,8 @@ test("config.json of this version loads as it is, and a setting that does not fi
     tracks: [{ db: -6 }, { db: "loud" }],
     gameTracks: { Hades: [{ db: 3 }, { db: "loud" }], Celeste: "quiet" },
     gameMonoChoice: { Hades: [true, "both"], Celeste: "mono" },
+    effectsChoice: [null, { dehum: true }, { dehum: "on" }, "all"],
+    gameEffectsChoice: { Hades: [{ dehum: false }, "on"], Celeste: 1 },
     window: { width: "wide" },
   };
   const loaded = load(file, JSON.stringify(saved), configFormat);
@@ -235,6 +237,9 @@ test("config.json of this version loads as it is, and a setting that does not fi
   assert.deepEqual(loaded.gameTracks, { Hades: [{ db: 3 }, { db: 0 }], Celeste: [] });
   // A toggle that does not fit is one the game does not have.
   assert.deepEqual(loaded.gameMonoChoice, { Hades: [true, null], Celeste: [] });
+  // An effect that does not fit is one the track has nothing remembered for, and so are effects that do not.
+  assert.deepEqual(loaded.effectsChoice, [null, { dehum: true }, { dehum: undefined }, null]);
+  assert.deepEqual(loaded.gameEffectsChoice, { Hades: [{ dehum: false }, null], Celeste: [] });
   assert.equal(loaded.window, undefined);
   assert.deepEqual(names(), ["notes.json"]);
 });
@@ -261,7 +266,10 @@ test("trims.json of version 2, whose every entry held a selection and no levels"
 test("an entry of trims.json that does not fit is dropped by itself", (t) => {
   const { file, names } = folder(t);
   const stamp = { m: 1763762445000, z: 1048576 };
-  const good = { "a.mp4": { s: 5, e: 10, ...stamp }, "b.mp4": { db: [-6, 3], mono: [true, false], ...stamp } };
+  const good = {
+    "a.mp4": { s: 5, e: 10, ...stamp },
+    "b.mp4": { db: [-6, 3], mono: [true, false], fx: [{}, { dehum: true }], ...stamp },
+  };
   const bad = { "c.mp4": { s: 5, e: 10 }, "d.mp4": "all of it" };
   const saved = { version: 3, clips: { ...good, ...bad } };
   assert.deepEqual(load(file, JSON.stringify(saved), trimsFormat), { clips: good });
@@ -273,7 +281,10 @@ test("a mix in trims.json that does not fit is forgotten, and the recording keep
   const trimmed = { s: 5, e: 10, m: 1763762445000, z: 1048576 };
   const saved = {
     version: 3,
-    clips: { "a.mp4": { ...trimmed, db: [-6, null], mono: [true, "both"] }, "b.mp4": { ...trimmed, db: "loud" } },
+    clips: {
+      "a.mp4": { ...trimmed, db: [-6, null], mono: [true, "both"], fx: [{}, "on"] },
+      "b.mp4": { ...trimmed, db: "loud" },
+    },
   };
   const loaded = load(file, JSON.stringify(saved), trimsFormat);
   // As the file is next saved, which leaves out what was forgotten.

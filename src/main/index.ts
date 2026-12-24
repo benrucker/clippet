@@ -1,5 +1,6 @@
 import path from "node:path";
 import { app, BrowserWindow, dialog, ipcMain, Menu, screen, shell } from "electron";
+import { effectsSchema } from "@shared/configSchema";
 import { errorMessage } from "@shared/errors";
 import { IPC } from "@shared/ipc";
 import { INK, PAPER } from "@shared/palette";
@@ -132,8 +133,10 @@ function registerIpc(): void {
     if (patch.route) safe.route = patch.route;
     if (Array.isArray(patch.tracks)) safe.tracks = patch.tracks;
     if (Array.isArray(patch.monoChoice)) safe.monoChoice = patch.monoChoice;
+    if (Array.isArray(patch.effectsChoice)) safe.effectsChoice = patch.effectsChoice;
     if (isRecord(patch.gameTracks)) safe.gameTracks = patch.gameTracks;
     if (isRecord(patch.gameMonoChoice)) safe.gameMonoChoice = patch.gameMonoChoice;
+    if (isRecord(patch.gameEffectsChoice)) safe.gameEffectsChoice = patch.gameEffectsChoice;
     updateConfig(safe);
   });
 
@@ -186,6 +189,8 @@ function registerIpc(): void {
       file,
       mix.map((track) => Number(track.db)),
       mix.map((track) => track.mono === true),
+      // Effects that do not fit are none at all.
+      mix.map((track) => effectsSchema.catch({}).parse(track.effects)),
     );
   });
 

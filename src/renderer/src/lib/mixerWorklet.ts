@@ -1,3 +1,4 @@
+import { coefficients, coldState, DEHUM, filterTrack } from "@shared/dehum";
 import { mixTrack } from "@shared/mix";
 
 // The preview mixer runs on the audio thread. It owns the decoded PCM for every
@@ -11,12 +12,18 @@ import { mixTrack } from "@shared/mix";
 // keeps topped up and replaces when playback jumps somewhere else. Everything
 // downstream of the PCM is the same either way.
 //
+// A track with its Dehum filter switched in goes through the filter first and
+// is mixed from what comes out. The filter remembers what it has just been
+// over, so wherever playback lands it is first run over the audio that leads up
+// to there. The export does the same, which keeps the two alike from the first
+// sample.
+//
 // `processor` is shipped to the worklet as source text (see `workletSource`),
-// so it may only reference its own parameter and worklet globals.
+// so it may only reference its own parameters and worklet globals.
 
 export type ToWorklet =
   /** `whole` makes room for every track in full. */
-  | { type: "init"; gen: number; frames: number; whole: boolean; gains: number[]; monos: number[] }
+  | { type: "init"; gen: number; frames: number; whole: boolean; gains: number[]; monos: number[]; dehums: number[] }
   /** The next piece of a whole track. */
   | { type: "chunk"; gen: number; track: number; frame: number; length: number; buffer: ArrayBuffer }
   /** A block of streamed audio. The track's blocks that end at or before `drop` are let go. */
@@ -26,7 +33,7 @@ export type ToWorklet =
    * one, for when the whole tracks have come in and the blocks are done with.
    */
   | { type: "flush"; soft?: boolean }
-  | { type: "params"; track: number; gain: number; mono: number }
+  | { type: "params"; track: number; gain: number; mono: number; dehum: number }
   | { type: "play"; seq: number; frame: number }
   | { type: "seek"; seq: number; frame: number }
   | { type: "pause"; seq: number }
@@ -45,7 +52,16 @@ export interface FromWorklet {
   peaks: Float32Array;
 }
 
-function processor(mix: typeof mixTrack): void {
+function processor(
+  mix: typeof mixTrack,
+  filter: typeof filterTrack,
+  cold: typeof coldState,
+  sections: number[],
+  lead: number,
+): void {
+  /** The Dehum filter's numbers, as `filter` takes them. */
+  const coeffs = Float64Array.from(sections);
+
   interface Block {
     /** The clip frame its first sample belongs to. */
     frame: number;
@@ -65,6 +81,13 @@ function processor(mix: typeof mixTrack): void {
     gTarget: number;
     m: number;
     mTarget: number;
+    /** How much of the track is heard through the Dehum filter: 0 as recorded, 1 filtered. */
+    h: number;
+    hTarget: number;
+    /** What the filter remembers of the audio it has just been over. */
+    state: Float64Array;
+    /** The filter is in, and `state` is of the audio that leads up to the playhead. */
+    primed: boolean;
   }
 
   class ClippetMixer extends AudioWorkletProcessor {
@@ -80,6 +103,10 @@ function processor(mix: typeof mixTrack): void {
     idleReported = false;
     /** A soft flush is waiting for the tracks to come off their blocks. */
     letGo = false;
+    /** One quantum of a track as it comes out of its filter. */
+    wet = new Float32Array(256);
+    /** A filter's `state`, kept while the same stretch is filtered twice. */
+    held = cold(coeffs);
 
     constructor() {
       super();
@@ -100,6 +127,10 @@ function processor(mix: typeof mixTrack): void {
             gTarget: g,
             m: d.monos[i] ?? 0,
             mTarget: d.monos[i] ?? 0,
+            h: d.dehums[i] ?? 0,
+            hTarget: d.dehums[i] ?? 0,
+            state: cold(coeffs),
+            primed: false,
           }));
           this.peaks = new Float32Array(d.gains.length * 2 + 2);
           this.pos = 0;
@@ -135,6 +166,7 @@ function processor(mix: typeof mixTrack): void {
           if (t) {
             t.gTarget = d.gain;
             t.mTarget = d.mono;
+            t.hTarget = d.dehum;
           }
           break;
         }
@@ -184,7 +216,50 @@ function processor(mix: typeof mixTrack): void {
 
     /** The playhead has jumped, so what plays next does not carry on from what played last. */
     landed(): void {
-      for (const t of this.tracks) t.live = false;
+      for (const t of this.tracks) {
+        t.live = false;
+        t.primed = false;
+      }
+    }
+
+    /**
+     * Runs a track's filter, from cold, over the audio that leads up to the
+     * playhead: the whole track's where that has come in as far as the
+     * playhead, and the streamed blocks' otherwise. The two hold the same
+     * samples, so it does not matter which of them then plays.
+     */
+    prime(t: Track): void {
+      const from = this.pos - lead;
+      t.state.fill(0);
+      if (this.pos <= t.loaded) filter(t.pcm, t.loaded, from, lead, null, 1, 1, coeffs, t.state);
+      else for (const k of t.blocks) filter(k.pcm, k.frames, from - k.frame, lead, null, 1, 1, coeffs, t.state);
+      t.primed = true;
+    }
+
+    /**
+     * Mixes the next `n` frames of a track from `pcm`, which holds `frames` of
+     * it and has the playhead at its frame `at`. Through the filter, where the
+     * track's is switched in or on its way in or out.
+     */
+    play(
+      t: Track,
+      pcm: Float32Array,
+      frames: number,
+      at: number,
+      n: number,
+      L: Float32Array,
+      R: Float32Array,
+      g0: number,
+      g1: number,
+      pi: number,
+    ): void {
+      if (!t.primed) {
+        mix(pcm, frames, at, n, L, R, g0, g1, t.m, t.mTarget, this.peaks, pi);
+        return;
+      }
+      if (this.wet.length < n * 2) this.wet = new Float32Array(n * 2);
+      filter(pcm, frames, at, n, this.wet, t.h, t.hTarget, coeffs, t.state);
+      mix(this.wet, n, 0, n, L, R, g0, g1, t.m, t.mTarget, this.peaks, pi);
     }
 
     /** Mixes whatever of a track's streamed blocks falls in the next `n` frames. Says whether any did. */
@@ -194,7 +269,7 @@ function processor(mix: typeof mixTrack): void {
       for (const k of t.blocks) {
         const at = this.pos - k.frame;
         if (at < k.frames && at + n > 0) {
-          mix(k.pcm, k.frames, at, n, L, R, g0, g1, t.m, t.mTarget, this.peaks, pi);
+          this.play(t, k.pcm, k.frames, at, n, L, R, g0, g1, pi);
           any = true;
         }
       }
@@ -216,6 +291,7 @@ function processor(mix: typeof mixTrack): void {
           const t = tracks[i]!;
           t.g = t.gTarget;
           t.m = t.mTarget;
+          t.h = t.hTarget;
         }
         if (this.letGo) this.drop();
         if (!this.idleReported) {
@@ -230,23 +306,30 @@ function processor(mix: typeof mixTrack): void {
       for (let i = 0; i < tracks.length; i++) {
         const t = tracks[i]!;
         const whole = this.pos + n <= t.loaded;
+        // A filter that is out remembers nothing, and starts over when it comes back in.
+        if (t.h === 0 && t.hTarget === 0) t.primed = false;
+        else if (!t.primed) this.prime(t);
         if (whole && t.live) {
           // The whole track has just reached the playhead. A stream is decoded
           // from a seek and can sit a few ms off it, so cross from one to the
-          // other over this quantum instead of cutting.
+          // other over this quantum instead of cutting. The filter goes over
+          // each from where it was, since each is the audio at the playhead.
+          this.held.set(t.state);
           this.stream(t, n, L, R, t.g, 0, i * 2);
-          mix(t.pcm, t.loaded, this.pos, n, L, R, 0, t.gTarget, t.m, t.mTarget, peaks, i * 2);
+          t.state.set(this.held);
+          this.play(t, t.pcm, t.loaded, this.pos, n, L, R, 0, t.gTarget, i * 2);
           t.live = false;
         } else {
           // From the whole track where it has loaded, and from the stream where
           // it has not. With nothing streamed there either, what is left of the
           // whole track plays: its last few frames.
           t.live = !whole && this.stream(t, n, L, R, t.g, t.gTarget, i * 2);
-          if (!t.live) mix(t.pcm, t.loaded, this.pos, n, L, R, t.g, t.gTarget, t.m, t.mTarget, peaks, i * 2);
+          if (!t.live) this.play(t, t.pcm, t.loaded, this.pos, n, L, R, t.g, t.gTarget, i * 2);
         }
         live ||= t.live;
         t.g = t.gTarget;
         t.m = t.mTarget;
+        t.h = t.hTarget;
       }
       if (this.letGo && !live) this.drop();
 
@@ -296,4 +379,10 @@ function processor(mix: typeof mixTrack): void {
   registerProcessor("clippet-mixer", ClippetMixer);
 }
 
-export const workletSource = `(${processor.toString()})(${mixTrack.toString()});`;
+export const workletSource = `(${processor.toString()})(${[
+  mixTrack.toString(),
+  filterTrack.toString(),
+  coldState.toString(),
+  JSON.stringify([...coefficients(DEHUM)]),
+  DEHUM.lead,
+].join(", ")});`;

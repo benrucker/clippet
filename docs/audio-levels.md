@@ -4,6 +4,8 @@ The audio levels in the preview and the export should match as closely as possib
 
 Moments that clip are exempt. Where the mix peaks within about half a dB of full scale, the export may handle the clipping its own way.
 
+A track that goes through its [Dehum](editor.md#dehum) filter is held to the same rule.
+
 ## Timing
 
 The preview and the export also play each track's audio at the same moment, to the sample. That holds wherever the selection starts, and whether the preview holds the recording in memory or streams it.
@@ -21,4 +23,4 @@ The preview and the export also play each track's audio at the same moment, to t
 
 The comment above `CLIP_LEVEL` in `scripts/validate-levels.ts` explains why clipping is exempt and how the script detects it.
 
-`pnpm test` checks the timing on the same capture, from starts partway in: that a track streamed from there is the whole track's audio sample for sample, and that an export has each track exactly where the preview plays it.
+`pnpm test` checks the timing on the same capture, from starts partway in: that a track streamed from there is the whole track's audio sample for sample, and that an export has each track exactly where the preview plays it. It also checks there that an export filters the microphone to the samples the preview plays.

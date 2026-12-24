@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import type { configSchema, routeSchema, windowBoundsSchema } from "./configSchema";
+import type { configSchema, effectsSchema, routeSchema, windowBoundsSchema } from "./configSchema";
 
 /** A video file in the library. */
 export interface VideoFile {
@@ -79,6 +79,8 @@ export interface RecordingInfo {
   levels?: number[];
   /** The mono toggles of that mix, by track. */
   mono?: boolean[];
+  /** The effects of that mix, by track. */
+  effects?: TrackEffects[];
 }
 
 /** `error` is the reason, ready to show: a rejected IPC call would arrive wrapped in Electron's own text. */
@@ -88,17 +90,27 @@ export interface TrackSetting {
   /** Fader level in dB. At or below MIN_DB the track is silent. */
   db: number;
   mono: boolean;
+  /** The effects the track has, and whether each is switched in. */
+  effects: TrackEffects;
 }
 
-export const DEFAULT_TRACK: Readonly<TrackSetting> = { db: 0, mono: false };
+export const DEFAULT_TRACK: Readonly<TrackSetting> = { db: 0, mono: false, effects: {} };
+
+/** Whether a track has the Dehum effect. Mains hum is the microphone's trouble, so only its track does. */
+export const hasDehum = (track: Pick<AudioTrackInfo, "mic">): boolean => track.mic;
 
 // The config's shape is defined once, as the schemas a saved file is checked against.
 export type Route = z.infer<typeof routeSchema>;
 export type WindowBounds = z.infer<typeof windowBoundsSchema>;
 export type Config = z.infer<typeof configSchema>;
+/** The effects switched in on one track. An effect the track does not have is left out. */
+export type TrackEffects = z.infer<typeof effectsSchema>;
 
 /** The part of the config the renderer may change. The rest belongs to the main process. */
-export type RendererConfig = Pick<Config, "route" | "tracks" | "monoChoice" | "gameTracks" | "gameMonoChoice">;
+export type RendererConfig = Pick<
+  Config,
+  "route" | "tracks" | "monoChoice" | "effectsChoice" | "gameTracks" | "gameMonoChoice" | "gameEffectsChoice"
+>;
 
 export type MicState = "ok" | "silent" | "none";
 

@@ -11,10 +11,10 @@ const BOSS = "D:\\Clips\\Hades\\boss.mp4";
 const FILE = { m: 1763762445000, z: 1048576 };
 const OTHER = { m: 1763848845000, z: 2097152 };
 const NOTHING: Entries = {};
-/** A mix: the game down 6 dB and in mono, the microphone up 3 dB and out of it. */
-const MIX = { db: [-6, 3], mono: [true, false] };
+/** A mix: the game down 6 dB and in mono, the microphone up 3 dB, out of mono and with its Dehum in. */
+const MIX = { db: [-6, 3], mono: [true, false], fx: [{}, { dehum: true }] };
 /** `MIX` as a recording opens with it. */
-const OPENS = { levels: MIX.db, mono: MIX.mono };
+const OPENS = { levels: MIX.db, mono: MIX.mono, effects: MIX.fx };
 /** `RUN` trimmed to 5 s to 10 s, with its mix changed. */
 const BOTH = withPart(withPart(NOTHING, RUN, FILE, { s: 5, e: 10 }), RUN, FILE, MIX);
 
@@ -27,7 +27,12 @@ function of(all: Entries, recording: string): ReturnType<typeof remembered> {
 
 test("a selection and the mix are remembered of the same recording, and neither replaces the other", () => {
   const trimmed = withPart(NOTHING, RUN, FILE, { s: 5, e: 10 });
-  assert.deepEqual(of(trimmed, RUN), { trim: { start: 5, end: 10 }, levels: undefined, mono: undefined });
+  assert.deepEqual(of(trimmed, RUN), {
+    trim: { start: 5, end: 10 },
+    levels: undefined,
+    mono: undefined,
+    effects: undefined,
+  });
 
   const both = withPart(trimmed, RUN, FILE, MIX);
   assert.deepEqual(of(both, RUN), { trim: { start: 5, end: 10 }, ...OPENS });
@@ -43,14 +48,17 @@ test("a mix is remembered of a recording that is not trimmed", () => {
 });
 
 test("levels remembered before the toggles were are still the recording's own", () => {
-  assert.deepEqual(remembered({ ...FILE, db: [-6, 3] }), { trim: undefined, levels: [-6, 3], mono: undefined });
+  const before = { trim: undefined, levels: [-6, 3], mono: undefined, effects: undefined };
+  assert.deepEqual(remembered({ ...FILE, db: [-6, 3] }), before);
+  // And so is a mix remembered before effects were part of one.
+  assert.deepEqual(remembered({ ...FILE, db: [-6, 3], mono: [true, false] }), { ...before, mono: [true, false] });
 });
 
 test("what was remembered of another file at the same path is forgotten", () => {
   const entry = { ...FILE, s: 5, e: 10 };
   assert.equal(isOf(entry, FILE), true);
   assert.equal(isOf(entry, OTHER), false);
-  const flat = { db: [0, 0], mono: [false, false] };
+  const flat = { db: [0, 0], mono: [false, false], fx: [{}, { dehum: false }] };
   assert.deepEqual(withPart(BOTH, RUN, OTHER, flat), { [RUN]: { ...OTHER, ...flat } });
   assert.deepEqual(withPart(BOTH, RUN, OTHER, { s: 1, e: 2 }), { [RUN]: { ...OTHER, s: 1, e: 2 } });
 });

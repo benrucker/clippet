@@ -1,3 +1,4 @@
+import { DEHUM } from "@shared/dehum";
 import { SAMPLE_RATE } from "@shared/mix";
 
 // How a recording's audio is brought in for the preview. See mixer.ts, which
@@ -60,6 +61,12 @@ const RESTREAM_MS = 250;
 const WHOLE_REACH_FRAMES = 60 * SAMPLE_RATE;
 /** A recording is ready to play somewhere once every track has this much audio from there on. */
 const READY_FRAMES = SAMPLE_RATE / 2;
+/**
+ * A track's filter is run over this much audio before the playhead wherever
+ * playback lands, as it is in an export. So a stream has the audio somewhere
+ * only if it has this much before it as well.
+ */
+const RUN_UP_FRAMES = DEHUM.lead;
 
 /**
  * Whether a recording's tracks can all be held in memory whole. `frames` is
@@ -124,6 +131,9 @@ export function opening(tracks: number, whole: boolean): State {
 /** The recording does not fit in memory, so its audio is streamed for as long as it is open. */
 export const isStreamed = (state: State): boolean => state.stream !== null && !state.whole;
 
+/** Whether the stream still has the audio at `frame` and the run-up to it. Nothing comes before the start of the recording. */
+const keeps = (stream: Stream, frame: number): boolean => Math.max(0, frame - RUN_UP_FRAMES) >= stream.kept;
+
 /**
  * Whether the audio at `frame` is loaded and can play. A recording that is in
  * memory always says yes. One that is streamed, or still coming in, says no
@@ -134,7 +144,7 @@ export function isReady(state: State, frame: number): boolean {
   const { stream } = state;
   if (!stream) return true;
   const need = frame + READY_FRAMES;
-  const streaming = frame >= stream.kept;
+  const streaming = keeps(stream, frame);
   // Each track plays from whichever of the two has it.
   return stream.fed.every(
     (fed, track) => (streaming && stream.start + fed >= need) || (state.whole && (state.filled[track] ?? 0) >= need),
@@ -144,7 +154,7 @@ export function isReady(state: State, frame: number): boolean {
 /** Whether the audio at the playhead is held already, or will be sooner than a new stream could bring it. */
 function inReach(state: State, stream: Stream, playhead: number): boolean {
   // Each is as far along as its slowest track. A finished track holds nothing back.
-  if (playhead >= stream.kept && playhead <= stream.start + Math.min(...stream.fed) + REACH_FRAMES) return true;
+  if (keeps(stream, playhead) && playhead <= stream.start + Math.min(...stream.fed) + REACH_FRAMES) return true;
   return state.whole && playhead <= Math.min(...state.filled) + WHOLE_REACH_FRAMES;
 }
 

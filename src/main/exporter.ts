@@ -1,11 +1,12 @@
 import { spawn } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { DEHUM } from "@shared/dehum";
 import { errorMessage } from "@shared/errors";
 import { encoderLadder, exportArgs, type EncoderId, type ExportArgs } from "@shared/ffgraph";
 import { sanitizeName } from "@shared/fileName";
 import { dbToGain } from "@shared/mix";
-import { DEFAULT_TRACK, type ExportProgress, type ExportRequest, type ExportResult } from "@shared/types";
+import { DEFAULT_TRACK, hasDehum, type ExportProgress, type ExportRequest, type ExportResult } from "@shared/types";
 import { audioStamps } from "./audioStamps";
 import { detectEncoders, ENCODER_LABELS } from "./encoders";
 import { FFMPEG } from "./ffmpeg";
@@ -159,6 +160,8 @@ export async function exportClip(req: ExportRequest, onProgress: (p: ExportProgr
       channels: a.channels,
       gain: dbToGain(req.tracks[i]?.db ?? DEFAULT_TRACK.db),
       mono: req.tracks[i]?.mono ?? DEFAULT_TRACK.mono,
+      // A track has only the effects it can have, whatever is asked for.
+      filter: hasDehum(a) && req.tracks[i]?.effects.dehum ? DEHUM : undefined,
     }));
 
     const rendered = await render(

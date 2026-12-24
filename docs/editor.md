@@ -11,15 +11,27 @@ Recordings have multiple audio tracks, one for the microphone and one for system
 - The editor shows and plays every audio track, with its name.
 - The mix panel is as wide as its tracks need and no wider, so it is narrower for a recording with one track.
 - Every track has a fader for volume control and a mono toggle. The toggle sits above the fader, under the track's name.
+- The microphone track has a Dehum toggle as well, beside its mono toggle: a small key with the curve of a low cut drawn on it. No other track has one. [Dehum](#dehum) has what it does.
 - The panel does not print a fader's level. A scale runs beside each fader, and hovering a fader gives its exact level. Double-clicking a fader resets it to 0 dB.
-- A recording's mix is its fader levels and its mono toggles together. A change to either is kept across reloads. A recording opens with the first of these it has:
+- A recording's mix is its fader levels, its mono toggles and its Dehum toggle together. A change to any is kept across reloads. A recording opens with the first of these it has:
   - the mix last set on that recording
   - the mix last set on any recording of its game
   - the mix last set on any recording at all
-  - every fader at 0 dB, and only the microphone in mono
-- Changing the volume or mono affects the preview in real time, with no buffer.
+  - every fader at 0 dB, only the microphone in mono, and Dehum out
+- Changing the volume, mono or Dehum affects the preview in real time, with no buffer.
 - An Out meter shows the level of the mix. It stands apart from the tracks, behind a solid rule, because it is not one of them. Its Clip light is level with the mono toggles. It turns red when the mix passes full scale, which clips in the preview and in the export alike. The light stays red until it is clicked.
 - The editor detects the microphone track by its name. For ShadowPlay's untitled pair of tracks, it is the second one.
+
+### Dehum
+
+A microphone picks up the mains as a hum, which is distracting once the track is turned up. Dehum takes it out of the microphone track.
+
+- The hum at 60 Hz goes, and so does its first harmonic at 120 Hz. Each is cut by 30 dB or more, also where the mains is a few hundredths of a hertz off.
+- Rumble below the hum is turned down: by 14 dB at 40 Hz, and by more below that.
+- A voice is left as it was. From 75 Hz up the filter takes off 1 dB or less, and from 150 Hz up nothing. The one exception is the 4 Hz around 120 Hz, which is too narrow a gap to hear on a voice.
+- The export has the filter exactly as the preview plays it, from the first sample of the clip.
+- It is made for 60 Hz mains. Where the mains is 50 Hz it only turns the hum down, by about 8 dB.
+- The track's waveform on the timeline shows the recording as it was captured, with or without the filter.
 
 ### Loading the audio
 
