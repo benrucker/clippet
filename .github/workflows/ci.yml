@@ -6,27 +6,14 @@ on:
   pull_request:
     branches: [main]
 
+# Both jobs exercise the Windows build of ffmpeg that ships with the app.
 jobs:
   check:
-    name: Format, lint, typecheck, tests, UI tests, audio levels
-    # Windows, because the app ships ffmpeg's Windows build and the level check should run on that one.
+    name: Format, lint, typecheck, tests and audio levels
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v6
-
-      - uses: pnpm/action-setup@v6
-
-      - uses: actions/setup-node@v6
-        with:
-          node-version-file: .nvmrc
-          cache: "pnpm"
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      # Electron's install script can exit cleanly without unpacking its binary.
-      - name: Electron binary
-        run: pnpm exec electron --version
+      - uses: ./.github/actions/setup
 
       - name: Format check
         run: pnpm fmt:check
@@ -40,12 +27,23 @@ jobs:
       - name: Tests
         run: pnpm test
 
-      # Builds the app first, so a build that breaks fails here too.
-      - name: UI tests
-        run: pnpm test:ui
-
       - name: Audio levels
         run: pnpm validate:levels
+
+  ui:
+    name: Build and UI tests
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup
+
+      # Electron's install script can exit cleanly without unpacking its binary.
+      - name: Electron binary
+        run: pnpm exec electron --version
+
+      # Builds the app first, so a build that breaks fails here too.
+      - name: UI tests
+        run: pnpm test:ui --workers=2
 
       # A failed UI test leaves its library, its app data and a trace of what the window did.
       - name: Keep what failed UI tests left
