@@ -192,6 +192,8 @@ button:disabled {
   width: 28px;
   height: 28px;
   color: var(--ink-2);
+  /* Kept on a layer of its own, so it is not drawn afresh as the turn starts and ends. */
+  will-change: transform;
   transition:
     color 0.12s,
     transform 0.3s var(--ease);
