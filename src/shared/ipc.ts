@@ -7,6 +7,7 @@ export const IPC = {
   thumbGet: "thumb:get",
   clipProbe: "clip:probe",
   clipShow: "clip:show",
+  clipDrag: "clip:drag",
   trimSet: "trim:set",
   mixSet: "mix:set",
   encoderGet: "encoder:get",

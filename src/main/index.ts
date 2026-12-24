@@ -6,6 +6,7 @@ import { INK, PAPER } from "@shared/palette";
 import type { AppLink, ExportRequest, Library, ProbeResult, RendererConfig } from "@shared/types";
 import { flushConfig, getConfig, isClipPath, loadConfig, updateConfig } from "./config";
 import { dataFolder } from "./dataFolder";
+import { dragOut } from "./dragOut";
 import { bestEncoder, detectEncoders } from "./encoders";
 import { cancelExport, exportClip } from "./exporter";
 import { isInside, scanLibrary } from "./library";
@@ -208,6 +209,11 @@ function registerIpc(): void {
 
   ipcMain.on(IPC.clipShow, (_e, file: unknown) => {
     if (isClipPath(file)) shell.showItemInFolder(file);
+  });
+
+  ipcMain.on(IPC.clipDrag, (e, file: unknown) => {
+    // A drag that cannot be handed over is one that never starts.
+    if (isClipPath(file)) void dragOut(e.sender, file).catch(() => {});
   });
 
   ipcMain.handle(IPC.updateGet, () => updateStatus());

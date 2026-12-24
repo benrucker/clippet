@@ -37,6 +37,7 @@ Clicking a game shows its recordings and its clips, on two tabs. Each tab is a g
 - A clip whose recording is not in the game's folder says "No recording".
 - Clicking a clip plays it.
 - Hovering a clip shows a button that shows the file in its folder.
+- Dragging a clip out of the window carries its file, as dragging it out of its folder would. Dropped on a Discord message, it is attached to it.
 
 The tab and the switch are remembered for each game until the app closes.
 

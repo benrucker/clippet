@@ -183,6 +183,11 @@ export interface ClippetApi {
   cancelExport: () => void;
   onExportProgress: (cb: (p: ExportProgress) => void) => () => void;
   showInFolder: (path: string) => void;
+  /**
+   * Carries a file out of the window on the drag that has just begun. Call it from
+   * `dragstart`, after preventing the page's own drag.
+   */
+  dragOut: (path: string) => void;
   updateStatus: () => Promise<UpdateStatus>;
   onUpdateStatus: (cb: (status: UpdateStatus) => void) => () => void;
   /** Looks for a newer release now. Does nothing while a check or a download is under way. */

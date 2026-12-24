@@ -61,6 +61,29 @@ test("a game's page shows its recordings and its clips on two tabs", async ({ la
   });
 });
 
+test("dragging a clip's card hands its file to the system, and does not open it", async ({ launch, library }) => {
+  const app = await launch();
+  const { page } = app;
+  await gameCard(page, ROCKET_LEAGUE).click();
+  await tab(page, "Clips").click();
+
+  const box = await card(page, CLIP).boundingBox();
+  if (!box) throw new Error("the clip's card is not on the page");
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 60, y + 40, { steps: 6 });
+  await expect.poll(app.draggedOut).toEqual([library.clip(ROCKET_LEAGUE, CLIP)]);
+  await page.mouse.up();
+
+  // Letting go did not count as a click on the card. The wait outlasts a page change, which is animated.
+  await page.waitForTimeout(500);
+  await expect(tab(page, "Clips")).toHaveAttribute("aria-selected", "true");
+  // A click still does.
+  await openClip(page);
+});
+
 test("a clip opens in the player, which opens its recording with that part selected", async ({ launch }) => {
   const app = await launch();
   const { page } = app;

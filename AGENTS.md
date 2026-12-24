@@ -37,7 +37,7 @@ Every copy installed from an earlier release downloads the new one the next time
 - `pnpm typecheck`: type-check main and renderer
 - `pnpm lint`: lint with oxlint. `pnpm lint:fix` applies the safe fixes
 - `pnpm fmt`: format with oxfmt. `pnpm fmt:check` only reports
-- `pnpm test`: run the unit tests in `test/`. They check the mp4 reader against ffprobe, where the preview and the export place each track's audio, what a drag on the timeline decodes and shows, which page a click or a thumb button turns to, what playback does to the video and the mixer, how a recording's audio is streamed, what a rescan keeps, what is remembered of the mix and of each recording, the order a recording's saves and reads run in, the rules of the selection, the rules of an export's name and encoders, which folder the app keeps its own files in, which copies update themselves, what the settings say of an update and when a copy restarts to put one in, how a saved file of each version is upgraded or set aside, and how `pnpm perf` judges a run
+- `pnpm test`: run the unit tests in `test/`. They check the mp4 reader against ffprobe, where the preview and the export place each track's audio, what a drag on the timeline decodes and shows, which page a click or a thumb button turns to, when letting go of a clip that was dragged out counts as a click, what playback does to the video and the mixer, how a recording's audio is streamed, what a rescan keeps, what is remembered of the mix and of each recording, the order a recording's saves and reads run in, the rules of the selection, the rules of an export's name and encoders, which folder the app keeps its own files in, which copies update themselves, what the settings say of an update and when a copy restarts to put one in, how a saved file of each version is upgraded or set aside, and how `pnpm perf` judges a run
 - `pnpm test:ui`: build the app and run the UI tests in `test/ui/`. They click through the built app and check what its pages and the disk then hold
 - `pnpm perf`: measure playback and timeline drags on the full-resolution test clip, and compare them with earlier runs on this machine. It shows the app's window for under a minute. Run it after a change to playback, the timeline or the editor. `docs/performance.md` has what it measures
 - `pnpm perf:ui`: measure startup, page changes, scrolling and key presses on a generated library. It opens the app twice. `docs/performance.md` has what it measures
@@ -57,7 +57,7 @@ A test checks something `docs/` promises, and each file names the part it covers
 - `test/ui/app.ts` starts the app. It also holds how a test finds the things on a page.
 - `test/ui/library.ts` describes the library and the files in it.
 - Find a control the way a user does: by its role and name, its label or its text.
-- The native folder picker and "Show in folder" are answered by the test and never open.
+- The native folder picker and "Show in folder" are answered by the test and never open. Nor does a drag out of the window ever start: the test is told which file it would have carried.
 - Of playback, only "Play from start" is tested: that the playhead goes to the start and moves on from it.
 
 ## Code style
@@ -75,6 +75,7 @@ Code that runs outside render (timers, the animation loop, pointer handlers) rea
 A decision that depends on what happened before is made in a `*State.ts` file. Its functions change nothing: they take what is known and what happened, and return what is known now and what to do. The file beside it keeps the one value that changes and only carries the decisions out. Put a new decision in the `*State.ts` file, with a test.
 
 - `dragWorkerState.ts` and `dragPictureState.ts` decide what a drag on the timeline decodes and shows. `dragWorker.ts` and `dragPicture.ts` carry it out.
+- `dragOutState.ts` decides whether a click on a control that a file can be dragged out of is one, or the end of a drag. `useDragOut.ts` carries it out.
 - `routeState.ts` decides which page the app is on and what Back and Forward step to. `useRoute.ts` carries it out.
 - `transportState.ts` decides what playback, a seek and a drag do to the video, the mixer and the drag picture, frame by frame. `useTransport.ts` tells it what the video and the mixer are doing and carries it out.
 - `trimsState.ts` decides what is remembered of a recording when its selection or its mix changes. `trims.ts` keeps it and saves it.

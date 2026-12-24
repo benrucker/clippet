@@ -25,6 +25,7 @@ const api: ClippetApi = {
     return () => ipcRenderer.removeListener(IPC.exportProgress, listener);
   },
   showInFolder: (file) => ipcRenderer.send(IPC.clipShow, file),
+  dragOut: (file) => ipcRenderer.send(IPC.clipDrag, file),
   updateStatus: () => ipcRenderer.invoke(IPC.updateGet),
   onUpdateStatus: (cb) => {
     const listener = (_e: IpcRendererEvent, status: UpdateStatus): void => cb(status);

@@ -7,6 +7,7 @@ import { baseName, fileSize, plural, rangeText, relativeDate, shortTime } from "
 import { useScrollMemory } from "../lib/nav";
 import { readAhead } from "../lib/readAhead";
 import { torn } from "../lib/torn";
+import { useDragOut } from "../lib/useDragOut";
 
 type Tab = "recordings" | "clips";
 
@@ -96,13 +97,14 @@ const ClipCard = memo(function ClipCard({
   hero: boolean;
   onOpen: (clip: Clip) => void;
 }): JSX.Element {
+  const dragOut = useDragOut(clip.path);
   const part = clip.range && rangeText(clip.range);
   const hint = clip.recording
     ? `Cut from ${baseName(clip.recording)}`
     : "The recording this was cut from is not in the game's folder";
   return (
     <div className="clip-cell">
-      <button type="button" className="card clip-card" onClick={() => onOpen(clip)} title={hint}>
+      <button type="button" className="card clip-card" onClick={() => onOpen(clip)} title={hint} {...dragOut}>
         <span className="card-face">
           <Thumb file={clip} style={{ viewTransitionName: hero ? "hero-clip" : undefined }}>
             {(thumb) => (thumb?.duration ? <span className="badge">{shortTime(thumb.duration)}</span> : null)}

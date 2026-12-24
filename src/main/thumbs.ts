@@ -98,16 +98,23 @@ async function micState(clip: string): Promise<MicState> {
   }
 }
 
-async function thumbOf(clip: string): Promise<ThumbResult> {
-  await fs.mkdir(thumbsDir(), { recursive: true });
+/** Where a file's image is kept, and what is known of it. Fails if the file is gone. */
+async function cached(
+  clip: string,
+): Promise<{ key: string; name: string; out: string; known: Entry | number | undefined }> {
   const st = await fs.stat(clip);
   const key = keyOf({ path: clip, mtimeMs: st.mtimeMs, size: st.size });
   const name = `${key}.jpg`;
   const out = path.join(thumbsDir(), name);
-  const url = thumbUrl(name);
   // An entry only counts while its image is still on disk.
   const entry = index.get(key);
-  const known = entry !== undefined && (await exists(out)) ? entry : undefined;
+  return { key, name, out, known: entry !== undefined && (await exists(out)) ? entry : undefined };
+}
+
+async function thumbOf(clip: string): Promise<ThumbResult> {
+  await fs.mkdir(thumbsDir(), { recursive: true });
+  const { key, name, out, known } = await cached(clip);
+  const url = thumbUrl(name);
   if (typeof known === "object") return { url, duration: known.d, mic: known.mic };
 
   return enqueue(async () => {
@@ -120,6 +127,15 @@ async function thumbOf(clip: string): Promise<ThumbResult> {
 
 export function ensureThumb(clip: string): Promise<ThumbResult> {
   return making(clip, () => thumbOf(clip).catch((): ThumbResult => NO_THUMB));
+}
+
+/**
+ * The image already made of a file, or null if none is made yet. It never makes
+ * one, so it does not wait for ffmpeg. Fails if the file is gone.
+ */
+export async function madeThumb(clip: string): Promise<string | null> {
+  const { out, known } = await cached(clip);
+  return known === undefined ? null : out;
 }
 
 /**

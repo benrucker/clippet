@@ -34,6 +34,8 @@ export interface App {
   pickFolder: (folder: string | null) => Promise<void>;
   /** The files "Show in folder" has been asked to show. Explorer never opens. */
   shownInFolder: () => Promise<string[]>;
+  /** The files the app has handed to the system to be dragged out of its window. No drag ever starts. */
+  draggedOut: () => Promise<string[]>;
   /** The addresses the app has asked the browser to open. The browser never opens. */
   openedInBrowser: () => Promise<string[]>;
   /** Quits the app as closing its window does, and waits until it is gone. */
@@ -120,6 +122,17 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
         };
         return files;
       });
+      const dragged = await app.evaluateHandle(({ app: electronApp, webContents }) => {
+        const files: string[] = [];
+        const answer = (contents: Electron.WebContents): void => {
+          contents.startDrag = (item) => {
+            files.push(item.file);
+          };
+        };
+        electronApp.on("web-contents-created", (_event, contents) => answer(contents));
+        webContents.getAllWebContents().forEach(answer);
+        return files;
+      });
       const opened = await app.evaluateHandle(({ shell }) => {
         const addresses: string[] = [];
         shell.openExternal = (address) => {
@@ -155,6 +168,7 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
         page,
         pickFolder,
         shownInFolder: () => shown.jsonValue(),
+        draggedOut: () => dragged.jsonValue(),
         openedInBrowser: () => opened.jsonValue(),
         quit,
       };
